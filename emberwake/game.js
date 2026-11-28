@@ -199,6 +199,11 @@ const LEAD_CINE = {
     return [{ bg: B.tower, from: [1.35, 0, 4], to: [1.1, 0, -2], fx: ['ash', 'fog'], fxo: { fog: '120,110,140' }, lightning: true,
       text: ['The tower the cart was driving to.'], dur: 4600 },
       { bg: a.eyes, from: [1.05, 0, 0], to: [1.15, 0, 0], fx: ['embers'], fxo: { density: .6 }, text: ['He came anyway.'], dur: 3800 }]; },
+  rival_end: () => { const B = window.ART_BG || {}, A = window.ART || {};
+    return [{ bg: B.kingsbridge_town, bgFilter: 'brightness(.45) saturate(.8)', from: [1.25, 0, 2], to: [1.38, 0, 0], fx: ['snow', 'embers'], fxo: { density: .6 },
+      tint: 'linear-gradient(180deg, rgba(20,40,80,.3), rgba(0,0,0,.45))',
+      figs: A.sable_down ? [{ src: A.sable_down, x: 50, b: 10, h: 40, enter: 'fade' }] : [],
+      text: ['The frost on the bridge has stopped spreading.', 'So has he.'], dur: 6200 }]; },
   vael_meet: () => { const B = window.ART_BG || {}, a = leadArt();
     return [{ bg: B.hollow_court, from: [1.4, 0, 0], to: [1.1, 0, 3], fx: ['ash'], tint: 'linear-gradient(180deg, rgba(20,20,30,.3), rgba(0,0,0,.5))',
       text: ['Four hundred years of cold.', 'Waiting for one fire to come home.'], dur: 5600 },

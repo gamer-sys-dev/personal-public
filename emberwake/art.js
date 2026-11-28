@@ -20,7 +20,7 @@ root.ART_FOE = {};
 for (const k of ['old_tusk', 'rook', 'shade', 'drowned', 'hand', 'warden', 'grieve', 'cinder', 'saint', 'vael']) root.ART_FOE[k] = { idle: 'art/boss_' + k + '.webp' };
 for (const k of ['soldier', 'hound', 'acolyte', 'wolf', 'cutthroat', 'archer', 'skeleton', 'wight', 'lurker', 'hag', 'boarling', 'rat', 'briar', 'crows', 'bat', 'slime', 'h_knight', 'h_crossbow', 'cinderling', 'ash_hound', 'deep_lurker', 'court_guard', 'hollow_noble', 'drowned_dead', 'gladiator', 'pitmage', 'shieldbearer', 'beastmaster', 'emberfox']) root.ART_FOE[k] = { idle: 'art/foe_' + k + '.webp' };
 // Sable (the rival): stand-in until his own art arrives (art/boss_sable.webp, npc_sable)
-root.ART_FOE.sable = { idle: 'art/foe_cutthroat.webp', scale: 0.7 };
+root.ART_FOE.sable = { idle: 'art/boss_sable.webp', scale: 0.62 };
 // beasts stand lower than a person
 root.ART_FOE.wolf.scale = 0.75; root.ART_FOE.hound.scale = 0.75; root.ART_FOE.lurker.scale = 0.85;
 Object.assign(root.ART_FOE.boarling, { scale: 0.75 }); Object.assign(root.ART_FOE.rat, { scale: 0.6 }); Object.assign(root.ART_FOE.briar, { scale: 0.8 });
@@ -33,7 +33,7 @@ for (let n = 1; n <= 4; n++) {
 }
 root.ART.hero = root.ART.hero1;
 // Faces for people who aren't heroes, and later art. Add a name here when its file arrives.
-root.ART_EXTRA = ['keep_stage2', 'keep_stage3', 'npc_maud', 'npc_rook', 'npc_tilly', 'npc_hale'];
+root.ART_EXTRA = ['keep_stage2', 'keep_stage3', 'npc_maud', 'npc_rook', 'npc_tilly', 'npc_hale', 'npc_sable', 'sable_down'];
 for (const k of root.ART_EXTRA) root.ART[k] = 'art/' + k + '.webp';
 root.setHeroArt = n => { root.ART.hero = root.ART['hero' + Math.max(1, Math.min(4, n || 1))]; };
 // Scene paintings for cinematics and new screens
