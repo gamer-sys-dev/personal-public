@@ -243,7 +243,7 @@ Player feedback: the pixel-square effects looked wrong next to the painted art. 
 
 - LEAD_ADD for greyfort_keep_in (the cart was meant to stop there, two years ago for them), camp_greyfort, greyfort_keep_out (the militia token to Bram), kingsbridge_town_in (the fires lean towards him), camp_kingsbridge (the brand takes years and doesn't care which; he's lost his mother's face), kingsbridge_town_out, drowned_temple_in, camp_temple, drowned_temple_out, hollow_court_in ("Thirty-five. I was eighteen on the cart."), camp_court (Bram decided at the gate). LEAD_TRUST for the camps. Timeline: chapters one and two take about two years for everyone else.
 
-- Cinematics fit very wide pictures (the eye close-ups, 16:9) to the screen width over a blurred copy, instead of cropping to the middle (player: you could only see the nose). cine.js wideFit.
+- Cinematics fit very wide pictures (the eye close-ups, 16:9) to the screen width over a blurred copy, instead of cropping to the middle (player: you could only see the nose). cine.js fit(): also fits very tall pictures when the phone is sideways, and refits on rotation. The manifest locks the app to portrait; on a wide shot in portrait a 'Turn sideways for the full picture' button appears once per cinematic (fades after 6 s). Tapping it asks screen.orientation.lock('landscape') (works on Android when installed); the cinematic locks back to portrait when it ends. Where lock isn't allowed (iPhone, browser tab), it says to turn the phone.
 
 ## Next layers (as of 29 November 2026)
 

@@ -93,11 +93,31 @@ function play(shots, done, opts) {
   const stage = el.querySelector('.stage'), txt = el.querySelector('.ctext'), ttl = el.querySelector('.ctitle'), fl = el.querySelector('.flash');
   const fx = particles(el.querySelector('canvas.cfx'), []);
   let i = -1, timer = 0, lineTimers = [], finished = false, cur = null;
+  let refit = null, offered = false, locked = false;
+  const onResize = () => { if (refit) refit(); };
+  window.addEventListener('resize', onResize);
+  // Wide shots look best sideways: offer once per cinematic. Android can turn the screen for us; elsewhere, say so.
+  const offerTurn = () => {
+    if (offered || window.innerWidth > window.innerHeight || root.__noTurnPrompt) return;
+    offered = true;
+    const t = document.createElement('button'); t.className = 'cturn';
+    t.innerHTML = '&#10227; Turn sideways for the full picture';
+    el.appendChild(t);
+    const gone = () => { t.classList.add('gone'); setTimeout(() => t.remove(), 500); };
+    setTimeout(gone, 6000);
+    t.addEventListener('click', async ev => {
+      ev.stopPropagation();
+      try { await screen.orientation.lock('landscape'); locked = true; t.textContent = 'Turned. It turns back when this ends.'; setTimeout(gone, 1500); }
+      catch (e) { t.textContent = 'Turn your phone sideways now'; setTimeout(gone, 2500); }
+    });
+  };
   const end = () => {
     if (finished) return; finished = true; clearTimeout(timer); lineTimers.forEach(clearTimeout);
     // start whatever comes next underneath first, then fade the cinematic away over it,
     // so the old screen never flashes up in between
     el.style.pointerEvents = 'none';
+    window.removeEventListener('resize', onResize);
+    if (locked) { try { screen.orientation.lock('portrait').catch(() => { try { screen.orientation.unlock(); } catch (e) {} }); } catch (e) {} }
     try { done && done(); } catch (e) { console.error(e); }
     el.classList.add('out'); setTimeout(() => { fx.stop(); el.remove(); }, 600);
   };
@@ -113,24 +133,26 @@ function play(shots, done, opts) {
     if (s.bg) {
       const im = document.createElement('img'); im.className = 'cbg'; im.src = s.bg; im.alt = '';
       if (s.bgFilter) im.style.filter = s.bgFilter;
-      // A picture much wider than the screen (the eye close-ups) is fitted to the width instead of cropped to the middle,
-      // over a blurred copy of itself, and the camera move is kept gentle.
-      const wideFit = () => {
-        const sr = window.innerWidth / window.innerHeight, ir = im.naturalWidth / Math.max(1, im.naturalHeight);
-        return ir > sr * 1.6;
-      };
+      // A picture much wider (or taller) than the screen is fitted inside it over a blurred copy, instead of cropped
+      // to the middle; the camera move stays gentle. Refitted if the phone is turned.
       const tf = v => `translate(-50%,-50%) translate(${v[1]}%,${v[2]}%) scale(${v[0]})`;
+      let blur = null;
+      const fit = () => {
+        const sr = window.innerWidth / window.innerHeight, ir = im.naturalWidth / Math.max(1, im.naturalHeight);
+        const mode = ir > sr * 1.6 ? 'w' : ir < sr / 1.6 ? 'h' : null;
+        if (mode && !blur) { blur = im.cloneNode(); blur.className = 'cbg'; blur.style.filter = 'blur(18px) brightness(.35)'; blur.style.transform = 'translate(-50%,-50%) scale(1.2)'; L.insertBefore(blur, im); }
+        if (blur) blur.style.display = mode ? '' : 'none';
+        im.style.width = mode === 'w' ? '100%' : 'auto'; im.style.height = mode === 'w' ? 'auto' : '100%';
+        im.style.minWidth = mode ? '0' : '100%'; im.style.maxWidth = mode === 'h' ? '100%' : 'none';
+        return mode;
+      };
       const start = () => {
         let a = from, b = to;
-        if (wideFit()) {
-          const blur = im.cloneNode(); blur.className = 'cbg'; blur.style.filter = 'blur(18px) brightness(.35)'; blur.style.transform = 'translate(-50%,-50%) scale(1.2)';
-          L.insertBefore(blur, im);
-          im.style.height = 'auto'; im.style.width = '100%'; im.style.minWidth = '0';
-          a = [1, 0, 0]; b = [Math.min(1.12, 1 + Math.abs(to[0] - from[0])), 0, 0];
-        }
+        if (fit()) { a = [1, 0, 0]; b = [Math.min(1.12, 1 + Math.abs(to[0] - from[0])), 0, 0]; if (fit() === 'w') offerTurn(); }
         im.style.transform = tf(a);
         requestAnimationFrame(() => requestAnimationFrame(() => { im.style.transition = `transform ${dur + 1200}ms linear`; im.style.transform = tf(b); }));
       };
+      refit = fit;
       im.style.transform = tf(from); L.appendChild(im);
       if (im.complete && im.naturalWidth) start(); else { im.onload = start; im.onerror = start; }
     }
