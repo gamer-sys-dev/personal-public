@@ -131,78 +131,223 @@ function paint(canvas, kind) {
   (PAINT[kind] || PAINT.thornwood)(g, w, h, hy, seeded(kind.length * 977 + 3));
 }
 
-// Particle effects on a canvas laid over the battlefield.
+// Battle effects: soft light, not pixels. Every particle is a pre-rendered glow sprite drawn with additive
+// blending (smoke and mist use normal blending), so hits bloom, fire licks upwards, ice shards spin and spells
+// fly as glowing bolts with trails. Particle counts stay modest for phones.
+const SPRITES = {};
+function glowSprite(col, hard) {
+  const key = col + (hard ? 'h' : '');
+  if (SPRITES[key]) return SPRITES[key];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  const rgb = hexRgb(col);
+  gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(hard ? 0.35 : 0.18, `rgba(${rgb},${hard ? 0.9 : 0.75})`);
+  gr.addColorStop(0.55, `rgba(${rgb},0.22)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return (SPRITES[key] = c);
+}
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`; }
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
 function fx(field) {
   const c = document.createElement('canvas');
   c.className = 'fxc';
   field.appendChild(c);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = field.clientWidth, h = field.clientHeight;
+  let w = field.clientWidth, h = field.clientHeight;
   c.width = w * dpr; c.height = h * dpr;
   const g = c.getContext('2d'); g.scale(dpr, dpr);
-  const P = new root.SIEGEUI.Particles();
-  const V = { x0: 0, y0: 0, s: 1, ox: 0, oy: 0 };
+  const parts = [], MAX = 260;
   let alive = true, last = performance.now();
+  const add = p => { if (parts.length < MAX) parts.push(Object.assign({ t: 0, vx: 0, vy: 0, drag: 0, grav: 0, size: 8, grow: 0, alpha: 1, spin: 0, rot: 0 }, p)); };
+
+  function draw(p) {
+    const k = p.t / p.life, fade = p.fadeIn ? Math.min(1, p.t / p.fadeIn) * (1 - k) : 1 - k * k;
+    g.globalAlpha = Math.max(0, Math.min(1, p.alpha * fade));
+    if (p.kind === 'slash') {
+      // a curved blade stroke that sweeps through, bright edge and a softer wide glow behind it
+      const sweep = Math.min(1, p.t / (p.life * 0.45));
+      const a0 = p.a, a1 = p.a + p.span * sweep;
+      g.lineCap = 'round';
+      for (const [lw, col, al] of [[p.lw * 3.2, p.glow, 0.35], [p.lw * 1.4, p.mid, 0.8], [p.lw * 0.45, '#ffffff', 1]]) {
+        g.globalAlpha = Math.max(0, al * (1 - k)); g.strokeStyle = col; g.lineWidth = lw * (1 - k * 0.6);
+        g.beginPath(); g.arc(p.x, p.y, p.r, a0 + (a1 - a0) * Math.max(0, k * 1.2 - 0.2), a1, p.span < 0); g.stroke();
+      }
+      return;
+    }
+    if (p.kind === 'ring') {
+      const r = p.r0 + (p.r1 - p.r0) * (1 - Math.pow(1 - k, 3));
+      g.save(); g.shadowColor = p.col; g.shadowBlur = 18;
+      for (const [lw, al] of [[p.lw * 3, 0.25], [p.lw, 0.9]]) { g.globalAlpha *= 1; g.strokeStyle = `rgba(${hexRgb(p.col)},${al * (1 - k)})`; g.lineWidth = lw * (1 - k * 0.7);
+        g.beginPath(); g.ellipse(p.x, p.y, r, r * (p.flat || 1), 0, 0, 7); g.stroke(); }
+      g.restore();
+      return;
+    }
+    if (p.kind === 'ray') {
+      const len = p.len * Math.min(1, p.t / (p.life * 0.3));
+      const gr = g.createLinearGradient(p.x, p.y, p.x + Math.cos(p.a) * len, p.y + Math.sin(p.a) * len);
+      gr.addColorStop(0, `rgba(${hexRgb(p.col)},0.9)`); gr.addColorStop(1, `rgba(${hexRgb(p.col)},0)`);
+      g.strokeStyle = gr; g.lineWidth = p.lw; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + Math.cos(p.a) * len, p.y + Math.sin(p.a) * len); g.stroke();
+      return;
+    }
+    if (p.kind === 'shard') {
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+      const s = p.size * (1 - k * 0.4);
+      g.fillStyle = p.col; g.shadowColor = p.glowCol || p.col; g.shadowBlur = 8;
+      g.beginPath(); g.moveTo(0, -s); g.lineTo(s * 0.28, 0); g.lineTo(0, s * 0.9); g.lineTo(-s * 0.28, 0); g.closePath(); g.fill();
+      g.restore();
+      return;
+    }
+    const size = Math.max(0.5, p.size * (1 + p.grow * k) * (p.shrink ? 1 - k * 0.7 : 1));
+    if (p.streak) {
+      // a hot spark: drawn as a short glowing line along its velocity
+      const sp = Math.hypot(p.vx, p.vy) || 1, L = Math.min(28, sp * 0.05) * (1 - k * 0.5);
+      g.strokeStyle = p.col; g.lineWidth = size * 0.5; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx / sp * L, p.y - p.vy / sp * L); g.stroke();
+    }
+    const spr = glowSprite(p.col, p.hard);
+    g.drawImage(spr, p.x - size, p.y - size, size * 2, size * 2);
+  }
   function frame(now) {
     if (!alive) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    P.step(dt);
+    if (field.clientWidth !== w || field.clientHeight !== h) { w = field.clientWidth; h = field.clientHeight; c.width = w * dpr; c.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
     g.clearRect(0, 0, w, h);
-    P.draw(g, V, false);
-    g.globalCompositeOperation = 'lighter'; P.draw(g, V, true); g.globalCompositeOperation = 'source-over';
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.t += dt;
+      if (p.t >= p.life) { parts.splice(i, 1); continue; }
+      if (p.delay) { if (p.t < p.delay) continue; }
+      p.vx *= 1 - p.drag * dt; p.vy *= 1 - p.drag * dt; p.vy += p.grav * dt;
+      if (p.wobble) p.vx += Math.sin((p.t + p.seed) * 9) * p.wobble * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
+      if (p.flicker) p.size = p.base * (0.8 + Math.random() * 0.4);
+    }
+    // smoke and mist first, with normal blending, then light on top
+    g.globalCompositeOperation = 'source-over';
+    for (const p of parts) if (p.dark && (!p.delay || p.t >= p.delay)) draw(p);
+    g.globalCompositeOperation = 'lighter';
+    for (const p of parts) if (!p.dark && (!p.delay || p.t >= p.delay)) draw(p);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   const where = el => {
     const fr = field.getBoundingClientRect(), img = el && (el.querySelector('img') || el), r = img.getBoundingClientRect();
-    return { x: r.left - fr.left + r.width / 2, y: r.top - fr.top + r.height * 0.5, w: r.width, h: r.height };
+    return { x: r.left - fr.left + r.width / 2, y: r.top - fr.top + r.height * 0.5, w: Math.max(30, r.width), h: Math.max(30, r.height) };
   };
-  const STYLE = {
-    phys:   { col: ['#ffffff', '#ffe0b0', '#ffc080'], speed: 140, life: 0.35, size: 4, glow: true },
-    fire:   { col: ['#fff0a0', '#ffb84a', '#ff6a2a', '#ff3a1a'], speed: 110, up: 60, life: 0.6, size: 6, glow: true },
-    frost:  { col: ['#e0f8ff', '#a0e0ff', '#6ac0ff'], speed: 120, life: 0.55, size: 5, glow: true, shrink: false },
-    light:  { col: ['#fff8d0', '#ffe27a', '#ffd040'], speed: 80, up: 70, life: 0.8, size: 4, glow: true },
-    dark:   { col: ['#b03aff', '#6a2aaa', '#2a1040'], speed: 100, life: 0.6, size: 6, glow: false },
-    nature: { col: ['#8ad06a', '#5aa04a', '#c8f0a0'], speed: 90, up: 30, life: 0.7, size: 5, grav: 120 },
-    mag:    { col: ['#c0d0ff', '#8aa0ff', '#ffffff'], speed: 110, life: 0.5, size: 4, glow: true },
-    heal:   { col: ['#7aff9a', '#c8ffd0'], speed: 30, up: 70, life: 0.9, size: 4, glow: true },
-    poison: { col: ['#8aff6a', '#4ac04a'], speed: 30, up: 40, life: 0.8, size: 5 },
-    death:  { col: ['#2a1e3a', '#4a3a6a', '#8a8a9a'], speed: 60, up: 40, life: 0.9, size: 8 },
-    surge:  { col: ['#fff0a0', '#ffb84a', '#ff6a2a'], speed: 260, life: 0.9, size: 7, glow: true },
+
+  // ----- building blocks -----
+  const bloom = (x, y, col, size, life) => { add({ x, y, col, size, life: life || 0.3, grow: 0.6, hard: true }); add({ x, y, col: '#ffffff', size: size * 0.45, life: (life || 0.3) * 0.6 }); };
+  const sparks = (x, y, n, cols, sp, o) => { for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2), v = rnd(sp * 0.4, sp);
+    add(Object.assign({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, col: pick(cols), size: rnd(1.5, 3.5), life: rnd(0.25, 0.5), drag: 3, streak: true, hard: true }, o || {})); } };
+  const smoke = (x, y, n, cols, o) => { for (let i = 0; i < n; i++) add(Object.assign({ x: x + rnd(-12, 12), y: y + rnd(-8, 8), vx: rnd(-15, 15), vy: rnd(-45, -15), col: pick(cols), size: rnd(12, 20), grow: 1.6,
+    life: rnd(0.7, 1.2), alpha: 0.45, dark: true, drag: 1, fadeIn: 0.12 }, o || {})); };
+  const flames = (x, y, n, spread, o) => { for (let i = 0; i < n; i++) { const s = rnd(7, 15);
+    add(Object.assign({ x: x + rnd(-spread, spread), y: y + rnd(-spread * 0.4, spread * 0.4), vx: rnd(-20, 20), vy: rnd(-120, -60), col: pick(['#ffd27a', '#ff9a3d', '#ff6a2a', '#ff4a1a']),
+      size: s, base: s, flicker: true, shrink: true, life: rnd(0.35, 0.7), drag: 1.5, wobble: 60, seed: Math.random() * 6, delay: rnd(0, 0.12) }, o || {})); } };
+  const ring = (x, y, col, r0, r1, lw, life, flat) => add({ kind: 'ring', x, y, col, r0, r1, lw, life: life || 0.45, flat });
+
+  const HIT = {
+    phys(p, big) {
+      const a = rnd(-2.6, -1.9), r = Math.max(40, p.w * 0.7);
+      add({ kind: 'slash', x: p.x + r * 0.25, y: p.y + r * 0.15, r, a, span: rnd(1.7, 2.2) * (Math.random() < 0.5 ? 1 : -1), lw: big ? 10 : 7, life: 0.32, glow: '#ffb070', mid: '#fff0d8' });
+      for (const ang of [0.6, -0.6]) add({ kind: 'ray', x: p.x, y: p.y, a: ang + Math.PI * (Math.random() < 0.5 ? 0 : 1), len: r * 0.9, lw: big ? 4 : 3, col: '#fff6e0', life: 0.2 });
+      if (big) add({ kind: 'slash', x: p.x - r * 0.1, y: p.y, r: r * 0.85, a: a + 2.6, span: -1.9, lw: 5, life: 0.3, glow: '#ff8a50', mid: '#fff0d8', delay: 0.06 });
+      bloom(p.x, p.y, '#fff0d0', big ? 46 : 32, 0.25);
+      sparks(p.x, p.y, big ? 16 : 9, ['#fff6e0', '#ffd090', '#ffb060'], big ? 420 : 300, { grav: 380 });
+      smoke(p.x, p.y + p.h * 0.35, 2, ['#8a7a68', '#6a5e50'], { size: 10, alpha: 0.3, vy: rnd(-20, -5) });
+    },
+    fire(p, big) {
+      bloom(p.x, p.y, '#ff9a3d', big ? 60 : 40, 0.35);
+      flames(p.x, p.y + p.h * 0.15, big ? 26 : 16, p.w * 0.32);
+      sparks(p.x, p.y, big ? 18 : 10, ['#ffe08a', '#ff9a3d'], 220, { grav: -60, life: 0.7 });
+      smoke(p.x, p.y - p.h * 0.2, big ? 5 : 3, ['#3a2a22', '#2a2020', '#4a3a30'], { delay: 0.15 });
+      ring(p.x, p.y + p.h * 0.3, '#ff7a30', 6, p.w * 0.9, 4, 0.45, 0.35);
+    },
+    frost(p, big) {
+      bloom(p.x, p.y, '#a8e4ff', big ? 64 : 46, 0.4);
+      for (let i = 0; i < 6; i++) add({ kind: 'ray', x: p.x, y: p.y, a: i / 6 * Math.PI * 2 + rnd(-0.15, 0.15), len: p.w * rnd(0.5, 0.8), lw: 3, col: '#dff4ff', life: 0.35 });
+      for (let i = 0; i < (big ? 14 : 9); i++) { const a = rnd(0, Math.PI * 2), v = rnd(120, 260);
+        add({ kind: 'shard', x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: a + Math.PI / 2, spin: rnd(-6, 6), size: rnd(10, 18), col: pick(['#f0fbff', '#c8eeff', '#9ad8ff']), glowCol: '#7ac8ff', life: rnd(0.4, 0.65), drag: 4, grav: 160 }); }
+      smoke(p.x, p.y, big ? 5 : 3, ['#cfeaff', '#a8d4f0'], { alpha: 0.35, vy: rnd(-12, 4) });
+      for (let i = 0; i < 10; i++) add({ x: p.x + rnd(-p.w * 0.5, p.w * 0.5), y: p.y + rnd(-p.h * 0.5, p.h * 0.3), vy: rnd(10, 40), col: '#ffffff', size: rnd(1.5, 3), life: rnd(0.5, 1), fadeIn: 0.1 });
+      ring(p.x, p.y, '#bfe8ff', 6, p.w * 0.7, 3, 0.4);
+    },
+    light(p, big) {
+      bloom(p.x, p.y, '#ffe9a0', big ? 64 : 44, 0.45);
+      for (let i = 0; i < (big ? 12 : 8); i++) add({ kind: 'ray', x: p.x, y: p.y, a: i / (big ? 12 : 8) * Math.PI * 2 + rnd(-0.2, 0.2), len: rnd(p.w * 0.6, p.w * 1.1), lw: rnd(2, 5), col: '#fff2b8', life: 0.45 });
+      for (let i = 0; i < 14; i++) add({ x: p.x + rnd(-p.w * 0.4, p.w * 0.4), y: p.y + rnd(-p.h * 0.3, p.h * 0.4), vy: rnd(-70, -30), col: pick(['#fff6d0', '#ffe27a']), size: rnd(2, 4), life: rnd(0.6, 1), fadeIn: 0.1 });
+      add({ x: p.x, y: p.y - p.h * 0.9, vy: 0, col: '#fff2b8', size: p.w * 0.25, grow: 0.4, life: 0.5, alpha: 0.6 });
+    },
+    dark(p, big) {
+      smoke(p.x, p.y, big ? 8 : 5, ['#1a0e28', '#2a1640', '#120a1a'], { alpha: 0.7, size: 16 });
+      bloom(p.x, p.y, '#a03aff', big ? 40 : 28, 0.35);
+      for (let i = 0; i < 14; i++) { const a = rnd(0, Math.PI * 2), r = rnd(30, 55);
+        add({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 3 + Math.sin(a) * 60, vy: -Math.sin(a) * r * 3 - Math.cos(a) * 60, col: pick(['#c070ff', '#7a3ad0']), size: rnd(2, 3.5), life: 0.35, streak: true, hard: true }); }
+    },
+    nature(p, big) {
+      bloom(p.x, p.y, '#9ae07a', big ? 40 : 28, 0.3);
+      for (let i = 0; i < 12; i++) add({ x: p.x + rnd(-14, 14), y: p.y + rnd(-10, 10), vx: rnd(-90, 90), vy: rnd(-140, -40), grav: 260, spin: rnd(-8, 8), kind: 'shard', size: rnd(4, 7), col: pick(['#7ac85a', '#a8e080', '#5a9a3a']), glowCol: '#5ac04a', life: rnd(0.5, 0.8) });
+    },
+    poison(p) {
+      for (let i = 0; i < 10; i++) add({ x: p.x + rnd(-p.w * 0.3, p.w * 0.3), y: p.y + rnd(0, p.h * 0.3), vy: rnd(-60, -25), wobble: 40, seed: Math.random() * 6, col: pick(['#9aff6a', '#5ad04a']), size: rnd(3, 6), life: rnd(0.5, 0.9), fadeIn: 0.1 });
+      smoke(p.x, p.y, 3, ['#3a5a2a', '#2a4a20'], { alpha: 0.4 });
+    },
+    mag(p, big) {
+      bloom(p.x, p.y, '#a8b8ff', big ? 48 : 32, 0.3);
+      sparks(p.x, p.y, big ? 16 : 10, ['#ffffff', '#c8d4ff', '#8aa0ff'], 260);
+      ring(p.x, p.y, '#b8c8ff', 6, p.w * 0.7, 3, 0.35);
+    },
+  };
+  HIT.surge = (p, big) => { HIT.fire(p, true); ring(p.x, p.y, '#ffd27a', 10, p.w * 1.3, 6, 0.6); };
+  const PUFF = {
+    heal(p) { ring(p.x, p.y + p.h * 0.35, '#8affaa', 6, p.w * 0.7, 3, 0.6, 0.35); bloom(p.x, p.y, '#7aff9a', 30, 0.5);
+      for (let i = 0; i < 16; i++) add({ x: p.x + rnd(-p.w * 0.4, p.w * 0.4), y: p.y + rnd(-p.h * 0.1, p.h * 0.45), vy: rnd(-90, -40), wobble: 30, seed: Math.random() * 6, col: pick(['#9affb0', '#d8ffe0', '#7ae0ff']), size: rnd(2, 4.5), life: rnd(0.7, 1.1), fadeIn: 0.15 }); },
+    death(p) { smoke(p.x, p.y, 7, ['#2a2230', '#3a3040', '#1a1620'], { alpha: 0.6, size: 18 });
+      for (let i = 0; i < 12; i++) add({ x: p.x + rnd(-p.w * 0.4, p.w * 0.4), y: p.y + rnd(-p.h * 0.3, p.h * 0.3), vy: rnd(-60, -20), col: pick(['#8a8aa0', '#b0a8c0']), size: rnd(1.5, 3), life: rnd(0.6, 1), fadeIn: 0.1 }); },
+  };
+  PUFF.light = p => HIT.light(p, false);
+  const BOLT = {
+    phys: { head: '#fff6e0', trail: ['#ffe0b0', '#fff'], size: 5 },
+    fire: { head: '#ffd27a', trail: ['#ff9a3d', '#ff6a2a', '#ffb84a'], size: 11, flames: true },
+    frost: { head: '#e8f8ff', trail: ['#a8e4ff', '#ffffff'], size: 9 },
+    light: { head: '#fff8d0', trail: ['#ffe27a', '#ffffff'], size: 10 },
+    dark: { head: '#c070ff', trail: ['#7a3ad0', '#2a1640'], size: 10, smoky: true },
+    nature: { head: '#c8f0a0', trail: ['#7ac85a'], size: 8 },
+    mag: { head: '#e0e8ff', trail: ['#a8b8ff', '#ffffff'], size: 9 },
   };
   return {
-    hit(el, kind, big) {
-      if (!el) return;
-      const p = where(el), st = STYLE[kind] || STYLE.mag;
-      P.burst(p.x, p.y, big ? 30 : 14, st);
-      if (kind === 'phys') {
-        const a = Math.random() * Math.PI;
-        P.add({ x: p.x, y: p.y, line: [Math.cos(a) * p.w * 0.45, Math.sin(a) * p.w * 0.45], lw: big ? 5 : 3, life: 0.22, col: '#ffffff', glow: true });
-      }
-      if (kind === 'fire') P.add({ x: p.x, y: p.y, ring: p.w * 0.7, lw: 4, life: 0.4, col: '#ff9a3d', glow: true });
-      if (kind === 'frost') for (let i = 0; i < 6; i++) P.add({ x: p.x + (Math.random() - 0.5) * p.w * 0.6, y: p.y - p.h * 0.6, vy: 220, life: 0.3, size: 3, col: '#e0f8ff', glow: true });
-    },
-    puff(el, kind) { if (el) { const p = where(el); P.burst(p.x, p.y, 16, STYLE[kind] || STYLE.heal); } },
-    // A spell or arrow flying from the caster to the target: a glowing head with a trail.
+    hit(el, kind, big) { if (!el) return; (HIT[kind] || HIT.mag)(where(el), big); },
+    puff(el, kind) { if (!el) return; const p = where(el); (PUFF[kind] || PUFF.heal)(p); },
+    // A spell or arrow flying from the caster to the target: a glowing head on an arc with a trail behind it.
     bolt(from, to, kind, dur) {
       if (!from || !to) return;
-      const a = where(from), b = where(to), st = STYLE[kind] || STYLE.mag, n = 10, t = (dur || 0.28);
-      for (let i = 0; i < n; i++) {
-        const k = i / n;
-        setTimeout(() => {
-          const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * 18;
-          P.add({ x, y, life: 0.25, size: st.size + 2, col: st.col[i % st.col.length], glow: true });
-          P.add({ x, y, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, life: 0.35, size: st.size * 0.6, col: st.col[0], glow: true });
-        }, k * t * 1000);
+      const a = where(from), b = where(to), st = BOLT[kind] || BOLT.mag, T = Math.max(0.15, dur || 0.28), steps = 14;
+      const arc = Math.min(40, Math.abs(b.x - a.x) * 0.15);
+      for (let i = 0; i <= steps; i++) {
+        const k = i / steps, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * arc;
+        const d = k * T;
+        add({ x, y, col: st.head, size: st.size * 1.5, life: 0.14 + d, delay: d, hard: true });
+        add({ x, y, col: '#ffffff', size: st.size * 0.5, life: 0.1 + d, delay: d });
+        add({ x, y, vx: rnd(-25, 25), vy: rnd(-25, 25), col: pick(st.trail), size: st.size * 0.7, grow: -0.3, life: 0.3 + d, delay: d, alpha: 0.8 });
+        if (st.flames && i % 2) add({ x, y, vy: rnd(-60, -20), col: pick(['#ff9a3d', '#ff6a2a']), size: rnd(6, 10), base: 8, flicker: true, shrink: true, life: 0.35 + d, delay: d });
+        if (st.smoky && i % 3 === 0) add({ x, y, col: '#1a0e28', size: 10, grow: 1.2, life: 0.6 + d, delay: d, alpha: 0.5, dark: true });
       }
     },
-    // A caster gathering power: sparks drawn in towards them.
+    // A caster gathering power: motes drawn in towards them, then a soft bloom.
     gather(el, kind) {
       if (!el) return;
-      const p = where(el), st = STYLE[kind] || STYLE.mag;
-      for (let i = 0; i < 14; i++) { const ang = Math.random() * Math.PI * 2, r = 40 + Math.random() * 20; P.add({ x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r, vx: -Math.cos(ang) * r * 3, vy: -Math.sin(ang) * r * 3, life: 0.3, size: st.size, col: st.col[i % st.col.length], glow: true }); }
+      const p = where(el), col = (BOLT[kind] || BOLT.mag).head, tr = (BOLT[kind] || BOLT.mag).trail;
+      for (let i = 0; i < 18; i++) { const ang = rnd(0, Math.PI * 2), r = rnd(40, 70);
+        add({ x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r, vx: -Math.cos(ang) * r * 3.2, vy: -Math.sin(ang) * r * 3.2, col: pick(tr), size: rnd(2, 4), life: 0.3, streak: true, hard: true }); }
+      add({ x: p.x, y: p.y, col, size: 26, grow: 0.5, life: 0.4, delay: 0.2, alpha: 0.8 });
     },
-    surge() { P.burst(w / 2, h * 0.55, 80, STYLE.surge); P.add({ x: w / 2, y: h * 0.55, ring: w * 0.6, lw: 6, life: 0.6, col: '#ffb84a', glow: true }); },
+    surge() { const p = { x: w / 2, y: h * 0.55, w: w * 0.5, h: h * 0.3 };
+      bloom(p.x, p.y, '#ffb84a', w * 0.25, 0.6); ring(p.x, p.y, '#ffd27a', 10, w * 0.6, 7, 0.7); ring(p.x, p.y, '#ff6a2a', 10, w * 0.45, 4, 0.8);
+      sparks(p.x, p.y, 40, ['#fff0a0', '#ffb84a', '#ff6a2a'], 520, { life: 0.8, grav: 120 }); flames(p.x, p.y, 20, w * 0.25); },
     stop() { alive = false; c.remove(); },
   };
 }

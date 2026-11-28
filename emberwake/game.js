@@ -2040,7 +2040,7 @@ async function play(evs) {
         if (ev.dot) floatText(ev.who, STATUS[ev.dot], 'label');
         { const hu = unitEl(ev.who); if (hu) hu.style.setProperty('--kb', ev.who.side === 'h' ? '1' : '-1'); }
         pulse(ev.who, 'hit'); pulse(ev.who, 'flash');
-        if (FX) FX.hit(unitEl(ev.who), ev.dot === 'poison' ? 'poison' : ev.dot === 'burn' ? 'fire' : ev.el || 'phys', lvl > 0);
+        if (FX) FX.hit(unitEl(ev.who), ev.dot === 'poison' ? 'poison' : (ev.dot === 'burn' || ev.dot === 'the brand' || ev.dot === 'the Ember pulls') ? 'fire' : ev.el || 'phys', lvl > 0);
         AU.sfx(ev.crit || lvl >= 2 ? 'crit' : ev.el === 'fire' ? 'fire' : ev.el === 'frost' ? 'frost' : ev.el && ev.el !== 'phys' ? 'magic' : 'hit');
         refreshUnits(); drawBars();
         if (lvl) await impact(ev.who, lvl);
