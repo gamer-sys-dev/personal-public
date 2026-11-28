@@ -31,7 +31,7 @@ for (let n = 1; n <= 4; n++) {
 }
 root.ART.hero = root.ART.hero1;
 // Faces for people who aren't heroes, and later art. Add a name here when its file arrives.
-root.ART_EXTRA = ['keep_stage2', 'keep_stage3'];
+root.ART_EXTRA = ['keep_stage2', 'keep_stage3', 'npc_maud', 'npc_rook', 'npc_tilly', 'npc_hale'];
 for (const k of root.ART_EXTRA) root.ART[k] = 'art/' + k + '.webp';
 root.setHeroArt = n => { root.ART.hero = root.ART['hero' + Math.max(1, Math.min(4, n || 1))]; };
 // Scene paintings for cinematics and new screens
