@@ -188,7 +188,7 @@ SPOILERS for the lead (he asked to be surprised; never tell him):
 - The cost: the fire burns time. It eats years from the host because he refuses it; it takes what it isn't given. Hale aged and hollowed holding a remnant of it.
 - The end (final chapter): it stops costing when he stops refusing it, and when it has two hearts: if Isolde chooses to take half of it back into herself at full trust, the fire is shared and stops eating him. Without that bond, he can only end it by giving it up, and the ending is darker. To be written.
 - Rook's fight (stage 2) is where Rook names the brand for what it is, alongside Wren's secret.
-- Still to write: chapter two around him, trust side quests, the ending.
+- Still to write: trust side quests.
 
 ## The lead, part two (28 November 2026)
 
@@ -198,6 +198,14 @@ SPOILERS for the lead (he asked to be surprised; never tell him):
 - World map screen: the painted map (art/world_map.webp) at the top of Where to?, a glowing spot for each place (MAP_SPOTS in % of the painting): home, cleared (green), next (pulsing ember), open, locked (???). Tap to enter. Cards below as before.
 - Keep screen: the painting (keep_ruined) with a flickering fire replaces the pixel keep picture, with chips for what's built. The pixel picture (SUI.mountKeep) is no longer shown. Later: Gemini variants of the keep as it's rebuilt.
 - Stage-up cinematic shows his new portrait feathered (fig soft: true).
+
+## The lead, part three: chapter two and the ending (28 November 2026)
+
+- LEAD_ADD for chapter two: the Hollow prisoner turns to him like a moth to a lamp; Isolde's kindling dream scorches his blanket (every kindling goes through him first); Cinder calls him Hale's last candle; the Saint's truth lands on Isolde as guilt; Vael calls him the rest of his fire, spending his years. LEAD_TRUST adds Isolde trust through chapter two so the bond can be reached.
+- Kindle the Ember now costs him 15% of his health each time (engine, the Ember pulls) unless the fire is shared.
+- SPOILER: the ending. vael_choice gains a third option, "Share it", that needs Isolde's trust at 85 (E.BOUND_TRUST, Loyal); shown greyed with the reason if not. end_shared: she presses the stone to the brand, the fire takes two hearts and stops being hungry, Vael falls reaching for it, he stays 35 ("will be thirty-six next year, and not one day sooner"). Sets fire_shared: brand skills and Kindle stop costing him health. end_out with him: the stone breaks but most of the fire is still in him, still hungry. end_crown: he calls her home.
+- Choices now ignore taps for 0.7 s after they appear, so a tap finishing the last line can't pick one by accident.
+- Still to build: trust side quests (one per hero), the hero's own story moments as cinematics (the gate, Rook, the tower), Gemini keep variants as it's rebuilt.
 
 ## Next layers
 

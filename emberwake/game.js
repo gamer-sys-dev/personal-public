@@ -243,7 +243,11 @@ function vn(lines, then, choice) {
     nameEl.style.display = 'none'; more.style.visibility = 'hidden'; o.querySelector('.vn-skip').style.display = 'none';
     textEl.className = 'vn-text narr'; textEl.textContent = nameIn(choice.prompt);
     const box = document.createElement('div'); box.className = 'vn-choices';
-    box.innerHTML = choice.choices.map((c, k) => `<button class="big" data-a="storyPick" data-v="${k}">${esc(nameIn(c.label))}</button>`).join('');
+    box.innerHTML = choice.choices.map((c, k) => c.need && !choiceMet(c.need) ? (c.need.startsWith('isolde') && leadHere() ? `<button class="big" disabled>${esc(nameIn(c.label))}<span class="small" style="display:block;opacity:.8">${esc(nameIn(c.locked || ''))}</span></button>` : '')
+      : `<button class="big" data-a="storyPick" data-v="${k}">${esc(nameIn(c.label))}</button>`).join('');
+    // a tap meant to finish the last line must never land on a choice
+    box.style.pointerEvents = 'none'; box.style.opacity = '.4'; box.style.transition = 'opacity .3s';
+    setTimeout(() => { box.style.pointerEvents = ''; box.style.opacity = ''; }, 700);
     o.querySelector('.vn-box').appendChild(box);
   };
   const show = () => {
@@ -265,6 +269,8 @@ function vn(lines, then, choice) {
   show();
 }
 // A scene that ends in a decision. Options set flags, may act, then play their own scene.
+// Choices that only open once something is true (see story_lead.js).
+const choiceMet = need => need === 'isolde_bound' ? leadHere() && S.roster.includes('isolde') && E.trust(S, 'isolde') >= E.BOUND_TRUST : true;
 function choiceScene(key, then) {
   const ch = STX.CHOICES[key], add = leadHere() && window.LEAD_ADD && LEAD_ADD[key];
   const lines = (add ? (add.before || []).concat(ch.lines, add.after || []) : ch.lines).filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]);

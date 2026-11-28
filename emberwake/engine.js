@@ -39,9 +39,10 @@ E.addTrust = function (S, delta) {
   for (const id in delta) S.trust[id] = Math.max(-100, Math.min(100, E.trust(S, id) + delta[id]));
 };
 E.BOND_TRUST = 60;
-E.TRUST_LEVELS = [[-40, 'Hostile'], [0, 'Wary'], [30, 'Neutral'], [60, 'Trusting'], [90, 'Loyal'], [999, 'Bound']];
+E.BOUND_TRUST = 85;
+E.TRUST_LEVELS = [[-40, 'Hostile'], [0, 'Wary'], [30, 'Neutral'], [60, 'Trusting'], [85, 'Loyal'], [999, 'Bound']];
 E.trustLevel = (S, id) => { const t = E.trust(S, id); return E.TRUST_LEVELS.find(([lim]) => t < lim)[1]; };
-E.trustBonus = (S, id) => { const t = E.trust(S, id); return t >= 90 ? 0.12 : t >= 60 ? 0.08 : t >= 30 ? 0.04 : 0; };
+E.trustBonus = (S, id) => { const t = E.trust(S, id); return t >= 85 ? 0.12 : t >= 60 ? 0.08 : t >= 30 ? 0.04 : 0; };
 // Fighting side by side wears suspicion down, slowly, up to a point. The rest has to be earned.
 E.battleTrust = function (S) {
   if (!S.party.includes('hero')) return;
@@ -1005,6 +1006,9 @@ class Battle {
         const n = Math.round(h.maxHp * 0.3); h.hp = Math.min(h.maxHp, h.hp + n); ev.push({ t: 'heal', who: h, n });
         this.addStatus(h, 'strUp', 3, ev); this.addStatus(h, 'resUp', 3, ev);
       }
+      // the fire comes through the wick first
+      const L = this.heroes.find(h => h.id === 'hero' && h.hp > 0);
+      if (L && !this.S.flags.fire_shared) { const n = Math.min(L.hp - 1, Math.floor(L.maxHp * 0.15)); if (n > 0) { L.hp -= n; ev.push({ t: 'dmg', who: L, n, dot: 'the Ember pulls' }); } }
       return ev;
     }
     if (c.kind === 'windup') {
@@ -1044,7 +1048,7 @@ class Battle {
     const cost = this.mpCost(a, sk);
     if (a.mp < cost) { ev.push({ t: 'say', text: 'Not enough MP' }); return ev; }
     a.mp -= cost;
-    if (sk.hpCost && a.hp > 1) { const n = Math.min(a.hp - 1, Math.max(1, Math.floor(a.maxHp * sk.hpCost))); a.hp -= n; ev.push({ t: 'dmg', who: a, n, dot: 'the brand' }); }
+    if (sk.hpCost && a.hp > 1 && !this.S.flags.fire_shared) { const n = Math.min(a.hp - 1, Math.max(1, Math.floor(a.maxHp * sk.hpCost))); a.hp -= n; ev.push({ t: 'dmg', who: a, n, dot: 'the brand' }); }
     if (c.id !== 'attack') ev.push({ t: 'say', text: sk.name, who: a, combo: !!sk.combo, awaken: !!sk.awaken, phase: !!c.phase, stype: sk.type });
     let mult = 1;
     if (a.side === 'h' && !a.isCreature && !a.isCompany && c.id !== 'attack' && sk.type !== 'tame' && sk.type !== 'steal') {

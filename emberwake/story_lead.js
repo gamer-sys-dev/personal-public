@@ -229,6 +229,98 @@ root.LEAD_CAMP = {
   ],
 };
 
+
+// Chapter two with him in it.
+Object.assign(root.LEAD_ADD, {
+  c2_day2: { after: [
+    ['hero', 'Waiting to be told by who?'],
+    ['', 'Nobody answers him. The brand itches all day.'],
+  ] },
+  c2_prisoner: { after: [
+    ['', 'But before it goes, its head turns once more, slowly, away from the stone and towards {name}. It stays there, the way a moth stays at a lamp.'],
+    ['hero', 'Why did it look at me like that?'],
+    ['isolde', 'I don\'t know. Yes, I do. I\'ll tell you when I\'m sure.'],
+  ] },
+  c2_kindle_dream: { after: [
+    ['', 'Down the hall, {name} sits up with his wrist clamped in his other hand. The brand is so hot the blanket has scorched.'],
+    ['hero', 'Every time you open your hand. It comes through me first. Did you know that?'],
+    ['isolde', 'I guessed. I hoped I was wrong.'],
+  ] },
+  kindle_first: { after: [
+    ['hero', 'Do it, if we need it. Just know where it comes from.'],
+    ['isolde', 'I know where it comes from. That\'s what frightens me.'],
+  ] },
+  c2_one_down: { after: [
+    ['hero', 'Something made them. Something like what\'s in me.'],
+    ['bram', 'Nothing in you is like them. I\'ve watched you.'],
+  ] },
+  c2_ash_hands: { after: [
+    ['', 'Across the yard, {name} turns his own hand over. The grey on his fingertips has been there for a year. He has stopped washing it.'],
+  ] },
+  cinder_corner: { after: [
+    ['', 'Then her burning eyes find {name}, and she claps her hands like a child at a fair.'],
+    ['', '"And the wick! Hale\'s last little candle. How tall you\'ve grown. How grey."'],
+  ] },
+  cinder_dies: { after: [
+    ['hero', 'One more fire. That\'s all she was to him. That\'s all I was meant to be.'],
+    ['isolde', 'You\'re not his. You never were. You\'re ours.'],
+  ] },
+  saint_dies: { after: [
+    ['isolde', '{name}. Every time I kindled it, it went through you first. And I kept doing it.'],
+    ['hero', 'You kept us alive doing it.'],
+    ['isolde', 'Don\'t forgive me that quickly. I haven\'t.'],
+  ] },
+  gate_open: { after: [
+    ['hero', 'It isn\'t just the stone he wants. Is it.'],
+    ['isolde', 'No. It never was.'],
+  ] },
+  vael_meet: { after: [
+    ['', 'And then the king\'s empty eyes move past her, and settle on {name}, and the cinders of his face do something that might once have been a smile.'],
+    ['', '"And here is the rest of me, walking about on two legs. Hale\'s wick. You have most of my fire, boy. And it has been spending your years for you."'],
+    ['hero', 'Then take it back. Take it out of me.'],
+    ['', '"Gladly," says Vael. "It only hurts the once."'],
+  ] },
+  vael_choice: { before: [
+    ['', 'The brand on {name}\'s wrist is burning white. Whatever happens to the stone, the fire in him is still there.'],
+  ] },
+  end_out: { after: [
+    ['', 'The stone is gone. The brand is not. {name} feels what\'s left of the fire settle in his wrist, warm and patient, still hungry.'],
+    ['hero', 'It\'s still in me. Most of it. It was always most of it.'],
+    ['isolde', 'Then we\'ll find a way. We always find a way.'],
+    ['', 'Neither of them believes it. Neither of them says so.'],
+  ] },
+  end_crown: { after: [
+    ['hero', 'Isolde. Come home.'],
+    ['', 'For a long moment she looks at him as if she can\'t remember who he is. Then she does.'],
+  ] },
+});
+Object.assign(root.LEAD_TRUST, {
+  kindle_first: { isolde: 5 }, c2_kindle_dream: { isolde: 5 }, cinder_dies: { isolde: 10 }, saint_dies: { isolde: 10 }, gate_open: { isolde: 5 }, c2_one_down: { bram: 5 },
+});
+Object.assign(X.STORY5, {
+  end_shared: [
+    ['', 'Isolde doesn\'t break it. She doesn\'t keep it. She turns to {name} and holds the stone out to him.'],
+    ['isolde', 'It was never mine. And it was never meant to be yours on your own. Fire was never meant to have one heart.'],
+    ['hero', 'If you take half of it, it starts eating you as well.'],
+    ['isolde', 'Then it eats half as much. And we find out together what it does next.'],
+    ['', 'She presses the stone against the brand. For a moment there is no hall, no king and no war. Just two people holding one fire between them.'],
+    ['', 'The light goes into both of them. It settles. For the first time since the cart, it stops being hungry.'],
+    ['', 'Vael reaches for it, and it does not come to him. He falls into cinders with his hand still out.'],
+    ['', 'All across the north, the Hollow stop where they stand.', 'flag:toll_low'],
+    ['', 'Some fall to ash. Some, here and there, sit down in the road and weep, because they remember their names.', 'flag:toll_low'],
+    ['', 'All across the north, the Hollow stop where they stand, and lie down, and sleep.', '!flag:toll_low'],
+    ['hero', 'It\'s quiet. In my head. It\'s never been quiet.'],
+    ['isolde', 'Mine too.'],
+    ['', 'He is thirty-five, with grey in his beard and a brand on his wrist. He will be thirty-six next year, and not one day sooner.'],
+    ['bram', 'Right. Home, then. Mam will want to feed you both.'],
+  ],
+});
+// The ending he can only reach if Isolde trusts him completely.
+if (X.CHOICES.vael_choice) X.CHOICES.vael_choice.choices.push({
+  label: 'Share it. Isolde takes half the fire, and it stops eating him.', need: 'isolde_bound', locked: 'Isolde would have to trust {name} completely.',
+  flags: { ember_fate: 'shared', ember_out: true, fire_shared: true }, scene: 'end_shared',
+});
+
 // Words for the cinematics around him.
 root.LEAD_TEXT = {
   // when the brand wakes further: what happened, then the cost
