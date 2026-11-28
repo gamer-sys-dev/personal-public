@@ -226,6 +226,12 @@ Player feedback: the pixel-square effects looked wrong next to the painted art. 
 
 - 29 November: arena four, drowned_dead, emberfox (also the tamed Ember Fox, scale 0.7) done. Grieve and Vael redone at full size (Vael: stray smoke cleared, artprep --tight crops on solid pixels only). Bram's portrait redone at full size. The full-size downloads of h_knight, h_crossbow, cinderling, cinder and hollow_noble had other characters bleeding into them (Gemini composited earlier images), so the earlier copies were kept. Faces npc_maud, npc_rook, npc_tilly, npc_hale done (ART_EXTRA); quoted lines in older scenes (raid_warn, millroad_boss, millroad_out, raid_after, hale_redeemed, tower_boss, the_raid) now belong to their speakers. Optional: full-size redos of shade and the eight 512px commons are optional.
 
+## Loot and legendary weapons (29 November 2026)
+
+- Rarity on gear instances (g.rar 0 to 4: Common, Fine, Rare, Epic, Legendary; D.RARITY mults 1 to 1.75 on base stats) and one affix from Fine up (g.aff, D.AFFIXES: Keen, Sturdy, Swift, Burning, Warding, of the Bear, Owl, Fortune, Learning, Thorns, Mending; stats or flags). E.gearStats, E.gearFlags (heroStats uses it), E.gearName, E.gearRarity. gearLabel in game.js colours names everywhere with a rarity pill.
+- Drops (finishBattle, not war battles): E.rollLoot picks shop gear near the fight's level. 8% per ordinary win, 45% with an elite, always for bosses and apexes (plus a 35% second piece); luck by source (elite .15, boss .3, apex .4, hunting chains more). Without luck the best roll is Rare; Epic and Legendary need elites, bosses or apexes. Rare or better pieces get an equip prompt after the fight.
+- Legendary weapons (E.ULTIMATE, forge screen card): one per hero (Unbroken for the lead, from the cart's chain; Anvilheart, Wren's Answer, Dawnbringer, The Old Mother, Quietus, Oathkeeper, The Drowned Lantern). Need chapter one done, the hero at level 18, 3000 gold and materials, then a trial: three elites (Ironhide, Bloodthirsty, Swift) of the area at the party's average level +2. Bot on auto wins about 4 in 10; playing it well should do better. Paid only on a win. S.flags['ult_' + id]. Boss-based trials were tried and were unwinnable at party level.
+
 ## Next layers
 
 - War campaigns (agreed as the next big piece): a territory map, Hollow held villages and forts, battles with the soldiers trained for the siege plus heroes, captured ground paying out daily.

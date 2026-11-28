@@ -109,14 +109,52 @@ E.addGear = function (S, id, plus) {
 };
 E.gearOf = (S, uid) => S.gear.find(g => g.uid === uid) || null;
 E.gearStats = function (g) {
-  const def = D.GEAR[g.id], out = {};
+  const def = D.GEAR[g.id], out = {}, rm = (D.RARITY[g.rar || 0] || D.RARITY[0]).mult;
   for (const k in (def.stats || {})) {
-    const b = def.stats[k];
+    const b = def.stats[k] < 0 ? def.stats[k] : Math.round(def.stats[k] * rm);
     out[k] = b < 0 ? b : b + Math.ceil(b * 0.15 * g.plus);
   }
+  const af = g.aff && D.AFFIXES[g.aff];
+  if (af) for (const k in (af.stats || {})) out[k] = (out[k] || 0) + af.stats[k];
   return out;
 };
-E.gearName = g => D.GEAR[g.id].name + (g.plus ? ' +' + g.plus : '');
+E.gearFlags = g => { const f = Object.assign({}, D.GEAR[g.id].flags || {}), af = g.aff && D.AFFIXES[g.aff];
+  if (af) for (const k in (af.flags || {})) f[k] = (f[k] || 0) + af.flags[k]; return f; };
+E.gearRarity = g => D.GEAR[g.id].legendary ? 4 : (g.rar || 0);
+E.gearName = g => { const af = g.aff && D.AFFIXES[g.aff];
+  return (af && af.pre ? af.pre + ' ' : '') + D.GEAR[g.id].name + (af && af.suf ? ' ' + af.suf : '') + (g.plus ? ' +' + g.plus : ''); };
+// A random piece of shop gear near this level, with a rolled rarity and affix. luck shifts the odds up.
+E.rollLoot = function (S, lvl, luck, rng) {
+  rng = rng || Math.random;
+  const tier = lvl < 5 ? 1 : lvl < 9 ? 2 : lvl < 14 ? 3 : lvl < 20 ? 4 : 5;
+  const pool = Object.keys(D.GEAR).filter(k => { const d = D.GEAR[k]; return !d.unique && d.tier && Math.abs(d.tier - tier) <= (d.tier > tier ? 0 : 1) && d.slot !== 'beast'; });
+  if (!pool.length) return null;
+  const id = pool[Math.floor(rng() * pool.length)];
+  const r = rng() + (luck || 0);
+  const rar = r > 1.18 ? 4 : r > 1.0 ? 3 : r > 0.8 ? 2 : r > 0.45 ? 1 : 0;
+  const keys = Object.keys(D.AFFIXES);
+  const aff = rar >= 1 ? keys[Math.floor(rng() * keys.length)] : null;
+  const g = E.addGear(S, id); g.rar = rar; if (aff) g.aff = aff;
+  return g;
+};
+// Legendary weapons: hero level, chapter one done, materials and gold, then a trial: three elites of that place at the party's average level +2 (bot on auto wins about 4 in 10).
+E.ULTIMATE = {
+  hero: { gear: 'unbroken', area: 'tower', foes: ['soldier', 'acolyte', 'hound'], mats: { shard: 4, moss: 4 } },
+  bram: { gear: 'anvilheart', area: 'thornwood', foes: ['wolf', 'boarling', 'wolf'], mats: { ore: 6, pelt: 4 } },
+  wren: { gear: 'wrens_answer', area: 'millroad', foes: ['cutthroat', 'archer', 'cutthroat'], mats: { pelt: 6, ore: 3 } },
+  isolde: { gear: 'dawnbringer', area: 'tower', foes: ['acolyte', 'soldier', 'acolyte'], mats: { shard: 6 } },
+  hesk: { gear: 'old_mother', area: 'thornwood', foes: ['wolf', 'wolf', 'boarling'], mats: { pelt: 8 } },
+  dace: { gear: 'quietus', area: 'millroad', foes: ['cutthroat', 'cutthroat', 'archer'], mats: { ore: 6, shard: 2 } },
+  aldric: { gear: 'oathkeeper', area: 'barrows', foes: ['wight', 'skeleton', 'skeleton'], mats: { bone: 6, ore: 4 } },
+  morwen: { gear: 'drowned_lantern', area: 'fenmire', foes: ['hag', 'lurker', 'slime'], mats: { moss: 8 } },
+};
+E.ULT_LVL = 18; E.ULT_GOLD = 3000;
+E.ultimateState = function (S, id) {
+  const u = E.ULTIMATE[id]; if (!u) return null;
+  if (S.flags['ult_' + id]) return { done: true };
+  const h = S.heroes[id], cost = { gold: E.ULT_GOLD, mats: u.mats };
+  return { lvlOk: h.lvl >= E.ULT_LVL, ch1: !!(S.areas.tower && S.areas.tower.cleared), afford: E.canAfford(S, cost), cost };
+};
 E.equippedBy = function (S, uid) {
   for (const id of S.roster) for (const s in S.heroes[id].equip) if (S.heroes[id].equip[s] === uid) return id;
   return null;
@@ -148,7 +186,7 @@ E.heroStats = function (S, id) {
     if (!g) continue;
     const gs = E.gearStats(g);
     for (const k in gs) st[k] += gs[k];
-    if (D.GEAR[g.id].flags) addFlags(D.GEAR[g.id].flags);
+    addFlags(E.gearFlags(g));
   }
   if (h.awakened) { skills.push(D.AWAKEN[id]); for (const k of D.STATS) if (k !== 'crit') st[k] *= 1.1; }
   // The lead grows with the power in him, stage by stage
@@ -1306,6 +1344,7 @@ E.finishBattle = function (S, B) {
   E.battleTrust(S);
   const rng = B.rng;
   let xp = 0, gold = 0, lsum = 0;
+  const avgLvl = B.dead.reduce((n, e) => n + e.lvl, 0) / Math.max(1, B.dead.length);
   for (const e of B.dead) {
     const ek = e.apex ? 8 : e.elite ? 3 : 1;
     xp += e.tpl.xp * (8 + 5 * e.lvl) * ek * (e.xpx || 1);
@@ -1333,6 +1372,14 @@ E.finishBattle = function (S, B) {
   for (const m in out.mats) S.mats[m] = (S.mats[m] || 0) + out.mats[m];
   for (const i in out.items) S.bag[i] = (S.bag[i] || 0) + out.items[i];
   for (const g of out.gear) E.addGear(S, g);
+  // Loot: gear drops with a rolled rarity. Elites, apexes and bosses drop more and better.
+  out.loot = [];
+  if (!B.opts.allies && !B.opts.noLoot) {
+    const best = B.dead.reduce((m, e) => Math.max(m, e.apex ? 3 : e.isBoss ? 2 : e.elite ? 1 : 0), 0);
+    const chance = [0.08, 0.45, 1, 1][best] * (hm > 1 ? 1.3 : 1), luck = [0, 0.15, 0.3, 0.4][best] + (hm > 1 ? 0.05 * hm : 0);
+    if (rng() < chance) { const g = E.rollLoot(S, Math.round(avgLvl), luck, rng); if (g) out.loot.push(g.uid); }
+    if (best >= 2 && rng() < 0.35) { const g = E.rollLoot(S, Math.round(avgLvl), luck, rng); if (g) out.loot.push(g.uid); }
+  }
   out.xp = Math.round(xp);
   // Catching up: party heroes catch up with the rest of the party, bench heroes with the whole roster.
   // So a hard boss can't be closed on by the catch-up bonus alone; only real levels do that.

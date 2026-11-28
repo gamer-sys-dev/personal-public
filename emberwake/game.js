@@ -650,7 +650,7 @@ SCREENS.party = () => {
     body = `<div class="card">${['weapon', 'armour', 'charm'].map(slot => {
       const g = E.gearOf(S, h.equip[slot]);
       return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="spread"><div><div class="muted small">${slot[0].toUpperCase() + slot.slice(1)}</div>
-        <b>${g ? E.gearName(g) : 'Nothing'}</b><div class="small muted">${g ? gearDesc(g) : ''}</div></div>
+        ${g ? gearLabel(g) : '<b>Nothing</b>'}<div class="small muted">${g ? gearDesc(g) : ''}</div></div>
         <button class="sm" data-a="slot" data-v="${slot}">Change</button></div></div>`;
     }).join('')}</div>
     ${view.slot ? slotPicker(id, view.slot) : ''}`;
@@ -700,6 +700,11 @@ function lineupHTML() {
     ${S.roster.includes('hesk') ? `<div class="card"><h2>Creature</h2>${c ? creatureRow(c) : '<p class="muted">None chosen.</p>'}<button class="sm" style="margin-top:8px" data-a="creatures">Change creature</button></div>` : ''}`;
 }
 
+// A gear name in its rarity colour, with the rarity named if it's above Common.
+function gearLabel(g) {
+  const r = E.gearRarity(g), R = D.RARITY[r];
+  return `<b class="rar rar${r}" style="color:${R.col}">${esc(E.gearName(g))}</b>${r ? ` <span class="pill" style="color:${R.col};border-color:${R.col}">${R.name}</span>` : ''}`;
+}
 function gearDesc(g) {
   const d = D.GEAR[g.id];
   return [statLine(E.gearStats(g)), d.desc].filter(Boolean).join('. ');
@@ -721,7 +726,7 @@ function slotPicker(heroId, slot) {
   return `<div class="card"><h2>Choose ${slot}</h2>
     ${items.length ? items.map(g => {
       const by = E.equippedBy(S, g.uid);
-      return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="spread"><div class="grow"><b>${E.gearName(g)}</b>${by ? ` <span class="pill">${heroName(by)}</span>` : ''}
+      return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="spread"><div class="grow">${gearLabel(g)}${by ? ` <span class="pill">${heroName(by)}</span>` : ''}
         <div class="small muted">${gearDesc(g)}</div><div class="small">${deltaFor(heroId, slot, g.uid)}</div></div>
         <button class="sm gold" data-a="equip" data-v="${g.uid}">Equip</button></div></div>`;
     }).join('') : '<p class="muted">Nothing else to wear here. Buy more from the shop or find it out there.</p>'}
@@ -759,7 +764,7 @@ ACT.beastGear = v => {
   const c = E.creatureOf(S, +v);
   const list = S.gear.filter(g => D.GEAR[g.id].slot === 'beast');
   overlay(`<div class="sheet"><h2>Gear for ${esc(E.creatureName(c))}</h2>
-    ${list.length ? list.map(g => { const o = E.beastOwner(S, g.uid); return `<div class="spread" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${E.gearName(g)}</b><div class="small muted">${statLine(E.gearStats(g))}${o && o !== c ? ' · on ' + esc(E.creatureName(o)) : ''}</div></div>
+    ${list.length ? list.map(g => { const o = E.beastOwner(S, g.uid); return `<div class="spread" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow">${gearLabel(g)}<div class="small muted">${statLine(E.gearStats(g))}${o && o !== c ? ' · on ' + esc(E.creatureName(o)) : ''}</div></div>
       ${c.gear === g.uid ? '<span class="pill good">On</span>' : `<button class="sm gold" data-a="beastOn" data-v="${c.cid}:${g.uid}">Equip</button>`}</div>`; }).join('') : '<p class="muted">No beast gear yet. Collars and barding are sold at the market.</p>'}
     ${c.gear != null ? `<button class="big" data-a="beastOn" data-v="${c.cid}:none">Take it off</button>` : ''}
     <button class="big" data-a="closeOv">Done</button></div>`);
@@ -844,26 +849,62 @@ SCREENS.shop = () => {
     }).join('')}</div></div>`;
   } else {
     const spare = S.gear.filter(g => !E.equippedBy(S, g.uid));
-    body = `<div class="card"><h2>Sell spare gear</h2><p class="muted small">Only gear nobody is wearing.</p><div class="list">${spare.length ? spare.map(g => `<div class="spread"><div class="grow"><b>${E.gearName(g)}</b><div class="small muted">${gearDesc(g)}</div></div>
+    body = `<div class="card"><h2>Sell spare gear</h2><p class="muted small">Only gear nobody is wearing.</p><div class="list">${spare.length ? spare.map(g => `<div class="spread"><div class="grow">${gearLabel(g)}<div class="small muted">${gearDesc(g)}</div></div>
       <button class="sm" data-a="sell" data-v="${g.uid}">Sell ${E.sellPrice(g)} g</button></div>`).join('') : '<p class="muted">Nothing spare.</p>'}</div></div>`;
   }
   return `<div class="topbar"><h1>${name}</h1><span class="goldtxt">${S.gold} g</span></div>
     <div class="tabs"><button class="${tab === 'buy' ? 'on' : ''}" data-a="stab" data-v="buy">Buy</button><button class="${tab === 'sell' ? 'on' : ''}" data-a="stab" data-v="sell">Sell</button><button data-a="keep">Back</button></div>${body}`;
 };
 
+// Legendary weapons: one per hero. Level, chapter one, materials and gold, then a trial where the weapon is waiting.
+function ultimateCard() {
+  const rows = S.roster.filter(id => E.ULTIMATE[id] && !(S.flags.gone || []).includes(id)).map(id => {
+    const u = E.ULTIMATE[id], st = E.ultimateState(S, id), G = D.GEAR[u.gear];
+    if (st.done) return `<div class="spread"><div class="grow"><b style="color:${D.RARITY[4].col}">${G.name}</b> <span class="muted small">${heroName(id)}</span></div><span class="pill good">Forged</span></div>`;
+    const need = [!st.ch1 && 'finish chapter one', !st.lvlOk && `${heroName(id)} level ${E.ULT_LVL}`].filter(Boolean);
+    return `<div><div class="spread"><div class="grow"><b style="color:${D.RARITY[4].col}">${G.name}</b> <span class="muted small">for ${heroName(id)}</span>
+      <div class="small muted">${G.desc}. ${statLine(E.gearStats({ id: u.gear, plus: 0 }))}</div>
+      <div class="small">${need.length ? '<span class="muted">Needs ' + need.join(' and ') + '</span>' : `Trial in ${E.area(u.area).name}. ${costText(st.cost)}`}</div></div>
+      ${need.length ? '' : `<button class="sm gold" data-a="ultTrial" data-v="${id}" ${st.afford ? '' : 'disabled'}>Trial</button>`}</div></div>`;
+  }).join('');
+  return rows ? `<div class="card list"><h2>Legendary weapons</h2><p class="muted small">One for each of them. Bring what Bram needs, then win the trial and he forges it.</p>${rows}</div>` : '';
+}
+ACT.ultTrial = id => {
+  const u = E.ULTIMATE[id], st = E.ultimateState(S, id);
+  if (!st || st.done || !st.afford) return;
+  const a = E.area(u.area);
+  overlay(`<div class="sheet" style="text-align:center"><h2>The trial of ${esc(D.GEAR[u.gear].name)}</h2>
+    <p>Bram needs it tempered in real blood. Three of the worst things in ${a.name} are waiting. ${heroName(id)} must fight.</p>
+    <p class="muted small">Costs ${costText(st.cost)} when you win. Losing costs nothing.</p>
+    <button class="primary big" data-a="ultGo" data-v="${id}">Begin the trial</button><button class="link" data-a="closeOv">Not yet</button></div>`, 'center');
+  ACT.ultGo = () => {
+    closeOverlay();
+    if (!S.party.includes(id)) { const i = S.party.findIndex(p => !D.HEROES[p].lead && p !== 'hero'); S.party[i < 0 ? S.party.length - 1 : i] = id; }
+    const L = Math.round(S.party.reduce((n, p) => n + S.heroes[p].lvl, 0) / S.party.length) + 2;
+    startBattle(u.foes.map((t, i) => ({ t, lvl: L, elite: ['ironhide', 'bloodthirsty', 'swift'][i] })), { area: u.area, story: true, onWin: () => {
+      if (!E.canAfford(S, st.cost)) { toast('Not enough to pay Bram. Come back with it.'); go('forge'); return; }
+      E.pay(S, st.cost); S.flags['ult_' + id] = true;
+      const g = E.addGear(S, u.gear); save();
+      AU.sfx('level'); go('forge');
+      overlay(`<div class="sheet" style="text-align:center"><h2 style="color:${D.RARITY[4].col}">${esc(D.GEAR[u.gear].name)}</h2><p>${esc(D.GEAR[u.gear].desc)}.</p>
+        <p class="small">${statLine(E.gearStats(g))}</p><button class="primary big" data-a="ultEquip" data-v="${g.uid}:${id}">Give it to ${heroName(id)}</button></div>`, 'center');
+      ACT.ultEquip = v => { const [uid, who] = v.split(':'); E.equip(S, who, 'weapon', +uid); closeOverlay(); save(); render(); };
+    } });
+  };
+};
 SCREENS.forge = () => {
   const mats = Object.keys(D.MATS).map(m => `<span class="pill">${D.MATS[m].name} ${S.mats[m] || 0}</span>`).join(' ');
   const list = S.gear.slice().sort((a, b) => (E.equippedBy(S, b.uid) ? 1 : 0) - (E.equippedBy(S, a.uid) ? 1 : 0)).map(g => {
     const c = E.forgeCost(g), by = E.equippedBy(S, g.uid);
-    const next = c ? E.gearStats({ id: g.id, plus: g.plus + 1 }) : null;
-    return `<div><div class="spread"><div class="grow"><b>${E.gearName(g)}</b>${by ? ` <span class="pill">${heroName(by)}</span>` : ''}
+    const next = c ? E.gearStats(Object.assign({}, g, { plus: g.plus + 1 })) : null;
+    return `<div><div class="spread"><div class="grow">${gearLabel(g)}${by ? ` <span class="pill">${heroName(by)}</span>` : ''}
       <div class="small muted">${gearDesc(g)}</div>
       ${c ? `<div class="small">Next: <span class="up">${statLine(next)}</span></div><div class="small muted">${costText(c)}</div>` : '<div class="small" style="color:var(--gold)">Fully forged</div>'}</div>
       ${c && Object.keys(D.GEAR[g.id].stats || {}).length ? `<button class="sm gold" data-a="forgeIt" data-v="${g.uid}" ${E.canForge(S, g) ? '' : 'disabled'}>Forge</button>` : ''}</div></div>`;
   }).join('');
   return `<div class="topbar"><h1>Bram's forge</h1><span class="goldtxt">${S.gold} g</span></div>
     <p class="muted">His father's tools, cleaned and hung back up. Each level adds 15% to a piece's stats, up to +5. Materials come from fights and foraging.</p>
-    <div class="card">${mats}</div><div class="card list">${list}</div><button class="big" data-a="keep">Back</button>`;
+    ${ultimateCard()}<div class="card">${mats}</div><div class="card list">${list}</div><button class="big" data-a="keep">Back</button>`;
 };
 
 SCREENS.bag = () => {
@@ -1268,7 +1309,7 @@ function equipPrompt(inst) {
   if (!inst) return;
   const slot = D.GEAR[inst.id].slot;
   if (slot === 'beast') { beastPicker(inst); return; }
-  overlay(`<div class="sheet"><h2>${E.gearName(inst)}</h2><p class="muted small">${gearDesc(inst)}</p><p>Who should use it?</p>
+  overlay(`<div class="sheet"><h2>${gearLabel(inst)}</h2><p class="muted small">${gearDesc(inst)}</p><p>Who should use it?</p>
     ${S.roster.map(id => `<div class="spread" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${heroName(id)}</b><div class="small">${deltaFor(id, slot, inst.uid)}</div></div>
       <button class="sm gold" data-a="equipOn" data-v="${id}:${inst.uid}">Equip</button></div>`).join('')}
     <button class="big" data-a="closeOv">Keep it in the bag</button></div>`);
@@ -2293,6 +2334,7 @@ function endBattle() {
   for (const m in res.mats) loot.push(`${res.mats[m]} ${D.MATS[m].name}`);
   for (const i in res.items) loot.push(`${res.items[i]} ${D.ITEMS[i].name}`);
   for (const g of res.gear) loot.push(`<b style="color:var(--gold)">${D.GEAR[g].name}</b>`);
+  for (const u of (res.loot || [])) { const g = E.gearOf(S, u); if (g) loot.push(gearLabel(g)); }
   if (nodeOut && nodeOut.got && nodeOut.got.length) loot.push(...nodeOut.got.map(x => `<b style="color:var(--gold)">${x}</b>`));
   if (huntOut) loot.push(...huntOut.got.map(x => `<b style="color:var(--gold)">${x}</b>`));
   const chainLine = c.ground ? `<p class="small" style="color:var(--gold)">Hunting chain ${E.huntChain(S, area)}. Next fight pays ×${E.huntMult(S, area).toFixed(1)}. A short breather: everyone standing gets back a fifth of their health.</p>` : '';
@@ -2312,6 +2354,7 @@ function endBattle() {
     if (anyLevel) queue.push(() => levelUpScreen(res, next));
     if (S.creatures.length > E.capacity(S)) queue.push(() => makeRoom(next));
     for (const ev of (res.evolved || [])) queue.push(() => evolveScreen(ev, next));
+    for (const u of (res.loot || [])) { const inst = E.gearOf(S, u); if (inst && E.gearRarity(inst) >= 2) queue.push(() => { equipPrompt(inst); ACT.closeOv = () => { closeOverlay(); ACT.closeOv = () => closeOverlay(); next(); }; }); }
     for (const g of res.gear) { const inst = S.gear.slice().reverse().find(x => x.id === g); if (inst) queue.push(() => { equipPrompt(inst); ACT.closeOv = () => { closeOverlay(); ACT.closeOv = () => closeOverlay(); next(); }; }); }
     if (huntOut && huntOut.gearUid) queue.push(() => { equipPrompt(E.gearOf(S, huntOut.gearUid)); ACT.closeOv = () => { closeOverlay(); ACT.closeOv = () => closeOverlay(); next(); }; });
     if (nodeOut && nodeOut.gearUid) queue.push(() => { equipPrompt(E.gearOf(S, nodeOut.gearUid)); ACT.closeOv = () => { closeOverlay(); ACT.closeOv = () => closeOverlay(); next(); }; });

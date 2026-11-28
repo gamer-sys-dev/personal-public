@@ -73,6 +73,26 @@ const PARTY = ['hero'];
 // The three already holding Emberwake when he arrives, in the order they join (the first two go in the party).
 const KEEP_THREE = ['bram', 'isolde', 'wren'];
 const OLD_PARTY = ['bram', 'wren', 'isolde'];
+// Loot: dropped gear rolls a rarity (stats x mult) and, from Fine up, one affix.
+const RARITY = [
+  { name: 'Common', mult: 1, col: '#c8c0b0' }, { name: 'Fine', mult: 1.15, col: '#7fd08a' }, { name: 'Rare', mult: 1.3, col: '#6aa8ff' },
+  { name: 'Epic', mult: 1.5, col: '#c07aff' }, { name: 'Legendary', mult: 1.75, col: '#ffb84a' },
+];
+const AFFIXES = {
+  keen:    { pre: 'Keen', stats: { crit: 6 } },
+  sturdy:  { pre: 'Sturdy', stats: { hp: 40, def: 3 } },
+  swift:   { pre: 'Swift', stats: { spd: 3 } },
+  burning: { pre: 'Burning', flags: { boost_fire: 0.1, burnChance: 0.15 } },
+  warding: { pre: 'Warding', stats: { res: 5 } },
+  bear:    { suf: 'of the Bear', stats: { str: 4, hp: 30 } },
+  owl:     { suf: 'of the Owl', stats: { mag: 4, mp: 15 } },
+  luck:    { suf: 'of Fortune', flags: { goldBonus: 0.15 } },
+  scholar: { suf: 'of Learning', flags: { xpBonus: 0.1 } },
+  thorns:  { suf: 'of Thorns', flags: { counter: 0.15 } },
+  mending: { suf: 'of Mending', flags: { healBoost: 0.15 } },
+};
+// Legendary weapons: one per hero, forged at Bram's forge after a trial (see E.ULTIMATE).
+
 const BONDS = { bram: 'back_to_back', wren: 'kindled_arrow', isolde: 'twin_flame', hesk: 'burning_pack', dace: 'smoke_and_ember', aldric: 'oath_of_ash', morwen: 'hexfire' };
 const ROSTER = ['hero', 'bram', 'wren', 'isolde', 'hesk', 'dace', 'aldric', 'morwen'];
 // Ember Surge moves, one per hero. Unlocked by the story.
@@ -325,6 +345,15 @@ const SKILLS = {
 // Gear. Forge upgrades add 15% of the base stats per level (rounded up), up to +5.
 const GEAR = {
   // Weapons
+  // Legendary weapons (E.ULTIMATE)
+  unbroken:        { name: 'Unbroken', slot: 'weapon', unique: true, legendary: true, stats: { str: 26, mag: 22, crit: 6 }, flags: { boost_fire: 0.2, hpCostCut: 0.3 }, desc: 'Bram forged it from the chain that held him on the cart. It is never cold' },
+  anvilheart:      { name: 'Anvilheart', slot: 'weapon', unique: true, legendary: true, stats: { str: 32, def: 10, hp: 120 }, flags: { counter: 0.2 }, desc: 'His father\'s hammer, rehafted with Emberwake oak' },
+  wrens_answer:    { name: 'Wren\'s Answer', slot: 'weapon', unique: true, legendary: true, stats: { str: 26, spd: 8, crit: 16 }, desc: 'A bow strung with something she won\'t name. It never misses twice' },
+  dawnbringer:     { name: 'Dawnbringer', slot: 'weapon', unique: true, legendary: true, stats: { mag: 34, mp: 50, res: 8 }, flags: { boost_fire: 0.25 }, desc: 'Master Hale\'s staff, mended. The head is shaped to hold a stone' },
+  old_mother:      { name: 'The Old Mother', slot: 'weapon', unique: true, legendary: true, stats: { str: 24, mag: 10, spd: 4 }, flags: { beastBond: 0.4 }, desc: 'A spear with Greymane\'s fang for a head. Every beast in Thornwood knows its smell' },
+  quietus:         { name: 'Quietus', slot: 'weapon', unique: true, legendary: true, stats: { str: 25, spd: 8, crit: 22 }, desc: 'Two knives that make no sound, coming or going' },
+  oathkeeper:      { name: 'Oathkeeper', slot: 'weapon', unique: true, legendary: true, stats: { str: 28, def: 12, res: 10 }, flags: { bulwark: 0.1 }, desc: 'King Edric\'s own sword, given back to the last of his knights' },
+  drowned_lantern: { name: 'The Drowned Lantern', slot: 'weapon', unique: true, legendary: true, stats: { mag: 34, mp: 50, res: 10 }, flags: { mpCut: 0.15 }, desc: 'A lantern-staff lit from the bottom of the fen. It shows what\'s hidden' },
   // Trust quest rewards (story_lead.js LEAD_QUESTS)
   smiths_bracer:   { name: 'Smith\'s Bracer', slot: 'charm', unique: true, tier: 3, stats: { def: 8, res: 6, hp: 60 }, desc: 'Bram built it round the manacle. Ashby\'s mark on the inside' },
   lucky_arrowhead: { name: 'Wren\'s Lucky Arrowhead', slot: 'charm', unique: true, tier: 3, stats: { crit: 10, spd: 4 }, desc: 'It never brought her luck. Maybe it was waiting' },
@@ -942,6 +971,6 @@ Object.assign(SKILLS, {
   bulwark_roar:   { name: 'Bulwark Roar', type: 'buff', target: 'allies', status: { defUp: 3, resUp: 3 } },
   renewal:        { name: 'Renewal', type: 'heal', power: 0.9, target: 'allies', status: { regen: 3 } },
 });
-const DATA = { BONDS, KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
+const DATA = { RARITY, AFFIXES, BONDS, KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
 if (typeof module !== 'undefined' && module.exports) module.exports = DATA; else root.DATA = DATA;
 })(this);
