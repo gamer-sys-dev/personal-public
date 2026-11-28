@@ -17,12 +17,12 @@ root.ART_BG = {};
 for (const k of ['thornwood', 'millroad', 'barrows', 'fenmire', 'tower', 'arena', 'greyfort_keep', 'kingsbridge_town', 'drowned_temple', 'hollow_court']) root.ART_BG[k] = 'art/bg_' + k + '.webp';
 // Enemies and bosses, keyed by enemy id (not sprite: some chapter two bosses borrow a chapter one sprite). Face right.
 root.ART_FOE = {};
-for (const k of ['old_tusk', 'rook', 'shade', 'drowned', 'hand', 'warden']) root.ART_FOE[k] = { idle: 'art/boss_' + k + '.webp' };
-for (const k of ['soldier', 'hound', 'acolyte', 'wolf', 'cutthroat', 'archer', 'skeleton', 'wight', 'lurker', 'hag', 'boarling', 'rat', 'briar', 'crows', 'bat', 'slime']) root.ART_FOE[k] = { idle: 'art/foe_' + k + '.webp' };
+for (const k of ['old_tusk', 'rook', 'shade', 'drowned', 'hand', 'warden', 'grieve', 'cinder', 'saint', 'vael']) root.ART_FOE[k] = { idle: 'art/boss_' + k + '.webp' };
+for (const k of ['soldier', 'hound', 'acolyte', 'wolf', 'cutthroat', 'archer', 'skeleton', 'wight', 'lurker', 'hag', 'boarling', 'rat', 'briar', 'crows', 'bat', 'slime', 'h_knight', 'h_crossbow', 'cinderling', 'ash_hound', 'deep_lurker', 'court_guard', 'hollow_noble']) root.ART_FOE[k] = { idle: 'art/foe_' + k + '.webp' };
 // beasts stand lower than a person
 root.ART_FOE.wolf.scale = 0.75; root.ART_FOE.hound.scale = 0.75; root.ART_FOE.lurker.scale = 0.85;
 Object.assign(root.ART_FOE.boarling, { scale: 0.75 }); Object.assign(root.ART_FOE.rat, { scale: 0.6 }); Object.assign(root.ART_FOE.briar, { scale: 0.8 });
-Object.assign(root.ART_FOE.bat, { scale: 0.9 }); Object.assign(root.ART_FOE.slime, { scale: 0.7 });
+Object.assign(root.ART_FOE.bat, { scale: 0.9 }); Object.assign(root.ART_FOE.cinderling, { scale: 0.7 }); Object.assign(root.ART_FOE.ash_hound, { scale: 0.8 }); Object.assign(root.ART_FOE.deep_lurker, { scale: 0.85 }); Object.assign(root.ART_FOE.slime, { scale: 0.7 });
 // The lead: four stages of him, each a full set. ART.hero always points at the stage he's at (setHeroArt).
 for (let n = 1; n <= 4; n++) {
   const k = 'hero' + n;

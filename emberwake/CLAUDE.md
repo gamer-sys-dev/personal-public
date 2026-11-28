@@ -222,7 +222,7 @@ Player feedback: the pixel-square effects looked wrong next to the painted art. 
 - LEAD_CINE in game.js: a short cinematic before millroad_boss (Rook waiting by the road), tower_in and vael_meet, once each, when the lead is in the roster. Built from existing art; swap in stills when made.
 - Keep stages: keepArt picks keep_stage3 (walls plus barracks levels 2 or more) or keep_stage2 (two or more things built or the market open) if registered, else keep_ruined.
 - Settings: Watch the opening again (both opening cinematics).
-- Art asked for (28 November): chapter two bosses (boss_grieve, boss_cinder, boss_saint, boss_vael), chapter two enemies (foe_h_knight, foe_h_crossbow, foe_cinderling, foe_ash_hound, foe_drowned_dead, foe_deep_lurker, foe_court_guard, foe_hollow_noble), the arena four, npc_maud, npc_rook, npc_tilly, npc_hale, keep_stage2, keep_stage3, foe_emberfox. Register enemies in ART_FOE by enemy id (note: cinderling's id is 'cinderling'), npc_ and keep_ names in ART_EXTRA.
+- Chapter two bosses done (grieve --dark, cinder --glow --dark, saint --cold --blue --dark, vael --glow --dark; Gemini gave 512 square). Chapter two enemies done except foe_drowned_dead (all --dark; cinderling and ash_hound also --glow; scales cinderling 0.7, ash_hound 0.8, deep_lurker 0.85). Art still asked for: foe_drowned_dead, the arena four, npc_maud, npc_rook, npc_tilly, npc_hale, keep_stage2, keep_stage3, foe_emberfox. Register enemies in ART_FOE by enemy id (note: cinderling's id is 'cinderling'), npc_ and keep_ names in ART_EXTRA.
 
 ## Next layers
 
