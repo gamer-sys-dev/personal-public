@@ -243,11 +243,13 @@ Player feedback: the pixel-square effects looked wrong next to the painted art. 
 
 - LEAD_ADD for greyfort_keep_in (the cart was meant to stop there, two years ago for them), camp_greyfort, greyfort_keep_out (the militia token to Bram), kingsbridge_town_in (the fires lean towards him), camp_kingsbridge (the brand takes years and doesn't care which; he's lost his mother's face), kingsbridge_town_out, drowned_temple_in, camp_temple, drowned_temple_out, hollow_court_in ("Thirty-five. I was eighteen on the cart."), camp_court (Bram decided at the gate). LEAD_TRUST for the camps. Timeline: chapters one and two take about two years for everyone else.
 
+- Cinematics fit very wide pictures (the eye close-ups, 16:9) to the screen width over a blurred copy, instead of cropping to the middle (player: you could only see the nose). cine.js wideFit.
+
 ## Next layers (as of 29 November 2026)
 
 Done from the agreed list: visuals, chapter two areas, loot, hero side quests, the rival, the lead through both chapters. Open:
 - Ask the player whether the screen-flash glitch still happens after the cinematic fix.
 - Evolved creature art (he wants it later): one painting per evolved form.
-- The music has never been heard by him; ask.
+- Music: he's heard it and says it sounds good.
 - Siege and war maps still use pixel sprites.
 - Possible: a chapter three, or post-game content after the war.

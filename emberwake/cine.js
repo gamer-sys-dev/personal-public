@@ -113,9 +113,26 @@ function play(shots, done, opts) {
     if (s.bg) {
       const im = document.createElement('img'); im.className = 'cbg'; im.src = s.bg; im.alt = '';
       if (s.bgFilter) im.style.filter = s.bgFilter;
+      // A picture much wider than the screen (the eye close-ups) is fitted to the width instead of cropped to the middle,
+      // over a blurred copy of itself, and the camera move is kept gentle.
+      const wideFit = () => {
+        const sr = window.innerWidth / window.innerHeight, ir = im.naturalWidth / Math.max(1, im.naturalHeight);
+        return ir > sr * 1.6;
+      };
       const tf = v => `translate(-50%,-50%) translate(${v[1]}%,${v[2]}%) scale(${v[0]})`;
+      const start = () => {
+        let a = from, b = to;
+        if (wideFit()) {
+          const blur = im.cloneNode(); blur.className = 'cbg'; blur.style.filter = 'blur(18px) brightness(.35)'; blur.style.transform = 'translate(-50%,-50%) scale(1.2)';
+          L.insertBefore(blur, im);
+          im.style.height = 'auto'; im.style.width = '100%'; im.style.minWidth = '0';
+          a = [1, 0, 0]; b = [Math.min(1.12, 1 + Math.abs(to[0] - from[0])), 0, 0];
+        }
+        im.style.transform = tf(a);
+        requestAnimationFrame(() => requestAnimationFrame(() => { im.style.transition = `transform ${dur + 1200}ms linear`; im.style.transform = tf(b); }));
+      };
       im.style.transform = tf(from); L.appendChild(im);
-      requestAnimationFrame(() => requestAnimationFrame(() => { im.style.transition = `transform ${dur + 1200}ms linear`; im.style.transform = tf(to); }));
+      if (im.complete && im.naturalWidth) start(); else { im.onload = start; im.onerror = start; }
     }
     for (const f of s.figs || []) {
       const fi = document.createElement('img'); fi.className = 'fig'; fi.src = f.src; fi.alt = '';
