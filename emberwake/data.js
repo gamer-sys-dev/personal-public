@@ -354,6 +354,7 @@ const GEAR = {
   quietus:         { name: 'Quietus', slot: 'weapon', unique: true, legendary: true, stats: { str: 25, spd: 8, crit: 22 }, desc: 'Two knives that make no sound, coming or going' },
   oathkeeper:      { name: 'Oathkeeper', slot: 'weapon', unique: true, legendary: true, stats: { str: 28, def: 12, res: 10 }, flags: { bulwark: 0.1 }, desc: 'King Edric\'s own sword, given back to the last of his knights' },
   drowned_lantern: { name: 'The Drowned Lantern', slot: 'weapon', unique: true, legendary: true, stats: { mag: 34, mp: 50, res: 10 }, flags: { mpCut: 0.15 }, desc: 'A lantern-staff lit from the bottom of the fen. It shows what\'s hidden' },
+  sable_shard:     { name: 'Sable\'s Frost', slot: 'charm', unique: true, tier: 4, stats: { res: 10, def: 6, hp: 80 }, flags: { hpCostCut: 0.25 }, desc: 'A shard of ice in silver that never melts. Held against the brand, it hurts a little less' },
   // Trust quest rewards (story_lead.js LEAD_QUESTS)
   smiths_bracer:   { name: 'Smith\'s Bracer', slot: 'charm', unique: true, tier: 3, stats: { def: 8, res: 6, hp: 60 }, desc: 'Bram built it round the manacle. Ashby\'s mark on the inside' },
   lucky_arrowhead: { name: 'Wren\'s Lucky Arrowhead', slot: 'charm', unique: true, tier: 3, stats: { crit: 10, spd: 4 }, desc: 'It never brought her luck. Maybe it was waiting' },
@@ -551,6 +552,11 @@ const ENEMIES = {
               skills: [{ id: 'bite', w: 3 }, { id: 'savage_bite', w: 1 }], drops: [{ mat: 'pelt', c: .5 }] },
   briar:    { name: 'Briar Sprite', tame: 'briar', sprite: 'briar', m: { hp: .8, str: .5, mag: 1, def: .6, res: 1, spd: 1 }, xp: 1, gold: 1, weak: { fire: 1.6 },
               skills: [{ id: 'thorn_lash', w: 1 }], drops: [{ item: 'potion', c: .15 }] },
+  // The rival (story_lead.js RIVAL). Keeps pace with the party; most meetings end when either side is broken (a duel).
+  sable:    { name: 'Sable', sprite: 'bandit', boss: true, tags: [], weak: { fire: 1.25 },
+              m: { hp: 4.2, str: 1.3, mag: 1.15, def: 1.1, res: 1.2, spd: 1.25 }, xp: 4, gold: 6,
+              skills: [{ id: 'slash', w: 3 }, { id: 'ice_lance', w: 2 }, { id: 'frost', w: 1 }, { id: 'frostguard', w: 1 }],
+              drops: [{ mat: 'shard', c: 1, n: 1 }] },
   old_tusk: { name: 'Old Tusk', sprite: 'boar', boss: true,
               mech: { windup: { every: 4, skill: 'tusk_charge', text: 'Old Tusk paws the ground. A huge charge is coming. Defend!' } }, m: { hp: 11.7, str: 1.51, mag: .5, def: 1.3, res: .9, spd: .85 }, xp: 6, gold: 6,
               skills: [{ id: 'gore', w: 3 }, { id: 'trample', w: 2 }, { id: 'enrage', w: 0, phase: .5 }],

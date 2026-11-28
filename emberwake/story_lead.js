@@ -413,8 +413,127 @@ root.LEAD_QUESTS = {
 root.NPCS = {
   maud: { name: 'Maud' }, rook: { name: 'Rook the Red', foe: 'rook' }, tilly: { name: 'Tilly' }, hale: { name: 'Magister Hale' },
   hand: { name: 'Morvane\'s Hand', foe: 'hand' }, warden: { name: 'Warden Morvane', foe: 'warden' }, drowned: { name: 'The Drowned Knight', foe: 'drowned' },
-  cinder: { name: 'Lady Cinder', foe: 'cinder' }, vael: { name: 'Vael', foe: 'vael' }, grieve: { name: 'Marshal Grieve', foe: 'grieve' }, saint: { name: 'The Drowned Saint', foe: 'saint' },
+  cinder: { name: 'Lady Cinder', foe: 'cinder' }, sable: { name: 'Sable', foe: 'sable' }, vael: { name: 'Vael', foe: 'vael' }, grieve: { name: 'Marshal Grieve', foe: 'grieve' }, saint: { name: 'The Drowned Saint', foe: 'saint' },
 };
+
+// The rival. Sable meets him four times (RIVAL). Lines spoken by 'sable'.
+root.RIVAL = [
+  // duel: ends when either side is broken (30%); solo: him alone; lvl: over the party's average; hpx/pow: Sable holding back (bot tuned)
+  { id: 'rival_1', area: 'barrows', when: 'millroad', duel: true, lvl: 2 },
+  { id: 'rival_2', area: 'fenmire', when: 'barrows', duel: true, solo: true, lvl: 0, hpx: 0.35, pow: 0.6 },
+  { id: 'rival_3', area: 'tower', when: 'fenmire', duel: true, lvl: 2 },
+  { id: 'rival_4', area: 'kingsbridge_town', when: 'tower', solo: true, lvl: 1, hpx: 0.5, pow: 0.7, final: true },
+];
+Object.assign(X.STORY5, {
+  rival_1: [
+    ['', 'Mist on the barrow road. A man sits on a standing stone, eating an apple, as if he has been waiting a long time.'],
+    ['', 'Grey coat. Hair gone white too early. A gloved left hand he keeps very still.'],
+    ['sable', 'There you are. The last cart. Do you know how much ground I covered looking for you?'],
+    ['hero', 'Who are you?'],
+    ['sable', 'Sable. I collect things for people who can\'t collect them themselves. You, today.'],
+    ['bram', 'You\'ll have to get past us.'],
+    ['sable', 'That\'s generally how it goes.'],
+  ],
+  rival_1_won: [
+    ['', 'Sable steps back, breathing hard, and laughs. Frost has crept up his sleeve to the elbow.'],
+    ['sable', 'Better than I was told. Much better. Keep it up, {name}. I hate an easy job.'],
+    ['', 'He\'s gone into the mist before anyone can follow.'],
+  ],
+  rival_1_lost: [
+    ['', 'Sable stands over {name} with his blade at his throat, and then, unaccountably, puts it away.'],
+    ['sable', 'No. Not like this. They\'d pay me, but they wouldn\'t mean it. Get stronger, {name}. I\'ll come back when you\'re worth it.'],
+    ['isolde', 'Why did he let you go?'],
+    ['hero', 'I don\'t know. I don\'t like it.'],
+  ],
+  rival_2: [
+    ['', 'On a causeway in the fen, {name} goes ahead to scout. When he looks back, the mist has closed behind him.'],
+    ['sable', 'Just us this time. I asked the fog nicely.'],
+    ['hero', 'What do you want from me?'],
+    ['sable', 'To see what you are when nobody\'s holding you up.'],
+    ['', 'He pulls the glove off his left hand. Under it, burned into the wrist, is a brand like a closed eye. It is white, and the skin around it is blue with cold.'],
+    ['hero', 'That\'s...'],
+    ['sable', 'Yes. Draw.'],
+  ],
+  rival_2_won: [
+    ['sable', 'Fire beats ice. Always did. He told me that, you know. Hale. When it went into me wrong.'],
+    ['hero', 'You were a wick.'],
+    ['sable', 'I was the one before you. It took. Halfway. I got the cold end of it.'],
+    ['', 'The mist lifts. The others are running up the causeway, shouting his name. Sable is gone.'],
+  ],
+  rival_2_lost: [
+    ['sable', 'Still leaning on them. I can tell. You fight like a man looking over his shoulder.'],
+    ['sable', 'I was the one before you, {name}. Hale\'s first wick. It took halfway, and I got the cold end of it.'],
+    ['', 'The mist lifts. The others are running up the causeway. Sable is gone.'],
+  ],
+  rival_3: [
+    ['', 'Halfway up the tower, someone is sitting on the stair with his sword across his knees.'],
+    ['sable', 'He\'s up there. Your Warden. He says if I bring you to him, he\'ll take the cold out of me.'],
+    ['hero', 'Do you believe him?'],
+    ['sable', 'No. But I\'m freezing, {name}. I\'ve been freezing for six years. You\'d try anything too.'],
+    ['isolde', 'There\'s another way. There has to be.'],
+    ['sable', 'Then show me. Up those stairs, through me.'],
+  ],
+  rival_3_lost: [
+    ['sable', 'Not good enough. Not yet. He\'d eat you alive up there.'],
+    ['sable', 'Go home, {name}. Get stronger. I\'ll still be cold when you come back.'],
+    ['', 'When they look up, the stair is empty.'],
+  ],
+  rival_4_lost: [
+    ['', 'Sable stands over {name}, sword raised, and can\'t bring it down. His arm has frozen solid at the elbow.'],
+    ['sable', 'Look at that. Even now. Go away, {name}. Come back when you can finish it.'],
+  ],
+  rival_3_won: [
+    ['', 'Sable goes down on one knee. Frost runs off his coat in a thin white smoke.'],
+    ['sable', 'Go on, then. Go and ask him. Ask him how many of us there were.'],
+    ['hero', 'Come with us.'],
+    ['sable', 'And be the one in the cold at your fire? No. Not yet.'],
+    ['', 'When they look back from the next landing, the stair is empty.'],
+  ],
+  rival_4: [
+    ['', 'In the middle of the burning bridge, there is one patch of frost that will not melt.'],
+    ['', 'Sable is sitting in it. The cold has taken his left side up to the jaw. His breath doesn\'t steam any more.'],
+    ['sable', 'Took you long enough, {name}. Look at us. You\'re burning up and I\'m freezing to death, and we\'re the same mistake.'],
+    ['sable', 'The king says he can take the cold out of me. All he wants is you.'],
+    ['hero', 'You don\'t believe him either.'],
+    ['sable', 'No. So let\'s finish it properly. One of us walks off this bridge.'],
+  ],
+});
+Object.assign(X.CHOICES, {
+  rival_end: {
+    lines: [
+      ['', 'Sable is on his back on the frozen stones. His sword is out of reach. He doesn\'t reach for it.'],
+      ['sable', 'Well. There it is.'],
+    ],
+    prompt: 'Sable is beaten. What does {name} do?',
+    choices: [
+      { label: 'Put out his hand. "Get up. The fire\'s warm. Come and sit by it."', flags: { sable_spared: true }, trust: { isolde: 5, bram: 5 }, scene: 'rival_spared' },
+      { label: 'End it. "I\'m sorry."', flags: { sable_dead: true }, scene: 'rival_ended' },
+    ],
+  },
+});
+Object.assign(X.STORY5, {
+  rival_spared: [
+    ['', 'Sable looks at the hand for a long time. Then he takes it. Where their brands touch, there is a hiss like water on a forge.'],
+    ['sable', 'That\'s... warm. I\'d forgotten.'],
+    ['sable', 'I won\'t fight beside you. I\'m too far gone, and I\'d slow you down. But I\'ll be around, {name}. When it matters, look for the frost.'],
+    ['', 'He presses something into {name}\'s hand: a shard of ice in a silver setting that will not melt. Then he walks off the bridge into the smoke.'],
+  ],
+  rival_ended: [
+    ['', 'It\'s quick. {name} makes sure of that.'],
+    ['', 'Where Sable fell, the frost on the bridge melts at last. In the water there\'s a shard of ice that doesn\'t.'],
+    ['hero', 'Every one of us. Every single one he made.'],
+    ['isolde', 'You didn\'t make him.'],
+    ['hero', 'No. But I\'m the one who finished him.'],
+  ],
+});
+// Sable turns up at the very end if he was spared.
+Object.assign(root.LEAD_ADD, {
+  vael_meet: Object.assign(root.LEAD_ADD.vael_meet || {}, { after: (root.LEAD_ADD.vael_meet ? root.LEAD_ADD.vael_meet.after : []).concat([
+    ['', 'And from the cold side of the hall, where nobody saw him come in, a grey figure with a white-gloved hand steps out of the frost.', 'flag:sable_spared'],
+    ['sable', 'Told you, {name}. When it matters. Look for the frost.', 'flag:sable_spared'],
+  ]) }),
+});
+
 // Words for the cinematics around him.
 root.LEAD_TEXT = {
   // when the brand wakes further: what happened, then the cost

@@ -95,7 +95,11 @@ function play(shots, done, opts) {
   let i = -1, timer = 0, lineTimers = [], finished = false, cur = null;
   const end = () => {
     if (finished) return; finished = true; clearTimeout(timer); lineTimers.forEach(clearTimeout);
-    el.classList.add('out'); setTimeout(() => { fx.stop(); el.remove(); done && done(); }, 550);
+    // start whatever comes next underneath first, then fade the cinematic away over it,
+    // so the old screen never flashes up in between
+    el.style.pointerEvents = 'none';
+    try { done && done(); } catch (e) { console.error(e); }
+    el.classList.add('out'); setTimeout(() => { fx.stop(); el.remove(); }, 600);
   };
   const allShown = () => [...txt.querySelectorAll('span')].every(s => s.classList.contains('on'));
   const next = () => {

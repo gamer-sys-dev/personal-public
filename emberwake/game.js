@@ -378,6 +378,43 @@ function bountyCard(onlyArea) {
   return `<div class="card"><div class="spread"><b>Hunt bounties</b><span class="muted small">${S.bountiesDone || 0} paid · every 3rd adds a tome</span></div>
     ${list.map(b => `<div class="spread small" style="margin-top:6px"><span>${D.ENEMIES[b.t].name} in ${E.area(b.area).name}</span><span><b>${b.have}/${b.need}</b> · <span class="goldtxt">${b.gold} g</span></span></div>`).join('')}</div>`;
 }
+// ---------- The rival ----------
+// Sable meets him on the way into certain places (RIVAL in story_lead.js). Duels end when either side is broken.
+function rivalMeet(area) {
+  if (!leadHere() || !window.RIVAL) return false;
+  const R = RIVAL.find(r => r.area === area && !S.flags[r.id] && S.areas[r.when] && S.areas[r.when].cleared);
+  if (!R) return false;
+  sceneBgOverride = (window.ART_BG || {})[area] || (window.ART_BG || {})[(E.area(area) || {}).bg];
+  scene(R.id, () => { sceneBgOverride = null; rivalFight(R, area); });
+  return true;
+}
+function rivalFight(R, area) {
+  const keep = S.party.slice();
+  if (R.solo) S.party = ['hero'];
+  const L = Math.round(keep.reduce((n, p) => n + S.heroes[p].lvl, 0) / keep.length) + R.lvl;
+  startBattle([{ t: 'sable', lvl: L, hpx: R.hpx || 1, pow: R.pow || 1 }], { area, story: true, duel: R.duel, custom: res => {
+    S.party = keep; E.restParty(S);
+    const won = ctx_duelWon != null ? ctx_duelWon : res.won; ctx_duelWon = null;
+    S.rival = S.rival || { won: 0, lost: 0 }; S.rival[won ? 'won' : 'lost']++;
+    if (!R.final || won) S.flags[R.id] = true;
+    save();
+    const after = () => { sceneBgOverride = null; go('area', { id: area, msg: null }); };
+    sceneBgOverride = (window.ART_BG || {})[area] || (window.ART_BG || {})[(E.area(area) || {}).bg];
+    if (R.final && won) { scene('rival_end', () => {
+      const g = E.addGear(S, 'sable_shard'); save();
+      after(); setTimeout(() => equipPrompt(g), 300); }); return; }
+    scene(R.id + (won ? '_won' : '_lost'), after);
+  } });
+}
+let ctx_duelWon = null;
+// A duel stops as soon as either side is broken.
+function duelCheck() {
+  if (!ctx || !ctx.duel || !B || B.over) return;
+  const sb = B.enemies.find(e => e.t === 'sable'), L = B.heroes.find(h => h.id === 'hero');
+  if (!sb || !L) return;
+  if (sb.hp <= sb.maxHp * 0.3) { ctx_duelWon = true; B.over = true; B.won = true; banner('Sable is broken'); }
+  else if (L.hp <= L.maxHp * 0.3 || L.hp <= 0) { ctx_duelWon = false; L.hp = Math.max(1, L.hp); B.over = true; B.won = false; banner(leadName() + ' is broken'); }
+}
 // Side quests offered by heroes who trust him enough.
 function leadQuestCard() {
   if (!leadHere() || !window.LEAD_QUESTS) return '';
@@ -1433,7 +1470,7 @@ ACT.wipe = () => {
 // ---------- Exploring ----------
 ACT.enter = id => {
   const st = E.mapState(S, id);
-  const open = () => go('area', { id, msg: null });
+  const open = () => { if (!rivalMeet(id)) go('area', { id, msg: null }); };
   if (!S.flags.seen[id + '_in']) scene(id + '_in', open); else open();
   void st;
 };
@@ -2164,6 +2201,7 @@ async function runBattle() {
     const ev = B.act(a, c);
     await play(ev);
     await flareCheck();
+    duelCheck();
     if (u) u.classList.remove('step', 'lunge', 'cast', 'castheal');
     drawBars();
     if (a.side === 'h') drawCmd();
