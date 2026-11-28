@@ -246,6 +246,7 @@ const SPRITES = {
   isolde: { shape: 'mage',   pal: { k: K, P: '#5b3f8f', R: '#d4a630', O: '#ff9a3d', o: '#fff0b0', s: '#8a5a2b', H: '#d9b56a', S: SKIN, E: EYE } },
 
   hesk:   { shape: 'ranger', pal: { k: K, G: '#8a7f70', H: '#2e2418', S: '#d9a47a', E: EYE, T: '#5a4a3a', t: '#7a6650', B: '#3a2616', L: '#4a3a2a', F: '#2a1c10', b: '#b89a6a' } },
+  hero:   { shape: 'bandit', pal: { k: K, C: '#cfc4ad', M: '#1a1612', S: SKIN, E: EYE, T: '#5a4632', t: '#7a6248', B: '#2a1c10', L: '#5a4632', F: '#2a1c10', W: '#9aa2aa' } },
   dace:   { shape: 'bandit', pal: { k: K, C: '#2f5f6a', M: '#1a2a30', S: SKIN, E: EYE, T: '#3a4a4a', t: '#5a6a6a', B: '#2a1c10', L: '#2a3030', F: '#1a1410', W: '#e0e6ee' } },
   boarling: { shape: 'boar', flip: false, scale: 0.85, pal: { k: K, B: '#6a4a30', b: '#8a6448', E: '#ffd23a', P: '#c88a7a', W: '#f2ead8' } },
   rat:    { shape: 'rat',   flip: false, pal: { k: K, R: '#7a5a48', r: '#a3846c', E: '#ff4a3a', P: '#e0a0a0' } },

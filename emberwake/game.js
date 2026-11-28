@@ -51,6 +51,7 @@ function toast(msg, ms) {
 function go(name, extra) {
   view = Object.assign({ name }, extra || {}); render(); window.scrollTo(0, 0);
   AU.play(name === 'title' ? 'title' : name === 'area' ? MOOD[view.id] || 'wood' : name === 'market' ? 'arena' : 'keep');
+  if (S && S.flags && S.flags.stagePending && name !== 'title') setTimeout(stageUpWhenFree, 900);
   if (name === 'keep' && S && S.areas.barrows && S.areas.barrows.cleared && !S.flags.raid_done && !S.flags.seen.the_raid) setTimeout(startRaid, 500);
 }
 // The painting behind each menu screen (blurred and dark).
@@ -85,6 +86,19 @@ function overlay(html, cls) {
 }
 function closeOverlay() { const o = document.getElementById('ov'); if (o) o.remove(); }
 
+function trustLine(id) {
+  if (!S.roster.includes('hero')) return '';
+  if (D.HEROES[id].lead) return `<p class="small"><span class="muted">Age</span> <b>${E.STAGE_AGE[(S.heroStage || 1) - 1]}</b>${(S.heroStage || 1) > 1 ? ' <span class="muted">(the brand has taken years from him)</span>' : ''}</p>`;
+  const t = E.trust(S, id), b = E.trustBonus(S, id), lv = E.trustLevel(S, id);
+  const col = t < -40 ? 'var(--bad)' : t < 0 ? '#d8a070' : t < 30 ? 'var(--muted)' : 'var(--gold)';
+  return `<div class="small" style="margin:4px 0 8px"><div class="spread"><span>Trust in ${esc(leadName())}</span><b style="color:${col}">${lv}</b></div>
+    <div class="bar" style="margin-top:3px"><i style="width:${(t + 100) / 2}%;background:${col}"></i></div>
+    <div class="muted" style="margin-top:3px">${b ? `Fights ${Math.round(b * 100)}% harder beside him.` : 'Trust grows through what you choose, the fights you share and what you say at camp.'}</div></div>`;
+}
+function trustToast(delta) {
+  const parts = Object.keys(delta).filter(id => S.roster.includes(id) && delta[id]).map(id => `${heroName(id)} ${delta[id] > 0 ? 'trusts you more' : 'trusts you less'}`);
+  if (parts.length) setTimeout(() => toast(parts.join('. ') + '.', 2600), 400);
+}
 function heroRow(id) {
   const h = S.heroes[id], st = E.heroStats(S, id);
   return `<div class="hero-mini ${h.hp <= 0 ? 'ko' : ''}">${img(D.HEROES[id].sprite, 3)}
@@ -147,7 +161,16 @@ function lineOk(l) {
   return neg ? !v : v;
 }
 const dynScenes = {};
-function sceneLines(key) { return (dynScenes[key] || STX.STORY5[key] || D.STORY[key] || W.STORY2[key] || W.STORY3[key] || W.STORY4[key] || []).filter(lineOk); }
+function sceneLines(key) { return (dynScenes[key] || STX.STORY5[key] || D.STORY[key] || W.STORY2[key] || W.STORY3[key] || W.STORY4[key] || []).filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]); }
+// {name} in any story text becomes whatever the player called him at the gate.
+const leadName = () => (S && S.heroName) || 'The prisoner';
+const nameIn = t => String(t).replace(/\{name\}/g, leadName());
+// Keeps the lead's name and look in step with the save (D.HEROES.hero is read everywhere by name).
+function applyLead() {
+  if (!S) return;
+  D.HEROES.hero.name = S.heroName || 'The prisoner';
+  if (window.setHeroArt) setHeroArt(S.heroStage || 1);
+}
 function scene(key, then) {
   if (STX.CHOICES[key]) { choiceScene(key, then); return; }
   if (SAD.includes(key)) AU.play('sad');
@@ -158,8 +181,10 @@ function scene(key, then) {
   vn(lines, then);
 }
 // Where a conversation is painted: the battle's place, the area you're in, or the keep.
+let sceneBgOverride = null;
 function sceneBg() {
   const B = window.ART_BG || {};
+  if (sceneBgOverride) return sceneBgOverride;
   if (document.getElementById('battle') && ctx && ctx.area) { const a = E.area(ctx.area) || {}; return B[ctx.area] || B[a.bg] || backdropFor(); }
   return backdropFor();
 }
@@ -195,9 +220,9 @@ function vn(lines, then, choice) {
     o.onclick = null; clearInterval(typing); typing = null;
     Object.values(slots).forEach(s => s.classList.remove('on'));
     nameEl.style.display = 'none'; more.style.visibility = 'hidden'; o.querySelector('.vn-skip').style.display = 'none';
-    textEl.className = 'vn-text narr'; textEl.textContent = choice.prompt;
+    textEl.className = 'vn-text narr'; textEl.textContent = nameIn(choice.prompt);
     const box = document.createElement('div'); box.className = 'vn-choices';
-    box.innerHTML = choice.choices.map((c, k) => `<button class="big" data-a="storyPick" data-v="${k}">${esc(c.label)}</button>`).join('');
+    box.innerHTML = choice.choices.map((c, k) => `<button class="big" data-a="storyPick" data-v="${k}">${esc(nameIn(c.label))}</button>`).join('');
     o.querySelector('.vn-box').appendChild(box);
   };
   const show = () => {
@@ -220,12 +245,13 @@ function vn(lines, then, choice) {
 }
 // A scene that ends in a decision. Options set flags, may act, then play their own scene.
 function choiceScene(key, then) {
-  const ch = STX.CHOICES[key], lines = ch.lines.filter(lineOk);
+  const ch = STX.CHOICES[key], lines = ch.lines.filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]);
   S.flags.seen[key] = true; save();
   ACT.storyPick = k => {
     const c = ch.choices[+k];
     closeOverlay();
     Object.assign(S.flags, c.flags || {});
+    if (c.trust) { E.addTrust(S, c.trust); trustToast(c.trust); }
     save();
     const after = () => { save(); if (c.scene) scene(c.scene, then); else if (then) then(); };
     if (c.act) STORY_ACTS[c.act](after, then); else after();
@@ -476,7 +502,8 @@ SCREENS.party = () => {
   let body = '';
   if (tab === 'stats') {
     body = `<div class="card"><div class="spread"><b class="serif" style="font-size:1.15rem">${def.name}</b><span class="muted">${E.heroTitle(h) ? `<b style="color:var(--gold)">${E.heroTitle(h)}</b>` : def.role}</span></div>
-      <p class="muted">${def.blurb}</p>
+      <p class="muted">${nameIn(def.blurb)}</p>
+      ${trustLine(id)}
       <div class="spread small"><span>Level ${h.lvl}</span><span class="muted">${h.xp}/${E.xpNext(h.lvl)} XP</span></div>
       <div class="bar xp" style="margin:4px 0 12px"><i style="width:${pct(h.xp, E.xpNext(h.lvl))}%"></i></div>
       <div class="stats">
@@ -490,13 +517,14 @@ SCREENS.party = () => {
   } else if (tab === 'talents') {
     body = `<div class="card"><div class="spread"><b>Talent points</b><span class="pill on">${h.points}</span></div>
       <p class="muted small">Anyone can learn any tree. Ranks unlock at levels ${D.TALENT_REQ.join(', ')} and cost ${D.TALENT_COST.join(', ')} points. Master all six and the tree <b>evolves</b>: pick one of two paths with three more ranks. Two trees at rank ${D.COMBO_RANK} teach a <b>combo art</b> only that pair can do.</p>
-      ${Object.keys(D.TREES).map(tk => {
+      ${Object.keys(D.TREES).filter(tk => !D.TREES[tk].only || D.TREES[tk].only === id).map(tk => {
         const tr = D.TREES[tk], r = h.talents[tk] || 0, n = E.talentNext(S, id, tk), path = h.paths && h.paths[tk];
         const rankLine = (rk, i) => {
           const label = rk.skill ? `<b>${D.SKILLS[rk.skill].name}</b> <span class="muted">${D.SKILLS[rk.skill].mp} MP. ${D.SKILLS[rk.skill].desc || ''}</span>` : rk.text;
           const cls = i < r ? 'have' : i === r ? 'next' : 'locked';
           const req = i < 6 ? D.TALENT_REQ[i] : D.PATH_REQ[i - 6], cost = i < 6 ? D.TALENT_COST[i] : D.PATH_COST[i - 6];
-          return `<div class="rank ${cls}">${i + 1}. ${label} <span class="muted small">(Lv ${req}, ${cost} pt)</span></div>`;
+          const sw = tr.stageReq && (S.heroStage || 1) < tr.stageReq[i];
+          return `<div class="rank ${cls}">${i + 1}. ${label} <span class="muted small">(${sw ? 'not yet awake' : 'Lv ' + req}, ${cost} pt)</span></div>`;
         };
         const all = E.treeRanks(h, tk).map(rankLine);
         const ranks = all.slice(0, 6).join('') + (path != null ? `<div class="small" style="color:${tr.colour};margin:8px 0 2px">Path of the ${tr.paths[path].name}</div>` + all.slice(6).join('') : '');
@@ -504,7 +532,7 @@ SCREENS.party = () => {
           ${tr.paths.map((pp, k) => `<button class="sm gold evobtn" data-a="choosePath" data-v="${tk}:${k}"><b>${pp.name}</b><span class="small">${pp.desc} Learns ${pp.ranks.filter(x => x.skill).map(x => D.SKILLS[x.skill].name).join(' and ')}.</span></button>`).join('')}</div>`
           : r >= 4 && path == null ? `<div class="small muted" style="margin-top:6px">At six ranks this tree evolves into ${tr.paths.map(pp => pp.name).join(' or ')}.</div>` : '';
         const total = path != null ? 9 : 6, ttl = path != null ? ` <span class="small" style="color:${tr.colour}">${tr.paths[path].name}</span>` : '';
-        const btn = n.done ? '<span class="pill good">Mastered</span>' : n.path ? '<span class="pill on">Evolve</span>' : `<button class="sm ${n.ok ? 'gold' : ''}" data-a="learn" data-v="${tk}" ${n.ok ? '' : 'disabled'}>${h.lvl < n.req ? 'Lv ' + n.req : 'Learn ' + n.cost}</button>`;
+        const btn = n.done ? '<span class="pill good">Mastered</span>' : n.path ? '<span class="pill on">Evolve</span>' : `<button class="sm ${n.ok ? 'gold' : ''}" data-a="learn" data-v="${tk}" ${n.ok ? '' : 'disabled'}>${n.stage && !n.stageOk ? 'Not yet' : h.lvl < n.req ? 'Lv ' + n.req : 'Learn ' + n.cost}</button>`;
         return `<details ${view.open === tk || n.path ? 'open' : ''}><summary><div class="spread">
           <div><b style="color:${tr.colour}">${tr.name}</b>${ttl} <span class="dots" style="color:${tr.colour}">${'●'.repeat(Math.min(r, total))}${'○'.repeat(Math.max(0, total - r))}</span><div class="muted small">${tr.desc}</div></div>
           ${btn}</div></summary>${ranks}${pathBox}</details>`;
@@ -558,7 +586,7 @@ function lineupHTML() {
   const c = E.creatureOf(S, S.companion);
   return `<div class="card"><h2>In the party</h2><p class="muted small">Three go out. Who you take decides which locked places you can open: Fire burns through brambles, Dace picks locks, Hesk can get near wild beasts.</p>
     ${S.party.map(id => `<div class="spread" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow">${heroRow(id)}</div>
-      ${bench.length ? `<button class="sm" data-a="swapOut" data-v="${id}">Swap</button>` : ''}</div>`).join('')}</div>
+      ${bench.length && !D.HEROES[id].lead ? `<button class="sm" data-a="swapOut" data-v="${id}">Swap</button>` : D.HEROES[id].lead ? '<span class="pill on">Always</span>' : ''}</div>`).join('')}</div>
     ${bench.length ? `<div class="card"><h2>On the bench</h2><p class="muted small">${S.buildings.yard ? `Bench heroes earn ${Math.round(W.YARD_RATE[S.buildings.yard] * 100)}% of fight XP at the training yard.` : 'Build a training yard so bench heroes earn XP while you fight.'} Heroes behind the leader always earn bonus XP to catch up.</p>
       ${bench.map(id => { const gen = warOn() && WAR.generalOf(S, id), hurt = false; return `<div class="spread" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow">${heroRow(id)}${gen ? `<div class="small" style="color:var(--gold)">Leading ${gen.name}</div>` : hurt ? `<div class="small" style="color:#ffb0a0">Wounded: ${S.war.wounded[id]} more days</div>` : ''}</div><button class="sm gold" data-a="swapIn" data-v="${id}">Bring in</button></div>`; }).join('')}</div>` : '<div class="card muted small">Nobody on the bench yet. Recruits will join as you find them.</div>'}
     ${S.roster.includes('hesk') ? `<div class="card"><h2>Creature</h2>${c ? creatureRow(c) : '<p class="muted">None chosen.</p>'}<button class="sm" style="margin-top:8px" data-a="creatures">Change creature</button></div>` : ''}`;
@@ -824,39 +852,142 @@ SCREENS.market = () => {
 };
 
 // ---------- Actions ----------
-// The opening: Ashby burning, the Hollow coming, three getting out, the stone, the title.
+// ---------- The lead's opening ----------
+// Cart, ambush, the fire, a fight alone in the woods (the brand catches him), the walk, the gate, his name.
+// S.flags.opening tracks where it got to, so Continue picks it back up.
+const DEFAULT_NAME = 'Corin';
+const STAGE_AT = { millroad: 2, tower: 3, kingsbridge_town: 4 };
+const leadArt = n => ART['hero' + (n || S.heroStage || 1)] || ART.hero || {};
+function cine(shots, opts) { return new Promise(r => { if (!window.CINE) { r(); return; } CINE.ambient(false); CINE.play(shots, r, opts); }); }
 function openingShots() {
-  const B = window.ART_BG || {}, F = window.ART_FOE || {}, H = id => (ART[id] || {}).idle;
-  const sold = F.soldier && F.soldier.idle;
+  const B = window.ART_BG || {}, A = window.ART || {}, a1 = leadArt(1);
   return [
-    { bg: B.kingsbridge_town, from: [1.12, 0, 2], to: [1.3, -2, -2], fx: ['embers', 'ash'], tint: 'linear-gradient(180deg, rgba(90,20,0,.25), rgba(0,0,0,.35))',
-      text: ['Ashby burned three nights ago.'], dur: 5200 },
-    { bg: B.barrows, from: [1.3, 3, 0], to: [1.15, -3, 0], fx: ['fog', 'ash'], fxo: { fog: '170,170,190' }, lightning: true, bgFilter: 'brightness(.55) saturate(.6)',
-      tint: 'linear-gradient(180deg, rgba(10,10,30,.4), rgba(0,0,0,.4))',
-      figs: sold ? [{ src: sold, x: 24, b: 27, h: 26, dark: .28, enter: 'left', drift: 6 }, { src: sold, x: 44, b: 29, h: 22, dark: .22, enter: 'left', delay: 500, drift: 6 },
-        { src: sold, x: 63, b: 31, h: 18, dark: .18, enter: 'left', delay: 1000, drift: 6 }] : [],
-      text: ['The Hollow came out of the north.', 'No banners. No faces.'], dur: 6400 },
-    { bg: B.thornwood, from: [1.1, 0, 3], to: [1.22, 0, 0], fx: ['fog'], fxo: { fog: '220,190,150', density: .6 },
-      figs: [{ src: H('bram'), x: 30, b: 27, h: 30, enter: 'right' }, { src: H('wren'), x: 54, b: 29, h: 27, enter: 'right', delay: 700 }, { src: H('isolde'), x: 76, b: 27, h: 29, enter: 'right', delay: 1400, glow: 'rgba(255,140,40,.35)' }].filter(f => f.src),
-      text: ['Three got out.', 'A smith\'s son. A poacher.', 'An apprentice who never finished her training.'], dur: 7600 },
-    { bg: B.tower, from: [1.3, 0, 0], to: [1.4, 0, 0], fx: ['embers'], fxo: { density: .5 }, bgFilter: 'brightness(.35) blur(2px)',
-      figs: (ART.isolde || {}).portrait ? [{ src: ART.isolde.portrait, x: 50, b: 30, h: 46, enter: 'up', glow: 'rgba(255,120,30,.55)' }] : [],
-      text: ['Something in the dark wants what she carries.'], dur: 5200 },
-    { bg: B.thornwood, from: [1.5, 0, 6], to: [1.1, 0, 0], fx: ['embers'], bgFilter: 'brightness(.6)', bars: true,
-      title: 'EMBERWAKE', sub: 'Chapter One · The Hollow Tower', titleDelay: 600, dur: 5200 },
+    { bg: A.open_cart, from: [1.08, 0, 3], to: [1.22, 0, -2], fx: ['rain'], bars: true, tint: 'linear-gradient(180deg, rgba(0,10,30,.25), rgba(0,0,0,.35))',
+      text: ['Three days out from the gaol at Kingsbridge.', 'Two guards. One prisoner.', 'A rope waiting at the end of the road.'], dur: 7600 },
+    { bg: a1.eyes, from: [1.05, 0, 0], to: [1.15, 0, 0], fx: ['rain'], text: ['Whatever he had done, it was going to cost him his neck.'], dur: 5000 },
+    { bg: A.open_ambush, from: [1.25, 0, -4], to: [1.05, 0, 3], fx: ['rain', 'fog'], fxo: { fog: '150,160,180' }, lightning: true,
+      text: ['The lanterns went out one by one.'], dur: 5600 },
+    { bg: A.open_wreck, bgFilter: 'brightness(.35) blur(3px)', from: [1.3, 0, 0], to: [1.4, 0, 0], fx: ['embers'], fxo: { density: 1.6 },
+      tint: 'radial-gradient(ellipse at 50% 70%, rgba(255,80,20,.35), rgba(0,0,0,.6))',
+      figs: a1.power ? [{ src: a1.power, x: 50, b: 14, h: 46, enter: 'up', glow: 'rgba(255,90,20,.7)' }] : [],
+      text: ['Then the cage was burning.', 'And something in his wrist woke up screaming.'], flash: 'rgba(255,120,40,.95)', flashAt: 2400, shake: true, dur: 6200 },
+    { bg: A.open_wreck, from: [1.05, 0, 2], to: [1.18, 0, -2], fx: ['rain', 'embers'], fxo: { density: .7 },
+      text: ['Everyone else on that road was dead.', 'Something out in the trees was still hungry.'], dur: 6400 },
   ];
+}
+function walkShots() {
+  const B = window.ART_BG || {}, A = window.ART || {}, a1 = leadArt(1);
+  return [
+    { bg: B.thornwood, bgFilter: 'brightness(.55) saturate(.8)', from: [1.15, 3, 0], to: [1.1, -3, 0], fx: ['fog'], fxo: { fog: '210,200,190', density: .8 },
+      figs: a1.hurt ? [{ src: a1.hurt, x: 52, b: 10, h: 38, enter: 'fade' }] : [],
+      text: ['The hounds burned.', 'He didn\'t stay to watch.'], dur: 5400 },
+    { bg: B.thornwood, bgFilter: 'brightness(.4) blur(2px)', from: [1.3, 0, 0], to: [1.36, 0, 0], fx: ['rain'],
+      text: ['Two days in the woods.', 'No food. No sleep.', 'No idea what he was now.'], dur: 6400 },
+    { bg: A.open_gate, from: [1.05, 0, -3], to: [1.18, 0, 4], fx: ['fog'], fxo: { fog: '220,225,235', density: .6 },
+      text: ['Then walls on a hill.', 'And someone standing in them.'], dur: 6200 },
+    { bg: A.keep_ruined, from: [1.4, 0, 0], to: [1.12, 0, 0], fx: ['embers'], fxo: { density: .6 },
+      title: 'EMBERWAKE', sub: 'Chapter One · The Hollow Tower', titleDelay: 700, dur: 5200 },
+  ];
+}
+async function runOpening() {
+  const f = S.flags;
+  if (!f.opening) { AU.play('dread'); await cine(openingShots()); f.opening = 'fight'; save(); }
+  if (f.opening === 'fight') { openingFight(); return; }
+  arrival();
+}
+function openingFight() {
+  go('keep');
+  startBattle([{ t: 'hound', lvl: 1 }, { t: 'hound', lvl: 1 }], { area: 'thornwood', story: true, flare: true,
+    custom: async () => {
+      E.healParty(S); S.flags.opening = 'walked'; save();
+      AU.play('sad'); await cine(walkShots());
+      arrival();
+    } });
+  setTimeout(() => banner('Alone. Two of them. Run or fight.'), 400);
+}
+// When he's nearly dead (or dead), the brand answers: a burst of fire that ends the fight.
+async function flareCheck() {
+  if (!ctx || !ctx.flare || ctx.flared || !B) return;
+  const L = B.heroes.find(h => h.id === 'hero');
+  if (!L || L.hp > L.maxHp * 0.35) return;
+  ctx.flared = true;
+  L.hp = Math.max(1, L.hp); B.over = false; B.won = false;
+  refreshUnits(); drawBars();
+  const a1 = leadArt(1);
+  await cine([{ bg: (window.ART_BG || {}).thornwood, bgFilter: 'brightness(.22) blur(2px)', from: [1.3, 0, 0], to: [1.45, 0, 0], fx: ['embers'], fxo: { density: 1.8 },
+    tint: 'radial-gradient(ellipse at 50% 60%, rgba(255,70,10,.4), rgba(0,0,0,.7))',
+    figs: a1.power ? [{ src: a1.power, x: 50, b: 13, h: 50, enter: 'up', glow: 'rgba(255,90,20,.8)' }] : [],
+    text: ['Not like this.', 'Not in the mud.'], flash: 'rgba(255,130,40,.95)', flashAt: 2300, shake: true, dur: 4400 }], { noSkip: true });
+  const lu = unitEl(L);
+  shakeField(true);
+  for (const e of B.enemies.filter(x => x.hp > 0)) {
+    const eu = unitEl(e);
+    if (FX && lu && eu) { try { FX.bolt(lu, eu, 'fire', 0.4); } catch (err) { /* effects only */ } }
+    await T(260);
+    e.hp = 0;
+    if (eu) { eu.classList.add('dying'); if (FX) FX.puff(eu, 'death'); }
+    floatText(e, 'BURNED', 'label');
+  }
+  await T(700);
+  refreshUnits(); drawBars();
+  B.over = true; B.won = true;
+}
+function arrival() {
+  S.flags.opening = 'gate'; save();
+  go('keep'); AU.play('keep');
+  sceneBgOverride = (window.ART || {}).open_gate;
+  scene('lead_gate', () => askName(() => {
+    sceneBgOverride = (window.ART || {}).keep_ruined;
+    scene('lead_irons', () => scene('lead_settle', () => {
+      for (const id of D.KEEP_THREE) E.recruit(S, id, Math.max(1, S.heroes.hero.lvl));
+      E.restParty(S);
+      S.flags.arrived = true; S.flags.seen.intro = true; delete S.flags.opening; save();
+      scene('lead_morning', () => { sceneBgOverride = null; go('keep'); toast('Check the Noticeboard to see what you can unlock.', 3200); });
+    }));
+  }));
+}
+function askName(done) {
+  const o = overlay(`<div class="sheet namesheet" style="text-align:center">
+    <h2>"Have you got a name?"</h2>
+    <p class="muted">He's never said it out loud to anyone who mattered. What does he tell them?</p>
+    <input id="leadname" class="namebox" maxlength="16" value="${esc(S.heroName || DEFAULT_NAME)}" autocomplete="off" autocapitalize="words" spellcheck="false">
+    <button class="primary big" data-a="nameOk">That's my name</button></div>`, 'center');
+  const inp = o.querySelector('#leadname');
+  setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) { /* phones may refuse */ } }, 200);
+  ACT.nameOk = () => {
+    let v = (inp.value || '').replace(/[^A-Za-z' -]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+    if (!v) v = DEFAULT_NAME;
+    S.heroName = v.charAt(0).toUpperCase() + v.slice(1);
+    applyLead(); save(); closeOverlay(); done();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') ACT.nameOk(); });
+}
+// The brand wakes further: what it did, what it cost, the face he has now.
+function stageUpWhenFree() {
+  if (!S || !S.flags.stagePending) return;
+  if (document.getElementById('ov') || document.getElementById('battle') || document.getElementById('cine')) { setTimeout(stageUpWhenFree, 1500); return; }
+  const target = S.flags.stagePending; delete S.flags.stagePending;
+  const from = S.heroStage || 1;
+  if (from >= target) { save(); return; }
+  const before = leadArt(from), ageWas = E.STAGE_AGE[from - 1];
+  E.stageUp(S); save();
+  const n = S.heroStage, after = leadArt(n), age = E.STAGE_AGE[n - 1], words = (window.LEAD_TEXT && LEAD_TEXT.stage[n]) || [];
+  AU.play('dread');
+  cine([
+    { bg: (window.ART_BG || {}).tower, bgFilter: 'brightness(.2) blur(3px)', from: [1.3, 0, 0], to: [1.4, 0, 0], fx: ['embers'], fxo: { density: 1.5 },
+      tint: 'radial-gradient(ellipse at 50% 60%, rgba(255,70,10,.35), rgba(0,0,0,.7))',
+      figs: before.power ? [{ src: before.power, x: 50, b: 12, h: 50, enter: 'up', glow: 'rgba(255,90,20,.8)' }] : [],
+      text: words, flash: 'rgba(255,130,40,.9)', flashAt: 2600, shake: true, dur: 5600 },
+    { bg: after.eyes, from: [1.04, 0, 0], to: [1.14, 0, 0], fx: ['embers'], fxo: { density: .5 }, text: [`He was ${ageWas} this morning.`], dur: 4200 },
+    { bg: (window.ART_BG || {}).thornwood, bgFilter: 'brightness(.25) blur(4px)', from: [1.2, 0, 0], to: [1.25, 0, 0],
+      figs: after.portrait ? [{ src: after.portrait, x: 50, b: 22, h: 52, enter: 'fade' }] : [],
+      text: [`${leadName()} is ${age} now.`], dur: 5000 },
+  ]).then(() => { applyLead(); AU.play('keep'); render(); toast('The Brand wakes further. New ranks are open on its talent tree.', 3600); });
 }
 ACT.newGame = () => {
   if (load() && !confirm('Start a new game? Your current save will be replaced.')) return;
-  S = E.newGame(); save();
-  const after = () => { go('keep'); toast('Check the Noticeboard to see what you can unlock.', 3200); };
-  if (!window.CINE) { scene('intro', after); return; }
-  AU.play('dread');
-  CINE.play(openingShots(), () => {
-    // the cinematic told the first two lines; the conversation picks up from there
-    dynScenes.intro_rest = (D.STORY.intro || []).slice(2); S.flags.seen.intro = true;
-    AU.play('keep'); scene('intro_rest', after);
-  });
+  S = E.newGame(); applyLead(); save();
+  runOpening();
 };
 function boot(obj) {
   S = E.migrate(obj);
@@ -864,12 +995,13 @@ function boot(obj) {
   if (!S.opts) S.opts = { speed: 1 };
   // first-version war saves: named squads become companies. Never let a failed upgrade stop the game loading.
   if (S.war && WAR) { try { WAR.upgrade(S); } catch (e) { console.error(e); } }
-  E.clampParty(S); save();
+  E.clampParty(S); applyLead(); save();
 }
 ACT.continue = () => {
   const old = load();
   const wasV1 = old && (!old.v || old.v < 2);
   boot(old);
+  if (S.roster.includes('hero') && !S.flags.arrived) { runOpening(); return; }
   go('keep');
   if (wasV1) overlay(`<div class="sheet"><h2>Emberwake has changed</h2><p>Areas are now maps you explore, there are people to recruit, creatures to tame, Ember Surge and a noticeboard of things to unlock.</p>
     <p class="muted small">Your heroes, levels, gear, gold and cleared areas are kept. Maps start fresh, so there's treasure to find even in places you've cleared.</p>
@@ -956,7 +1088,7 @@ ACT.learn = v => {
 ACT.slot = v => { view.slot = v || null; render(); };
 ACT.equip = v => { E.equip(S, view.hero, view.slot, v === 'none' ? null : +v); view.slot = null; render(); };
 ACT.swapIn = v => {
-  overlay(`<div class="sheet"><h2>Bring in ${heroName(v)} for</h2>${S.party.map(id => `<button class="big" data-a="swapDo" data-v="${v}:${id}">${heroName(id)}</button>`).join('')}<button class="link" data-a="closeOv">Cancel</button></div>`);
+  overlay(`<div class="sheet"><h2>Bring in ${heroName(v)} for</h2>${S.party.filter(id => !D.HEROES[id].lead).map(id => `<button class="big" data-a="swapDo" data-v="${v}:${id}">${heroName(id)}</button>`).join('')}<button class="link" data-a="closeOv">Cancel</button></div>`);
 };
 ACT.swapOut = v => {
   const bench = S.roster.filter(id => !S.party.includes(id));
@@ -1588,9 +1720,9 @@ const RANGED = ['wren', 'isolde', 'morwen'];
 async function actMotion(a, c, u) {
   if (!u || !c) { await T(150); return; }
   // painted heroes switch to their attack picture for any action, then back
-  const art = artOf(a), pic = art && art.attack && u.querySelector('img.paint');
-  if (pic) { pic.src = art.attack; setTimeout(() => { pic.src = art.idle; }, 700 * (S.opts.speed === 2 ? 0.5 : 1)); }
   const sk = c.kind === 'skill' ? D.SKILLS[c.id] : c.kind === 'surge' ? D.SKILLS[D.SURGE[a.id]] : null;
+  const art = artOf(a), pic = art && art.attack && u.querySelector('img.paint');
+  if (pic) { pic.src = sk && sk.el === 'fire' && art.power ? art.power : art.attack; setTimeout(() => { pic.src = restPose(a, art); }, 700 * (S.opts.speed === 2 ? 0.5 : 1)); }
   const type = sk ? sk.type : c.kind === 'item' ? 'item' : 'phys';
   const el = sk && sk.el ? (sk.el === 'light' ? 'light' : sk.el === 'dark' ? 'dark' : sk.el) : type === 'heal' ? 'heal' : 'mag';
   u.classList.add('step');
@@ -1709,10 +1841,13 @@ function drawUnits() {
   }
   refreshUnits();
 }
+const restPose = (a, art) => art.hurt && a.hp > 0 && a.hp < a.maxHp * 0.3 ? art.hurt : art.idle;
 function refreshUnits() {
   for (const a of B.all()) {
     const u = document.getElementById('u-' + a.key);
     if (!u) continue;
+    const ar = artOf(a), pic = ar && ar.hurt && !u.classList.contains('lunge') && u.querySelector('img.paint');
+    if (pic && !pic.src.endsWith(restPose(a, ar))) pic.src = restPose(a, ar);
     u.classList.toggle('ko', a.hp <= 0);
     const bar = u.querySelector('.hpmini i'); if (bar) bar.style.width = pct(a.hp, a.maxHp) + '%';
     u.querySelector('.sts').textContent = stsText(a);
@@ -1859,6 +1994,7 @@ async function runBattle() {
     await T(a.side === 'h' ? 170 : 130);
     const pre = B.startTurn(a);
     if (pre.length) await play(pre);
+    await flareCheck();
     if (B.over) break;
     if (a.hp <= 0) continue;
     let c;
@@ -1874,6 +2010,7 @@ async function runBattle() {
     await actMotion(a, c, u);
     const ev = B.act(a, c);
     await play(ev);
+    await flareCheck();
     if (u) u.classList.remove('step', 'lunge', 'cast', 'castheal');
     drawBars();
     if (a.side === 'h') drawCmd();
@@ -1990,6 +2127,7 @@ function endBattle() {
   if (c.ground && res.fled) S.hunt = null;
   const bountyOut = res.won && res.kills ? E.bountyKills(S, area, res.kills) : [];
   if (res.won && c.boss && !c.arena && !c.story) bossScenes = E.clearArea(S, area);
+  if (bossScenes && STAGE_AT[area] && S.roster.includes('hero') && (S.heroStage || 1) < STAGE_AT[area]) S.flags.stagePending = STAGE_AT[area];
   if (bossScenes && area === 'tower') {
     chapterEnd();
     bossScenes = [E.pages(S) >= 3 ? 'hale_choice' : 'warden_end_dark', 'chapter_end'];
@@ -1998,6 +2136,7 @@ function endBattle() {
   }
   save();
   const close = () => { if (FX) { FX.stop(); FX = null; } const b = document.getElementById('battle'); if (b) b.remove(); document.body.style.overflow = ''; B = null; };
+  if (c.custom) { close(); c.custom(res); return; }
   if (c.war) { warBattleEnd(res, c, close); return; }
   if (c.arena) {
     if (!res.won) {

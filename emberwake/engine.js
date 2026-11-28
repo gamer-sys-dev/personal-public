@@ -28,8 +28,37 @@ E.newGame = function () {
   E.restParty(S);
   return S;
 };
+// ---------- The lead: stages and trust ----------
+// Each stage the power wakes further; he is stronger, and older (see art.js for the looks).
+E.STAGE_MULT = [1, 1.12, 1.26, 1.42];
+E.STAGE_AGE = [18, 23, 28, 35];
+E.TRUST_START = { bram: 25, wren: -30, isolde: 10, hesk: 0, dace: 5, aldric: -10, morwen: 0 };
+E.trust = (S, id) => (S.trust && S.trust[id] != null) ? S.trust[id] : (E.TRUST_START[id] || 0);
+E.addTrust = function (S, delta) {
+  S.trust = S.trust || {};
+  for (const id in delta) S.trust[id] = Math.max(-100, Math.min(100, E.trust(S, id) + delta[id]));
+};
+E.TRUST_LEVELS = [[-40, 'Hostile'], [0, 'Wary'], [30, 'Neutral'], [60, 'Trusting'], [90, 'Loyal'], [999, 'Bound']];
+E.trustLevel = (S, id) => { const t = E.trust(S, id); return E.TRUST_LEVELS.find(([lim]) => t < lim)[1]; };
+E.trustBonus = (S, id) => { const t = E.trust(S, id); return t >= 90 ? 0.12 : t >= 60 ? 0.08 : t >= 30 ? 0.04 : 0; };
+// Fighting side by side wears suspicion down, slowly, up to a point. The rest has to be earned.
+E.battleTrust = function (S) {
+  if (!S.party.includes('hero')) return;
+  S.trust = S.trust || {};
+  for (const id of S.party) if (id !== 'hero' && E.trust(S, id) < 45) S.trust[id] = E.trust(S, id) + 1;
+};
+E.stageUp = function (S) {
+  if ((S.heroStage || 1) >= 4) return false;
+  const before = E.heroStats(S, 'hero');
+  S.heroStage = (S.heroStage || 1) + 1;
+  const after = E.heroStats(S, 'hero'), h = S.heroes.hero;
+  h.hp += Math.max(0, after.maxHp - before.maxHp); h.mp += Math.max(0, after.maxMp - before.maxMp);
+  return true;
+};
+
 // Fills in anything a save from an older layer is missing.
 E.ensure = function (S) {
+  if (S.roster && S.roster.includes('hero') && !S.heroStage) S.heroStage = 1;
   for (const c of (S.creatures || [])) if (c.final && !c.mythic && c.lvl >= W.EVO3_LVL) c.mythic = true;
   S.areas = S.areas || {};
   for (const a of D.AREAS) if (!S.areas[a.id]) S.areas[a.id] = { cleared: false };
@@ -120,6 +149,10 @@ E.heroStats = function (S, id) {
     if (D.GEAR[g.id].flags) addFlags(D.GEAR[g.id].flags);
   }
   if (h.awakened) { skills.push(D.AWAKEN[id]); for (const k of D.STATS) if (k !== 'crit') st[k] *= 1.1; }
+  // The lead grows with the power in him, stage by stage
+  if (def.lead) { const m = E.STAGE_MULT[(S.heroStage || 1) - 1] || 1; for (const k of D.STATS) if (k !== 'crit') st[k] *= m; }
+  // Fighting beside him: heroes who trust him hit harder
+  else if (S.party && S.party.includes('hero') && S.party.includes(id)) { const b = E.trustBonus(S, id); if (b) { st.str *= 1 + b; st.mag *= 1 + b; } }
   // War: forts held raise every hero's stats
   const wm = E.warMods ? E.warMods(S) : null;
   if (wm && wm.stat) for (const k of D.STATS) if (k !== 'crit') st[k] *= 1 + wm.stat;
@@ -275,7 +308,7 @@ E.heroTitle = h => {
   return best;
 };
 E.combosOf = h => D.COMBOS.filter(c => c.trees.every(t => (h.talents[t] || 0) >= D.COMBO_RANK));
-E.canChoosePath = (S, id, tree) => { const h = S.heroes[id]; return (h.talents[tree] || 0) >= 6 && !(h.paths && h.paths[tree] != null); };
+E.canChoosePath = (S, id, tree) => { const h = S.heroes[id]; return !!D.TREES[tree].paths && (h.talents[tree] || 0) >= 6 && !(h.paths && h.paths[tree] != null); };
 E.choosePath = function (S, id, tree, which) {
   if (!E.canChoosePath(S, id, tree) || !D.TREES[tree].paths[which]) return false;
   const h = S.heroes[id];
@@ -285,7 +318,13 @@ E.choosePath = function (S, id, tree, which) {
 };
 E.pathsReady = (S, id) => Object.keys(D.TREES).filter(t => E.canChoosePath(S, id, t));
 E.talentNext = function (S, id, tree) {
-  const h = S.heroes[id], r = h.talents[tree] || 0;
+  const h = S.heroes[id], r = h.talents[tree] || 0, T = D.TREES[tree];
+  if (T.only && T.only !== id) return { max: true, done: true, notYours: true };
+  if (T.stageReq && r < 6) {
+    const sr = T.stageReq[r], ok = (S.heroStage || 1) >= sr;
+    return { rank: r, cost: D.TALENT_COST[r], req: D.TALENT_REQ[r], stage: sr, stageOk: ok, ok: ok && h.lvl >= D.TALENT_REQ[r] && h.points >= D.TALENT_COST[r] };
+  }
+  if (T.stageReq) return { max: true, done: true };
   if (r >= 6) {
     if (h.paths == null || h.paths[tree] == null) return { max: true, path: true };
     if (r >= 9) return { max: true, done: true };
@@ -1003,6 +1042,7 @@ class Battle {
     const cost = this.mpCost(a, sk);
     if (a.mp < cost) { ev.push({ t: 'say', text: 'Not enough MP' }); return ev; }
     a.mp -= cost;
+    if (sk.hpCost && a.hp > 1) { const n = Math.min(a.hp - 1, Math.max(1, Math.floor(a.maxHp * sk.hpCost))); a.hp -= n; ev.push({ t: 'dmg', who: a, n, dot: 'the brand' }); }
     if (c.id !== 'attack') ev.push({ t: 'say', text: sk.name, who: a, combo: !!sk.combo, awaken: !!sk.awaken, phase: !!c.phase, stype: sk.type });
     let mult = 1;
     if (a.side === 'h' && !a.isCreature && !a.isCompany && c.id !== 'attack' && sk.type !== 'tame' && sk.type !== 'steal') {
@@ -1257,6 +1297,7 @@ E.finishBattle = function (S, B) {
   const out = { won: B.won, fled: B.fled, xp: 0, gold: 0, mats: {}, items: {}, gear: [], levels: {}, heroXp: {}, bench: {}, tamed: [], creature: null };
   if (!B.won) return out;
   S.stats.wins++;
+  E.battleTrust(S);
   const rng = B.rng;
   let xp = 0, gold = 0, lsum = 0;
   for (const e of B.dead) {
@@ -1507,7 +1548,7 @@ E.migrate = function (S) {
   if (!S) return S;
   if (S.v >= 2) return E.ensure(S);
   S.v = 2;
-  S.roster = D.PARTY.slice(); S.party = D.PARTY.slice();
+  S.roster = D.OLD_PARTY.slice(); S.party = D.OLD_PARTY.slice();
   S.creatures = []; S.companion = null; S.nextCid = 1;
   S.buildings = { yard: 0, kennels: 0 }; S.spar = {}; S.maps = {};
   S.surge = 0;

@@ -53,6 +53,7 @@ SG.PIECES = {
   mangonel: { name: 'Mangonel', zone: 'yard', size: 2, hp: 300, cost: { gold: 200, mats: { ore: 3 } }, req: ['walls', 1], desc: 'Hurls rocks at the thickest crowd of Hollow. Needs stone walls.' },
 };
 SG.POWERS = {
+  hero:   { name: 'Brand Flare', cd: 30, aim: true, r: 11, desc: 'Fire tears out of the brand where you tap. It costs him a little health every time.' },
   bram:   { name: 'Rally', cd: 35, aim: false, desc: 'Every defender heals 35% and hits 40% harder for 8 seconds.' },
   wren:   { name: 'Arrow Storm', cd: 28, aim: true, r: 12, desc: 'Rains arrows over the spot you tap.' },
   isolde: { name: 'Ember Nova', cd: 32, aim: true, r: 13, desc: 'A blast of fire that leaves everything burning.' },
@@ -483,6 +484,10 @@ class Siege {
       const zone = y < WALL_Y ? 'field' : 'yard';
       const py = zone === 'field' ? clamp(y, GEO.FIELD.y0, GEO.FIELD.y1) : clamp(y, GEO.YARD.y0, GEO.YARD.y1);
       for (let i = 0; i < 3; i++) this.units.push(this.makeUnit('p', 'wolf', { name: 'Wolf', sprite: 'wolf', hp: 110 + st.str * 2, dmg: st.str * 0.5, rate: 0.8, range: 3, speed: 16, armour: 2 }, x + (i - 1) * 4, py, zone, { temp: 18 }));
+    } else if (id === 'hero') {
+      this.fx.push({ k: 'boom', x, y, r: d.r, fire: true });
+      for (const u of foesNear(x, y, d.r)) { this.damage(null, u, (st.mag + st.str) * 1.8, { power: true, fire: true }); u.burn = 4; u.burnDps = st.mag * 0.35; }
+      for (const pc of this.pieces) if (pc.k === 'pitch' && !pc.used && Math.hypot(pc.x - x, pc.y - y) <= d.r) this.ignite(pc);
     } else if (id === 'aldric') {
       this.oath = 7;
       for (const u of this.units) if (u.side === 'p' && u.hp > 0) this.fx.push({ k: 'heal', x: u.x, y: u.y });

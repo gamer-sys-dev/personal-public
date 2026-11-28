@@ -23,4 +23,14 @@ for (const k of ['soldier', 'hound', 'acolyte', 'wolf', 'cutthroat', 'archer', '
 root.ART_FOE.wolf.scale = 0.75; root.ART_FOE.hound.scale = 0.75; root.ART_FOE.lurker.scale = 0.85;
 Object.assign(root.ART_FOE.boarling, { scale: 0.75 }); Object.assign(root.ART_FOE.rat, { scale: 0.6 }); Object.assign(root.ART_FOE.briar, { scale: 0.8 });
 Object.assign(root.ART_FOE.bat, { scale: 0.9 }); Object.assign(root.ART_FOE.slime, { scale: 0.7 });
+// The lead: four stages of him, each a full set. ART.hero always points at the stage he's at (setHeroArt).
+for (let n = 1; n <= 4; n++) {
+  const k = 'hero' + n;
+  root.ART[k] = {};
+  for (const pose of ['idle', 'attack', 'power', 'hurt', 'portrait', 'eyes']) root.ART[k][pose] = 'art/' + k + '_' + pose + '.webp';
+}
+root.ART.hero = root.ART.hero1;
+root.setHeroArt = n => { root.ART.hero = root.ART['hero' + Math.max(1, Math.min(4, n || 1))]; };
+// Scene paintings for cinematics and new screens
+for (const k of ['open_cart', 'open_ambush', 'open_wreck', 'open_gate', 'world_map', 'keep_ruined']) root.ART[k] = 'art/' + k + '.webp';
 })(this);

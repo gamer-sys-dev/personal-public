@@ -6,6 +6,15 @@
 const STATS = ['hp', 'mp', 'str', 'mag', 'def', 'res', 'spd', 'crit'];
 
 const HEROES = {
+  // The lead. Named by the player at the gate (S.heroName); name here is what he's called until then.
+  hero: {
+    name: 'The prisoner', role: 'Escaped prisoner', sprite: 'hero', lead: true,
+    blurb: 'Walked out of a burning prison cart with gaol iron on his wrists and a brand he won\'t talk about. The weakest of them, for now.',
+    base:   { hp: 84, mp: 14, str: 10, mag: 6, def: 6, res: 6, spd: 10, crit: 6 },
+    growth: { hp: 13.5, mp: 2.2, str: 2.4, mag: 1.6, def: 1.5, res: 1.3, spd: 1.0, crit: 0 },
+    innate: ['chain_lash'],
+    start: { talents: { brand: 1 }, equip: { weapon: 'broken_chain', armour: 'prison_rags', charm: 'broken_manacle' } },
+  },
   bram: {
     name: 'Bram', role: 'Smith\'s son', sprite: 'bram',
     blurb: 'Big, steady and hard to knock down. Hits like the hammer he grew up with.',
@@ -60,16 +69,30 @@ const HEROES = {
     start: { talents: { hex: 1 }, equip: { weapon: 'oak_staff', armour: 'woven_robe' } },
   },
 };
-const PARTY = ['bram', 'wren', 'isolde'];
-const ROSTER = ['bram', 'wren', 'isolde', 'hesk', 'dace', 'aldric', 'morwen'];
+const PARTY = ['hero'];
+// The three already holding Emberwake when he arrives, in the order they join (the first two go in the party).
+const KEEP_THREE = ['bram', 'isolde', 'wren'];
+const OLD_PARTY = ['bram', 'wren', 'isolde'];
+const ROSTER = ['hero', 'bram', 'wren', 'isolde', 'hesk', 'dace', 'aldric', 'morwen'];
 // Ember Surge moves, one per hero. Unlocked by the story.
-const SURGE = { bram: 'anvil_fall', wren: 'arrow_storm', isolde: 'ember_nova', hesk: 'wild_hunt', dace: 'thousand_cuts', aldric: 'kings_judgement', morwen: 'drowning_dark' };
+const SURGE = { hero: 'brand_flare', bram: 'anvil_fall', wren: 'arrow_storm', isolde: 'ember_nova', hesk: 'wild_hunt', dace: 'thousand_cuts', aldric: 'kings_judgement', morwen: 'drowning_dark' };
 
 
 // Talent trees. Any hero can learn any tree. Rank n needs hero level REQ[n] and costs COST[n] points.
 const TALENT_REQ = [1, 3, 5, 8, 11, 14];
 const TALENT_COST = [1, 1, 2, 2, 3, 3];
 const TREES = {
+  // His alone. Ranks wake with the story (stage) as well as level; every use of it costs him health.
+  brand: { name: 'The Brand', colour: '#ff6a2a', only: 'hero', stageReq: [1, 1, 2, 2, 3, 4],
+    desc: 'Whatever is in his wrist. It answers when he needs it, and it always takes something back.',
+    ranks: [
+      { skill: 'brand_burn' },
+      { stats: { str: 3, mag: 3 }, text: '+3 Strength, +3 Magic' },
+      { skill: 'ashwalk' },
+      { stats: { mag: 5 }, flags: { boost_fire: 0.15, burnChance: 0.25 }, text: '+5 Magic, fire damage +15%, fire may burn' },
+      { skill: 'wildfire' },
+      { stats: { str: 8, mag: 8, hp: 60 }, flags: { boost_fire: 0.25 }, text: '+8 Strength and Magic, +60 HP, fire damage +25% more' },
+    ] },
   blade: { name: 'Blade', colour: '#d86a4a', desc: 'Heavy weapon work. Big single hits and sweeps.',
     ranks: [
       { skill: 'power_strike' },
@@ -167,6 +190,11 @@ const TREES = {
 const SKILLS = {
   attack:       { name: 'Attack', type: 'phys', power: 1, target: 'enemy', mp: 0 },
   // Blade
+  chain_lash:   { name: 'Chain Lash', type: 'phys', power: 1.25, target: 'enemy', mp: 2, status: { slow: 2 }, chance: 0.35, desc: 'Swings the length of chain still hanging off his wrist. May slow.' },
+  brand_burn:   { name: 'Brand Burn', type: 'mag', el: 'fire', power: 1.5, target: 'enemy', mp: 3, hpCost: 0.06, desc: 'Lets the brand out for a moment. Costs him 6% of his health.' },
+  ashwalk:      { name: 'Ashwalk', type: 'mag', el: 'fire', power: 1.0, target: 'enemies', mp: 8, hpCost: 0.08, desc: 'Fire runs out from where he stands, through every enemy. Costs 8% of his health.' },
+  wildfire:     { name: 'Wildfire', type: 'mag', el: 'fire', power: 2.3, target: 'enemies', mp: 16, hpCost: 0.12, status: { burn: 3 }, chance: 0.7, desc: 'He stops holding it in. Costs 12% of his health.' },
+  brand_flare:  { name: 'Brand Flare', type: 'mag', el: 'fire', power: 2.6, target: 'enemies', surge: true, status: { burn: 3 }, chance: 1, desc: 'The brand tears open. Everything in front of him burns.' },
   power_strike: { name: 'Power Strike', type: 'phys', power: 1.6, target: 'enemy', mp: 4, desc: 'A full weight swing. 1.6x damage.' },
   cleave:       { name: 'Cleave', type: 'phys', power: 0.85, target: 'enemies', mp: 8, desc: 'Hits every enemy.' },
   sunder:       { name: 'Sunder', type: 'phys', power: 2.1, target: 'enemy', mp: 12, status: { defDown: 3 }, chance: 1, desc: '2.1x damage and breaks their armour.' },
@@ -288,6 +316,9 @@ const SKILLS = {
 // Gear. Forge upgrades add 15% of the base stats per level (rounded up), up to +5.
 const GEAR = {
   // Weapons
+  broken_chain:   { name: 'Broken Chain', slot: 'weapon', stats: { str: 2 }, price: 0, tier: 0, desc: 'The end of his own manacle chain' },
+  prison_rags:    { name: 'Prison Rags', slot: 'armour', stats: { def: 1 }, price: 0, tier: 0, desc: 'What the gaol gave him' },
+  broken_manacle: { name: 'Broken Manacle', slot: 'charm', stats: { res: 2 }, price: 0, tier: 0, desc: 'Still locked on his left wrist, over the brand. He never takes it off' },
   rusty_sword:    { name: 'Rusty Sword', slot: 'weapon', stats: { str: 3 }, price: 60, tier: 1 },
   short_bow:      { name: 'Short Bow', slot: 'weapon', stats: { str: 2, spd: 1 }, price: 60, tier: 1 },
   ash_staff:      { name: 'Ash Staff', slot: 'weapon', stats: { mag: 3, mp: 5 }, price: 60, tier: 1 },
@@ -876,11 +907,12 @@ for (const tk in PATHS) TREES[tk].paths = PATHS[tk];
 
 // Awakening: at level 20 a hero can awaken (gold and shadow shards): +10% to every stat and a signature move.
 const AWAKEN = {
-  bram: 'iron_tempest', wren: 'thousand_arrows', isolde: 'emberfall', hesk: 'pack_storm',
+  hero: 'unbound', bram: 'iron_tempest', wren: 'thousand_arrows', isolde: 'emberfall', hesk: 'pack_storm',
   dace: 'deaths_door', aldric: 'last_light', morwen: 'blackwater',
 };
 const AWAKEN_LVL = 20, AWAKEN_COST = { gold: 2500, mats: { shard: 6 } };
 Object.assign(SKILLS, {
+  unbound:        { name: 'Unbound', type: 'mag', el: 'fire', power: 2.4, target: 'enemies', mp: 26, hpCost: 0.1, after: { strUp: 3 }, awaken: true, desc: 'He lets the fire have its head. Every enemy burns, and he fights on with it in him.' },
   iron_tempest:   { name: 'Iron Tempest', type: 'phys', power: 2.0, target: 'enemies', mp: 24, after: { defUp: 3 }, awaken: true, desc: 'A storm of steel over every enemy, then the party braces behind him.' },
   thousand_arrows:{ name: 'Thousand Arrows', type: 'phys', power: 0.55, hits: 9, target: 'random', mp: 22, awaken: true, desc: 'Nine arrows at random enemies.' },
   emberfall:      { name: 'Emberfall', type: 'mag', el: 'fire', power: 2.4, target: 'enemies', mp: 34, status: { burn: 3 }, chance: 0.6, awaken: true, desc: 'The sky rains fire on every enemy.' },
@@ -893,6 +925,6 @@ Object.assign(SKILLS, {
   bulwark_roar:   { name: 'Bulwark Roar', type: 'buff', target: 'allies', status: { defUp: 3, resUp: 3 } },
   renewal:        { name: 'Renewal', type: 'heal', power: 0.9, target: 'allies', status: { regen: 3 } },
 });
-const DATA = { AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
+const DATA = { KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
 if (typeof module !== 'undefined' && module.exports) module.exports = DATA; else root.DATA = DATA;
 })(this);
