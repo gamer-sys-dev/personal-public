@@ -224,6 +224,8 @@ Player feedback: the pixel-square effects looked wrong next to the painted art. 
 - Settings: Watch the opening again (both opening cinematics).
 - Chapter two bosses done (grieve --dark, cinder --glow --dark, saint --cold --blue --dark, vael --glow --dark; Gemini gave 512 square). Chapter two enemies done except foe_drowned_dead (all --dark; cinderling and ash_hound also --glow; scales cinderling 0.7, ash_hound 0.8, deep_lurker 0.85). Art still asked for: foe_drowned_dead, the arena four, npc_maud, npc_rook, npc_tilly, npc_hale, foe_emberfox. keep_stage2 and keep_stage3 done (ART_EXTRA). Register enemies in ART_FOE by enemy id (note: cinderling's id is 'cinderling'), npc_ and keep_ names in ART_EXTRA.
 
+- 29 November: arena four, drowned_dead, emberfox (also the tamed Ember Fox, scale 0.7) done. Grieve and Vael redone at full size (Vael: stray smoke cleared, artprep --tight crops on solid pixels only). Bram's portrait redone at full size. The full-size downloads of h_knight, h_crossbow, cinderling, cinder and hollow_noble had other characters bleeding into them (Gemini composited earlier images), so the earlier copies were kept. Still asked for: npc_maud, npc_rook, npc_tilly, npc_hale; full-size redos of shade and the eight 512px commons are optional.
+
 ## Next layers
 
 - War campaigns (agreed as the next big piece): a territory map, Hollow held villages and forts, battles with the soldiers trained for the siege plus heroes, captured ground paying out daily.
