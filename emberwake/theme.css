@@ -178,3 +178,29 @@ button.sm { font-size:.76rem; padding:7px 10px; }
 .namebox { display:block; width:100%; margin:14px 0 6px; padding:14px; text-align:center; font-family:var(--display); font-size:1.4rem; letter-spacing:.08em;
   color:var(--gold); background:rgba(0,0,0,.45); border:1px solid #6a5233; border-radius:3px; box-shadow:inset 0 2px 6px rgba(0,0,0,.7); outline:none; }
 .namebox:focus { border-color:var(--gold); box-shadow:inset 0 2px 6px rgba(0,0,0,.7), 0 0 12px rgba(230,184,92,.3); }
+
+/* The painted map of the land */
+.worldmap { position:relative; margin:4px -14px 0; border-top:1px solid #5a4630; border-bottom:1px solid #5a4630; box-shadow:0 10px 30px rgba(0,0,0,.6); overflow:hidden; }
+.worldmap img { display:block; width:100%; height:auto; filter:saturate(1.05) contrast(1.05); }
+.worldmap::after { content:''; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.55) 100%); }
+.mapspot { position:absolute; transform:translate(-50%, -50%); z-index:2; background:none; border:none; box-shadow:none; padding:0; display:flex; flex-direction:column; align-items:center; gap:3px; }
+.mapspot i { width:14px; height:14px; border-radius:50%; background:radial-gradient(circle, #fff6d0, #e6b85c 45%, #8a5a1c); box-shadow:0 0 0 2px rgba(0,0,0,.7), 0 0 12px rgba(255,190,90,.8); }
+.mapspot span { font-family:var(--display); font-size:.62rem; letter-spacing:.06em; color:#f6e8c8; white-space:nowrap; padding:2px 6px; border-radius:2px;
+  background:rgba(12,9,8,.78); border:1px solid rgba(230,184,92,.45); text-shadow:0 1px 1px #000; }
+.mapspot.next i { animation:spotpulse 1.4s ease-in-out infinite; background:radial-gradient(circle, #fff, #ffb050 45%, #c0501a); }
+.mapspot.next span { border-color:var(--ember); color:#fff; }
+.mapspot.done i { background:radial-gradient(circle, #d8f0c8, #7fbf5a 50%, #3a6a2a); box-shadow:0 0 0 2px rgba(0,0,0,.7), 0 0 8px rgba(120,220,120,.5); }
+.mapspot.locked i { background:#3a3430; box-shadow:0 0 0 2px rgba(0,0,0,.7); }
+.mapspot.locked span { color:#9a8e7c; border-color:rgba(120,110,100,.4); }
+.mapspot.home i { width:18px; height:18px; background:radial-gradient(circle, #fff, #ff9a3d 40%, #a83a10); box-shadow:0 0 0 2px rgba(0,0,0,.7), 0 0 16px rgba(255,120,40,.9); }
+@keyframes spotpulse { 50% { transform:scale(1.5); box-shadow:0 0 0 2px rgba(0,0,0,.7), 0 0 22px rgba(255,140,40,1); } }
+
+/* The keep, painted */
+.keepart { position:relative; margin:4px 0 8px; aspect-ratio:16/9; border-radius:4px; overflow:hidden; border:1px solid #5a4630; box-shadow:0 8px 22px rgba(0,0,0,.55); }
+.keepart .kimg { position:absolute; inset:0; background:center/cover no-repeat; animation:keepdrift 30s ease-in-out infinite alternate; }
+@keyframes keepdrift { from { transform:scale(1.05) translate(-1%, 0); } to { transform:scale(1.12) translate(1%, -1%); } }
+.keepart .kfire { position:absolute; left:52%; top:66%; width:18%; height:22%; transform:translate(-50%, -50%); border-radius:50%;
+  background:radial-gradient(circle, rgba(255,170,70,.55), rgba(255,100,20,.15) 45%, transparent 70%); mix-blend-mode:screen; animation:kflick 1.3s ease-in-out infinite alternate; }
+@keyframes kflick { from { opacity:.7; transform:translate(-50%, -50%) scale(.95); } to { opacity:1; transform:translate(-50%, -50%) scale(1.08); } }
+.keepart .kbuilt { position:absolute; left:8px; bottom:8px; right:8px; display:flex; flex-wrap:wrap; gap:4px; }
+.keepart .kbuilt span { font-family:var(--display); font-size:.6rem; letter-spacing:.05em; color:#f0e2c0; background:rgba(10,8,8,.75); border:1px solid rgba(230,184,92,.4); padding:2px 6px; border-radius:2px; }

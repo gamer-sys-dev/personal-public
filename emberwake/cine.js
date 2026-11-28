@@ -119,6 +119,7 @@ function play(shots, done, opts) {
       const base = `translateX(-50%)${f.flip ? ' scaleX(-1)' : ''}`;
       const filt = [f.dark ? `brightness(${f.dark})` : '', f.glow ? `drop-shadow(0 0 18px ${f.glow})` : ''].join(' ').trim();
       if (filt) fi.style.filter = filt;
+      if (f.soft) { const m = 'radial-gradient(ellipse 50% 50% at 50% 45%, #000 55%, transparent 100%)'; fi.style.webkitMaskImage = m; fi.style.maskImage = m; }
       const startT = { left: ' translateX(-40%)', right: ' translateX(40%)', up: ' translateY(25%)', fade: '' }[f.enter || 'fade'] || '';
       fi.style.opacity = 0; fi.style.transform = base + startT;
       L.appendChild(fi);

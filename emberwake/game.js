@@ -93,10 +93,22 @@ function trustLine(id) {
   const col = t < -40 ? 'var(--bad)' : t < 0 ? '#d8a070' : t < 30 ? 'var(--muted)' : 'var(--gold)';
   return `<div class="small" style="margin:4px 0 8px"><div class="spread"><span>Trust in ${esc(leadName())}</span><b style="color:${col}">${lv}</b></div>
     <div class="bar" style="margin-top:3px"><i style="width:${(t + 100) / 2}%;background:${col}"></i></div>
-    <div class="muted" style="margin-top:3px">${b ? `Fights ${Math.round(b * 100)}% harder beside him.` : 'Trust grows through what you choose, the fights you share and what you say at camp.'}</div></div>`;
+    <div class="muted" style="margin-top:3px">${b ? `Fights ${Math.round(b * 100)}% harder beside him.` : 'Trust grows through what you choose, the fights you share and what you say at camp.'}</div>
+    ${D.BONDS[id] ? `<div style="margin-top:3px">${t >= E.BOND_TRUST ? '<b style="color:var(--gold)">Bond art:</b>' : '<span class="muted">At Trusting:</span>'} <b>${D.SKILLS[D.BONDS[id]].name}</b> <span class="muted">${D.SKILLS[D.BONDS[id]].desc}</span></div>` : ''}</div>`;
+}
+// At a camp with nothing else to say, someone who's come round to him says so.
+function leadCampTalk() {
+  if (!leadHere() || !window.LEAD_CAMP) return;
+  const id = S.party.find(p => LEAD_CAMP[p] && E.trust(S, p) >= 30 && !S.flags.seen['leadcamp_' + p]);
+  if (!id) return;
+  dynScenes['leadcamp_' + id] = LEAD_CAMP[id];
+  E.addTrust(S, { [id]: 8 });
+  scene('leadcamp_' + id, render);
 }
 function trustToast(delta) {
   const parts = Object.keys(delta).filter(id => S.roster.includes(id) && delta[id]).map(id => `${heroName(id)} ${delta[id] > 0 ? 'trusts you more' : 'trusts you less'}`);
+  for (const id in delta) if (D.BONDS[id] && delta[id] > 0 && E.trust(S, id) >= E.BOND_TRUST && E.trust(S, id) - delta[id] < E.BOND_TRUST)
+    parts.push(`Bond art with ${heroName(id)}: <b>${D.SKILLS[D.BONDS[id]].name}</b>`);
   if (parts.length) setTimeout(() => toast(parts.join('. ') + '.', 2600), 400);
 }
 function heroRow(id) {
@@ -161,7 +173,13 @@ function lineOk(l) {
   return neg ? !v : v;
 }
 const dynScenes = {};
-function sceneLines(key) { return (dynScenes[key] || STX.STORY5[key] || D.STORY[key] || W.STORY2[key] || W.STORY3[key] || W.STORY4[key] || []).filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]); }
+function sceneLines(key) {
+  let L = dynScenes[key] || STX.STORY5[key] || D.STORY[key] || W.STORY2[key] || W.STORY3[key] || W.STORY4[key] || [];
+  const add = leadHere() && window.LEAD_ADD && LEAD_ADD[key];
+  if (add && L.length) L = (add.before || []).concat(L, add.after || []);
+  return L.filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]);
+}
+const leadHere = () => !!(S && S.roster && S.roster.includes('hero'));
 // {name} in any story text becomes whatever the player called him at the gate.
 const leadName = () => (S && S.heroName) || 'The prisoner';
 const nameIn = t => String(t).replace(/\{name\}/g, leadName());
@@ -177,7 +195,10 @@ function scene(key, then) {
   else if (DREAD.includes(key)) AU.play('dread');
   const lines = sceneLines(key);
   if (!lines.length) { then && then(); return; }
-  S.flags.seen[key] = true; save();
+  S.flags.seen[key] = true;
+  const tr = leadHere() && window.LEAD_TRUST && LEAD_TRUST[key];
+  if (tr) { E.addTrust(S, tr); trustToast(tr); }
+  save();
   vn(lines, then);
 }
 // Where a conversation is painted: the battle's place, the area you're in, or the keep.
@@ -245,7 +266,8 @@ function vn(lines, then, choice) {
 }
 // A scene that ends in a decision. Options set flags, may act, then play their own scene.
 function choiceScene(key, then) {
-  const ch = STX.CHOICES[key], lines = ch.lines.filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]);
+  const ch = STX.CHOICES[key], add = leadHere() && window.LEAD_ADD && LEAD_ADD[key];
+  const lines = (add ? (add.before || []).concat(ch.lines, add.after || []) : ch.lines).filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]);
   S.flags.seen[key] = true; save();
   ACT.storyPick = k => {
     const c = ch.choices[+k];
@@ -294,6 +316,9 @@ function chapterEnd() {
   else if (f.stair === 'together') L.push(['aldric', 'My king rests. My oath is yours now, for whatever is left of me.']);
   if (f.ending === 'redeemed') L.push(['isolde', 'Vael. We know his name now. That\'s a start.']);
   else L.push(['isolde', 'He\'s coming for the ember. Let him come. I\'ll be ready.']);
+  if (leadHere()) L.push(['', '{name} stands at the tower window with his left sleeve rolled up. The cracks of light have reached his shoulder now.'],
+    ['hero', 'Hale said it eats years. I can feel it counting.'],
+    ['isolde', 'Then we find out how to make it stop. That\'s the next thing. Before Vael, before anything.']);
   L.push(['bram', 'Then we\'ll need more than walls.'], ['isolde', 'We\'ll need an army.'],
     ['', 'End of Chapter One. Every choice you made is remembered. Emberwake will need all of them.']);
   dynScenes.chapter_end = L;
@@ -326,6 +351,15 @@ function bountyCard(onlyArea) {
   return `<div class="card"><div class="spread"><b>Hunt bounties</b><span class="muted small">${S.bountiesDone || 0} paid · every 3rd adds a tome</span></div>
     ${list.map(b => `<div class="spread small" style="margin-top:6px"><span>${D.ENEMIES[b.t].name} in ${E.area(b.area).name}</span><span><b>${b.have}/${b.need}</b> · <span class="goldtxt">${b.gold} g</span></span></div>`).join('')}</div>`;
 }
+// Emberwake itself, painted, with what's been built along the bottom.
+function keepArt() {
+  const A = window.ART || {};
+  if (!A.keep_ruined) return '<canvas id="keepscene" class="keepscene"></canvas>';
+  const built = Object.keys(S.buildings || {}).filter(k => S.buildings[k] > 0 && W.BUILDINGS[k]).map(k => W.BUILDINGS[k].name + (S.buildings[k] > 1 ? ' ' + 'I'.repeat(S.buildings[k]) : ''));
+  if (S.flags.market) built.unshift(S.flags.raid_done ? 'Tilly\'s stall' : 'Hob\'s trading post');
+  return `<div class="keepart"><div class="kimg" style="background-image:url('${A.keep_ruined}')"></div><div class="kfire"></div>
+    ${built.length ? `<div class="kbuilt">${built.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}</div>`;
+}
 SCREENS.keep = () => {
   const shopName = S.flags.raid_done ? 'Tilly\'s stall' : S.shopTier >= 2 ? 'Hob\'s Trading Post' : 'Supplies';
   const pts = S.roster.some(id => S.heroes[id].points > 0 || E.readyToEvolve(S, id).length || E.pathsReady(S, id).length);
@@ -337,7 +371,7 @@ SCREENS.keep = () => {
   const attack = S.areas.barrows && S.areas.barrows.cleared && !S.flags.raid_done ? `<div class="card defend alert"><b class="serif" style="font-size:1.1rem;color:var(--bad)">Emberwake is under attack!</b>
       <div class="small muted" style="margin-top:4px">Morvane's Hand is in the yard. Rest, gear up, then drive them out.</div><button class="primary big" data-a="raid">Drive them out</button></div>` : '';
   return `<div class="topbar"><h1>Emberwake Keep</h1><span class="goldtxt">${S.gold} g</span></div>
-    <canvas id="keepscene" class="keepscene"></canvas>${attack}${warCard()}${raid}
+    ${keepArt()}${attack}${warCard()}${raid}
     <p class="muted">${S.buildings.yard || S.buildings.kennels ? 'The keep is waking up. ' + [S.buildings.yard ? 'A training yard' : '', S.buildings.kennels ? 'kennels' : ''].filter(Boolean).join(' and ') + ' where there was rubble.' : 'A ruined keep on the hill. Half a roof, a cold forge and some bedrolls.'}</p>
     <div class="card"><div class="small muted">Next</div>${objective()}</div>
     ${bountyCard()}
@@ -377,6 +411,25 @@ SCREENS.board = () => {
     <div class="card list">${rows}</div>`;
 };
 
+// The painted map of the land: tap a place to go there. Spots are placed in % of the painting.
+const MAP_SPOTS = { keep: [46, 37], thornwood: [48, 55], millroad: [62, 33], market: [82, 34], barrows: [20, 30], fenmire: [14, 63], tower: [37, 13],
+  kingsbridge_town: [78, 58], greyfort_keep: [88, 69], drowned_temple: [80, 85], hollow_court: [54, 5] };
+function worldMap() {
+  const A = window.ART || {};
+  if (!A.world_map) return '';
+  const spot = (id, label, state, act, v) => { const p = MAP_SPOTS[id]; if (!p) return '';
+    return `<button class="mapspot ${state}" style="left:${p[0]}%;top:${p[1]}%" data-a="${act}" data-v="${v || id}"><i></i><span>${label}</span></button>`; };
+  const ch1 = D.AREAS.filter(a => !a.c2);
+  const next = ch1.find((a, i) => i < S.unlocked && !S.areas[a.id].cleared);
+  const out = [spot('keep', 'Emberwake', 'home', 'keep')];
+  ch1.forEach((a, i) => { const open = i < S.unlocked, st = S.areas[a.id];
+    out.push(open ? spot(a.id, a.name, st.cleared ? 'done' : a === next ? 'next' : 'open', 'enter') : spot(a.id, '???', 'locked', 'mapLocked')); });
+  if (S.flags.market) out.push(spot('market', 'Brightwater', 'open', 'market'));
+  if (warOn()) for (const a of D.AREAS.filter(x => x.c2)) { const open = E.areaOpen(S, a), st = S.areas[a.id];
+    out.push(open ? spot(a.id, a.name, st.cleared ? 'done' : 'next', 'enter') : spot(a.id, a.name, 'locked', 'mapLocked')); }
+  return `<div class="worldmap"><img src="${A.world_map}" alt="">${out.join('')}</div><p class="muted small" style="text-align:center;margin:6px 0 2px">Tap a place to go there. Details below.</p>`;
+}
+ACT.mapLocked = () => toast('Not yet. Clear the way there first.');
 SCREENS.map = () => {
   const rows = D.AREAS.filter(a => !a.c2).map((a, i) => {
     const st = S.areas[a.id], open = i < S.unlocked;
@@ -402,7 +455,7 @@ SCREENS.map = () => {
       <div class="spread small muted" style="margin-top:4px"><span>${ex}% explored</span><span>${D.MATS[a.mat].name} here</span></div>
       <button class="big ${st.cleared ? '' : 'primary'}" data-a="enter" data-v="${a.id}">${ex > 10 ? 'Go back' : 'Go inside'}</button></div>`;
   }).join('') : '';
-  return `<div class="topbar"><h1>Where to?</h1><button class="sm" data-a="keep">Keep</button></div>${market}${c2}<h2 class="serif" style="margin:14px 0 4px">${warOn() ? 'Chapter one' : ''}</h2>${rows}`;
+  return `<div class="topbar"><h1>Where to?</h1><button class="sm" data-a="keep">Keep</button></div>${worldMap()}${market}${c2}<h2 class="serif" style="margin:14px 0 4px">${warOn() ? 'Chapter one' : ''}</h2>${rows}`;
 };
 
 // Node icons, drawn small in white.
@@ -980,7 +1033,7 @@ function stageUpWhenFree() {
       text: words, flash: 'rgba(255,130,40,.9)', flashAt: 2600, shake: true, dur: 5600 },
     { bg: after.eyes, from: [1.04, 0, 0], to: [1.14, 0, 0], fx: ['embers'], fxo: { density: .5 }, text: [`He was ${ageWas} this morning.`], dur: 4200 },
     { bg: (window.ART_BG || {}).thornwood, bgFilter: 'brightness(.25) blur(4px)', from: [1.2, 0, 0], to: [1.25, 0, 0],
-      figs: after.portrait ? [{ src: after.portrait, x: 50, b: 22, h: 52, enter: 'fade' }] : [],
+      figs: after.portrait ? [{ src: after.portrait, x: 50, b: 22, h: 52, enter: 'fade', soft: true }] : [],
       text: [`${leadName()} is ${age} now.`], dur: 5000 },
   ]).then(() => { applyLead(); AU.play('keep'); render(); toast('The Brand wakes further. New ranks are open on its talent tree.', 3600); });
 }
@@ -1319,7 +1372,9 @@ function arrive() {
     case 'camp': {
       const msg = a.healed ? 'You make camp for a while. <span class="up">Everyone recovers 35% HP and MP.</span>' : 'You\'ve already rested here. Rest at the keep and it will help again.';
       areaMsg(msg);
+      if (a.healed && leadHere()) { const d = {}; for (const id of S.party) if (id !== 'hero' && E.trust(S, id) < 70) d[id] = 2; E.addTrust(S, d); }
       if (a.talk) scene(a.talk, render);
+      else if (a.healed) leadCampTalk();
       return;
     }
     case 'event': runEvent(); return;

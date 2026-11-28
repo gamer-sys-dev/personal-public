@@ -67,6 +67,168 @@ Object.assign(X.CHOICES, {
   },
 });
 
+
+// Lines for him woven into chapter one: before or after the scene of the same key. Only used when he's in the roster.
+root.LEAD_ADD = {
+  thornwood_in: { after: [
+    ['hero', 'I can walk. I don\'t need carrying.'],
+    ['wren', 'Nobody offered. Stay behind Bram and try not to bleed on anything.'],
+  ] },
+  thornwood_boss: { after: [
+    ['hero', 'That thing could go through a wall.'],
+    ['bram', 'Then don\'t be a wall. Get round the side of it and hit it where it\'s soft.'],
+  ] },
+  thornwood_out: { after: [
+    ['', 'While the figure on the ridge was watching, {name} had both arms wrapped round his left wrist. He hasn\'t let go yet.'],
+    ['isolde', '{name}? Your hand.'],
+    ['hero', 'It\'s nothing. Old burn. It does that sometimes.'],
+    ['', 'It has never done that before.'],
+  ] },
+  surge1: { after: [
+    ['', 'For {name} it isn\'t warm. It goes through his wrist like a hot nail, and for a moment the brand shows red through the iron.'],
+    ['isolde', 'You felt it too. More than us. Didn\'t you?'],
+    ['hero', 'I said it\'s nothing.'],
+  ] },
+  camp_thorn: { after: [
+    ['', '{name} was lying awake. He heard every word.'],
+    ['hero', 'Wren. For what it\'s worth. Nobody hangs you for being stupid once. They hang you for being caught.'],
+    ['wren', 'Is that prison wisdom?'],
+    ['hero', 'It\'s the only kind I\'ve got.'],
+  ] },
+  millroad_boss: { after: [
+    ['', 'Rook\'s eyes slide past Wren and stop on {name}\'s wrist. He laughs out loud.'],
+    ['', '"And you brought one of the Warden\'s wicks with you. The last cart, is it? He\'ll pay double for that."'],
+    ['hero', 'One of his what?'],
+  ] },
+  wren_choice: { before: [
+    ['', '"Wicks, lad. Gaol scrapings with a mark on their wrist, carted north to the tower. Never heard of one coming back."'],
+    ['', '"Ask the girl. Her master kept the books."'],
+    ['', 'Isolde doesn\'t answer. She doesn\'t look at {name} either.'],
+  ] },
+  wren_forgiven: { after: [
+    ['hero', 'For what it\'s worth, I\'d have sold a lot more than news for forty silver. Once.'],
+    ['wren', '...You\'re not helping, {name}.'],
+    ['', 'But later, on the road back, she walks beside him instead of behind him.'],
+  ] },
+  wren_banished: { after: [
+    ['hero', 'She told the truth when she didn\'t have to. That\'s more than I did.'],
+    ['bram', 'Leave it, {name}. Not tonight.'],
+  ] },
+  raid_warn: { after: [
+    ['', 'Maud takes one look at the thin stranger by the fire and puts a bowl of stew in his hands before anyone can introduce him.'],
+    ['', '"Eat. You look like a coat hanger somebody stopped using."'],
+    ['hero', 'I\'m not... I haven\'t...'],
+    ['', '"I didn\'t ask what you were. I asked you to eat. Bram, he needs boots. Find him some boots."'],
+    ['bram', 'Yes, Mam.'],
+    ['', '{name} eats two bowls. Nobody has fed him without wanting something since he was a child.'],
+  ] },
+  barrows_out: { after: [
+    ['', 'Isolde turns the page. She reads the next lines twice, very slowly, and then she closes the book and does not read them aloud.'],
+    ['hero', 'What else does it say?'],
+    ['isolde', 'Nothing that matters. Old notes. Let\'s go home.'],
+  ] },
+  dream_1: { after: [
+    ['', 'Across the fire, {name} wakes at the same moment, gasping. There is frost on his blanket too, but only over the brand.'],
+    ['', '"Two little sparks," the cold says, very softly, to neither of them. "How interesting."'],
+  ] },
+  the_raid: { after: [
+    ['', 'The Hand\'s helm turns. "And the marked one. The Warden wants the wick back as well. Alive, if it can be managed."'],
+  ] },
+  raid_after: { after: [
+    ['hero', 'They came for me. You heard it. The wick. If I hadn\'t walked up your hill...'],
+    ['bram', 'They came for the stone long before you. And they took my mam, not you. So you can stop that.'],
+    ['bram', 'You want to help? Help me get her back.'],
+    ['hero', 'All right. All right.'],
+  ] },
+  fenmire_out: { after: [
+    ['', 'Before the light leaves him, the knight\'s eyes find the brand on {name}\'s wrist.'],
+    ['', '"He found one that lived, then. Gods help you, boy. Every one before you burned out in a night."'],
+  ] },
+  morwen_meet: { after: [
+    ['morwen', 'And you, sweetheart. You\'re on fire. Has nobody mentioned it?'],
+    ['hero', 'I\'m not on fire.'],
+    ['morwen', 'Not where they can see it.'],
+  ] },
+  tower_in: { after: [
+    ['hero', 'This is where the cart was going. Wasn\'t it.'],
+    ['isolde', '...Yes.'],
+    ['hero', 'You knew. Since the barrows. You read it and you knew.'],
+    ['isolde', 'I didn\'t know how to tell you. I still don\'t.'],
+  ] },
+  tower_boss: { after: [
+    ['', 'Then he sees {name}, and for the first time the black iron is still.'],
+    ['', '"You. The last wick. The only one it took." He sounds almost proud. "It was supposed to go into you and stay there, boy. That was the whole point of you."'],
+    ['hero', 'You did this to me.'],
+    ['', '"I did it to save her. Ask her what the stone has been doing to her. Ask her why it went cold the night you burned."'],
+  ] },
+  hale_redeemed: { after: [
+    ['', 'Before the end, the old man finds {name}\'s hand and grips it, hard.'],
+    ['', '"It eats years. I am sorry. I am so sorry. Do not fight it alone. Fire was never meant to have one heart."'],
+  ] },
+  hale_ended: { after: [
+    ['hero', 'He had answers. About me. About this.'],
+    ['isolde', 'Then we\'ll find them somewhere else. Together. I promise.'],
+  ] },
+  warden_end_dark: { after: [
+    ['hero', 'He knew what this is. He knew what it\'s doing to me.'],
+    ['isolde', 'I know. I\'m sorry. I\'m so sorry, {name}.'],
+  ] },
+  war_begins: { after: [
+    ['hero', 'If they\'re marching for the stone, they\'re marching for me as well.'],
+    ['bram', 'Then they\'ll have to come through the rest of us first. Same as always.'],
+  ] },
+};
+// Trust that a scene earns him when it plays with him there.
+root.LEAD_TRUST = {
+  camp_thorn: { wren: 10 },
+  wren_forgiven: { wren: 20 },
+  raid_warn: { bram: 10 },
+  raid_after: { bram: 10 },
+  morwen_meet: { morwen: 10 },
+  tower_in: { isolde: 10 },
+  hale_ended: { isolde: 10 },
+  hale_redeemed: { isolde: 15 },
+};
+// What each hero says about him at camp once trust is high enough. Plays at a camp when nothing else does.
+root.LEAD_CAMP = {
+  bram: [
+    ['bram', 'Mam asked me if you were staying. I said I hoped so. Don\'t make a liar of me, {name}.'],
+    ['hero', 'I\'m not going anywhere.'],
+  ],
+  wren: [
+    ['wren', 'I used to sleep with my knife because of you.'],
+    ['hero', 'And now?'],
+    ['wren', 'Now I sleep with it because of everything else. Don\'t let it go to your head.'],
+  ],
+  isolde: [
+    ['isolde', 'Can I see it? The brand.'],
+    ['', 'He holds out his wrist. She lays the stone beside it, not quite touching. Both of them glow, and both of them stop shaking.'],
+    ['isolde', 'It\'s quieter. When we\'re close. Have you noticed that?'],
+    ['hero', 'I\'ve noticed.'],
+  ],
+  hesk: [
+    ['hesk', 'The animals like you. That bothers me. They don\'t like anyone.'],
+    ['hero', 'Maybe they can smell what I am.'],
+    ['hesk', 'That\'s what bothers me.'],
+  ],
+  dace: [
+    ['dace', 'Two old gaolbirds round one fire. My mam would be so proud.'],
+    ['hero', 'What were you in for?'],
+    ['dace', 'Being better at stealing than the people I stole from. You?'],
+    ['hero', 'I\'ll tell you when I know.'],
+  ],
+  aldric: [
+    ['aldric', 'In my day, a man with a brand was a man to watch.'],
+    ['hero', 'And now?'],
+    ['aldric', 'Now I have watched. I have seen enough. You may call me friend, if you wish it.'],
+  ],
+  morwen: [
+    ['morwen', 'It\'s growing, you know. Whatever you\'re carrying. Every time you let it out it gets a little bigger and you get a little smaller.'],
+    ['hero', 'Can you stop it?'],
+    ['morwen', 'No, sweetheart. But I can tell you when it\'s about to happen. That\'s worth something.'],
+  ],
+};
+
 // Words for the cinematics around him.
 root.LEAD_TEXT = {
   // when the brand wakes further: what happened, then the cost

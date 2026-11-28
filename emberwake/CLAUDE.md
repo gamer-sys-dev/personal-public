@@ -188,7 +188,16 @@ SPOILERS for the lead (he asked to be surprised; never tell him):
 - The cost: the fire burns time. It eats years from the host because he refuses it; it takes what it isn't given. Hale aged and hollowed holding a remnant of it.
 - The end (final chapter): it stops costing when he stops refusing it, and when it has two hearts: if Isolde chooses to take half of it back into herself at full trust, the fire is shared and stops eating him. Without that bond, he can only end it by giving it up, and the ending is darker. To be written.
 - Rook's fight (stage 2) is where Rook names the brand for what it is, alongside Wren's secret.
-- Still to write: him in the existing chapter one scenes (camps, Rook, the raid, Maud feeding him, the tower, the endings), trust unlocks (combos, side quests), the painted world map screen and keep, chapter two around him.
+- Still to write: chapter two around him, trust side quests, the ending.
+
+## The lead, part two (28 November 2026)
+
+- His lines through chapter one: LEAD_ADD in story_lead.js adds lines before or after existing scenes (and choice scenes) by key, only when he's in the roster (sceneLines, choiceScene). Covers Thornwood, the first Surge, Wren's hypothetical at camp, Rook naming him a wick, the wren choice, Maud feeding him when the survivors arrive (raid_warn), Isolde not reading the rest of Hale's page in the barrows, the dream, the raid, the fen knight, Morwen, the tower, Hale's last words to him, the endings, the beacons. LEAD_TRUST: trust a scene earns when it plays with him. chapterEnd adds his lines.
+- Camps: every camp rest raises trust by 2 with the heroes there (to 70). When a camp has no talk of its own, a hero at Neutral or better says something to him once (LEAD_CAMP, +8 trust).
+- Bond arts (D.BONDS): at Trusting (60, E.BOND_TRUST) with a hero who is in the party, he learns a move with them: Back to Back (Bram), Kindled Arrow (Wren), Twin Flame (Isolde: the only fire that costs him nothing, a hint at the ending), Burning Pack (Hesk), Smoke and Ember (Dace), Oath of Ash (Aldric), Hexfire (Morwen). Shown on the hero's trust line; a toast when one unlocks. Side quests from trust: still to build.
+- World map screen: the painted map (art/world_map.webp) at the top of Where to?, a glowing spot for each place (MAP_SPOTS in % of the painting): home, cleared (green), next (pulsing ember), open, locked (???). Tap to enter. Cards below as before.
+- Keep screen: the painting (keep_ruined) with a flickering fire replaces the pixel keep picture, with chips for what's built. The pixel picture (SUI.mountKeep) is no longer shown. Later: Gemini variants of the keep as it's rebuilt.
+- Stage-up cinematic shows his new portrait feathered (fig soft: true).
 
 ## Next layers
 

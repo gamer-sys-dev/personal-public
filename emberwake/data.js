@@ -73,6 +73,7 @@ const PARTY = ['hero'];
 // The three already holding Emberwake when he arrives, in the order they join (the first two go in the party).
 const KEEP_THREE = ['bram', 'isolde', 'wren'];
 const OLD_PARTY = ['bram', 'wren', 'isolde'];
+const BONDS = { bram: 'back_to_back', wren: 'kindled_arrow', isolde: 'twin_flame', hesk: 'burning_pack', dace: 'smoke_and_ember', aldric: 'oath_of_ash', morwen: 'hexfire' };
 const ROSTER = ['hero', 'bram', 'wren', 'isolde', 'hesk', 'dace', 'aldric', 'morwen'];
 // Ember Surge moves, one per hero. Unlocked by the story.
 const SURGE = { hero: 'brand_flare', bram: 'anvil_fall', wren: 'arrow_storm', isolde: 'ember_nova', hesk: 'wild_hunt', dace: 'thousand_cuts', aldric: 'kings_judgement', morwen: 'drowning_dark' };
@@ -190,6 +191,14 @@ const TREES = {
 const SKILLS = {
   attack:       { name: 'Attack', type: 'phys', power: 1, target: 'enemy', mp: 0 },
   // Blade
+  // Bond arts: his move with a hero who trusts him (Trusting or better, both in the party)
+  back_to_back:    { name: 'Back to Back', type: 'phys', power: 2.2, target: 'enemy', mp: 10, combo: true, after: { defUp: 2 }, desc: 'With Bram. One hits high, one hits low, then they hold the line together.' },
+  kindled_arrow:   { name: 'Kindled Arrow', type: 'mag', el: 'fire', power: 2.0, target: 'enemy', mp: 10, combo: true, status: { defDown: 3 }, chance: 1, desc: 'With Wren. He lights her arrow from the brand. It goes through armour.' },
+  twin_flame:      { name: 'Twin Flame', type: 'mag', el: 'fire', power: 1.9, target: 'enemies', mp: 12, combo: true, desc: 'With Isolde. The stone and the brand burn together, and for once it costs him nothing.' },
+  burning_pack:    { name: 'Burning Pack', type: 'phys', el: 'fire', power: 1.4, target: 'enemies', mp: 12, combo: true, desc: 'With Hesk. Her beasts run through his fire and come out the other side burning.' },
+  smoke_and_ember: { name: 'Smoke and Ember', type: 'phys', power: 1.8, target: 'enemy', mp: 10, combo: true, status: { slow: 3 }, chance: 1, desc: 'With Dace. A cloud of ash, then two knives where nobody expected them.' },
+  oath_of_ash:     { name: 'Oath of Ash', type: 'mag', el: 'light', power: 1.5, target: 'enemies', mp: 12, combo: true, desc: 'With Aldric. An old oath sworn over new fire.' },
+  hexfire:         { name: 'Hexfire', type: 'mag', el: 'fire', power: 1.7, target: 'enemy', mp: 10, combo: true, status: { burn: 4 }, chance: 1, desc: 'With Morwen. A curse that catches light and keeps burning.' },
   chain_lash:   { name: 'Chain Lash', type: 'phys', power: 1.25, target: 'enemy', mp: 2, status: { slow: 2 }, chance: 0.35, desc: 'Swings the length of chain still hanging off his wrist. May slow.' },
   brand_burn:   { name: 'Brand Burn', type: 'mag', el: 'fire', power: 1.5, target: 'enemy', mp: 3, hpCost: 0.06, desc: 'Lets the brand out for a moment. Costs him 6% of his health.' },
   ashwalk:      { name: 'Ashwalk', type: 'mag', el: 'fire', power: 1.0, target: 'enemies', mp: 8, hpCost: 0.08, desc: 'Fire runs out from where he stands, through every enemy. Costs 8% of his health.' },
@@ -925,6 +934,6 @@ Object.assign(SKILLS, {
   bulwark_roar:   { name: 'Bulwark Roar', type: 'buff', target: 'allies', status: { defUp: 3, resUp: 3 } },
   renewal:        { name: 'Renewal', type: 'heal', power: 0.9, target: 'allies', status: { regen: 3 } },
 });
-const DATA = { KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
+const DATA = { BONDS, KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
 if (typeof module !== 'undefined' && module.exports) module.exports = DATA; else root.DATA = DATA;
 })(this);

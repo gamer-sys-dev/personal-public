@@ -38,6 +38,7 @@ E.addTrust = function (S, delta) {
   S.trust = S.trust || {};
   for (const id in delta) S.trust[id] = Math.max(-100, Math.min(100, E.trust(S, id) + delta[id]));
 };
+E.BOND_TRUST = 60;
 E.TRUST_LEVELS = [[-40, 'Hostile'], [0, 'Wary'], [30, 'Neutral'], [60, 'Trusting'], [90, 'Loyal'], [999, 'Bound']];
 E.trustLevel = (S, id) => { const t = E.trust(S, id); return E.TRUST_LEVELS.find(([lim]) => t < lim)[1]; };
 E.trustBonus = (S, id) => { const t = E.trust(S, id); return t >= 90 ? 0.12 : t >= 60 ? 0.08 : t >= 30 ? 0.04 : 0; };
@@ -151,6 +152,7 @@ E.heroStats = function (S, id) {
   if (h.awakened) { skills.push(D.AWAKEN[id]); for (const k of D.STATS) if (k !== 'crit') st[k] *= 1.1; }
   // The lead grows with the power in him, stage by stage
   if (def.lead) { const m = E.STAGE_MULT[(S.heroStage || 1) - 1] || 1; for (const k of D.STATS) if (k !== 'crit') st[k] *= m; }
+  if (def.lead) for (const p of S.party || []) if (D.BONDS[p] && E.trust(S, p) >= E.BOND_TRUST) skills.push(D.BONDS[p]);
   // Fighting beside him: heroes who trust him hit harder
   else if (S.party && S.party.includes('hero') && S.party.includes(id)) { const b = E.trustBonus(S, id); if (b) { st.str *= 1 + b; st.mag *= 1 + b; } }
   // War: forts held raise every hero's stats
