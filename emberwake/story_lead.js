@@ -534,6 +534,68 @@ Object.assign(root.LEAD_ADD, {
   ]) }),
 });
 
+
+// Him inside the chapter two places.
+Object.assign(root.LEAD_ADD, {
+  greyfort_keep_in: { after: [
+    ['hero', 'The cart was meant to stop here. Greyfort. For water. The guards talked about it the whole way.'],
+    ['bram', 'Then you\'re only two years late.'],
+    ['hero', 'Two years. Is that all it\'s been?'],
+    ['', 'Nobody answers. They all know what it\'s been for him.'],
+  ] },
+  camp_greyfort: { after: [
+    ['hero', 'Do you think they feel it? Being kept going after they should have stopped?'],
+    ['isolde', 'Don\'t.'],
+    ['hero', 'I only asked.'],
+    ['isolde', 'You weren\'t asking about them.'],
+  ] },
+  greyfort_keep_out: { after: [
+    ['', '{name} picks up the militia token and turns it over. Then he gives it to Bram without a word.'],
+    ['bram', 'Thanks. I\'ll take it home.'],
+  ] },
+  kingsbridge_town_in: { after: [
+    ['hero', 'It\'s not the same as yours. It\'s the same as mine.'],
+    ['', 'He\'s right. The brand is drinking the heat out of the air. The fires nearest him are leaning towards him, the way grass leans in wind.'],
+    ['isolde', 'Stay back from the worst of it. Please. I mean it, {name}.'],
+  ] },
+  camp_kingsbridge: { after: [
+    ['hero', 'My mam baked. Before. I think. I can\'t remember her face any more.'],
+    ['isolde', 'Since when?'],
+    ['hero', 'Since the barrows. It goes a bit each time. The brand takes the years, and it doesn\'t care which ones.'],
+    ['', 'Isolde doesn\'t say anything. She just moves closer to the fire, and to him.'],
+  ] },
+  kingsbridge_town_out: { after: [
+    ['hero', 'I was going to be one of those. A fire somebody needed.'],
+    ['bram', 'You weren\'t. You won\'t be.'],
+  ] },
+  drowned_temple_in: { after: [
+    ['', 'At the top of the stairs {name} stops. Steam is coming off the water where his shadow falls on it.'],
+    ['hero', 'I\'ll go first. Whatever\'s down there, it won\'t like me.'],
+  ] },
+  camp_temple: { after: [
+    ['hero', 'If you could take it off me. Would you?'],
+    ['isolde', 'Take what?'],
+    ['hero', 'You know what.'],
+    ['isolde', 'Not if it killed you. Not if it meant that. Ask me something else.'],
+  ] },
+  drowned_temple_out: { after: [
+    ['hero', 'Every time you kindled it, it came through me. That\'s how many I\'ve burned too.'],
+    ['isolde', 'No. That\'s how many we carried. There\'s a difference. There has to be.'],
+  ] },
+  hollow_court_in: { after: [
+    ['', '{name} looks at the one lit window for a long time.'],
+    ['hero', 'Thirty-five. I was eighteen on the cart. I want you all to remember that, whatever happens in there.'],
+    ['bram', 'We\'ll remember. You\'ll remember too. You\'re coming home.'],
+  ] },
+  camp_court: { after: [
+    ['hero', 'Bram. If it\'s me or the stone in there. Let it be me.'],
+    ['bram', 'No.'],
+    ['hero', 'You don\'t get to decide that.'],
+    ['bram', 'I decided it at the gate, the morning you fell over in it. Go to sleep.'],
+  ] },
+});
+Object.assign(root.LEAD_TRUST, { camp_greyfort: { isolde: 5 }, camp_kingsbridge: { isolde: 10 }, camp_temple: { isolde: 5 }, camp_court: { bram: 10 }, greyfort_keep_out: { bram: 5 } });
+
 // Words for the cinematics around him.
 root.LEAD_TEXT = {
   // when the brand wakes further: what happened, then the cost

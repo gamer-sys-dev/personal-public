@@ -239,10 +239,15 @@ Player feedback: the pixel-square effects looked wrong next to the painted art. 
 - SPOILER, the rival: Sable, Hale's first wick. The binding took halfway and he got the cold end: a white brand, his left side freezing year by year (fire is weak to... he is weak to fire, 1.25). Hired to collect the lead. RIVAL in story_lead.js: four meetings on entering an area once the area before is cleared: barrows (party duel, L+2), fenmire (him alone, Sable holding back hpx .35 pow .6; the white brand shown), tower (party duel, L+2; Hale promised to take the cold out of him), kingsbridge_town in chapter two (him alone, to the end, L+1, hpx .5 pow .7, about half on auto; a loss repeats it). Duels end when either side reaches 30% (duelCheck); outcomes play _won or _lost lines; S.rival counts. The last one ends in rival_end: spare him (he gives Sable's Frost, a charm that cuts brand costs, and steps out of the frost at Vael's hall: LEAD_ADD vael_meet with flag:sable_spared) or end it.
 - Sable's art done: boss_sable (ART_FOE.sable, scale 0.62 so he's man-sized), npc_sable, sable_down (a cinematic before the rival_end choice, LEAD_CINE). All --cold --blue --dark --tight.
 
-## Next layers
+## The lead in the chapter two places (29 November 2026)
 
-- War campaigns (agreed as the next big piece): a territory map, Hollow held villages and forts, battles with the soldiers trained for the siege plus heroes, captured ground paying out daily.
-- Chapter two: Vael, the Hollow King.
-- Better art: bigger shaded sprites, idle and attack animations, spell effects.
-- Rebuilding Emberwake (Stronghold style): buildings that unlock shops, training and recruits.
-- War campaigns with archers, swordsmen and cavalry on a grid, taking territory for resources.
+- LEAD_ADD for greyfort_keep_in (the cart was meant to stop there, two years ago for them), camp_greyfort, greyfort_keep_out (the militia token to Bram), kingsbridge_town_in (the fires lean towards him), camp_kingsbridge (the brand takes years and doesn't care which; he's lost his mother's face), kingsbridge_town_out, drowned_temple_in, camp_temple, drowned_temple_out, hollow_court_in ("Thirty-five. I was eighteen on the cart."), camp_court (Bram decided at the gate). LEAD_TRUST for the camps. Timeline: chapters one and two take about two years for everyone else.
+
+## Next layers (as of 29 November 2026)
+
+Done from the agreed list: visuals, chapter two areas, loot, hero side quests, the rival, the lead through both chapters. Open:
+- Ask the player whether the screen-flash glitch still happens after the cinematic fix.
+- Evolved creature art (he wants it later): one painting per evolved form.
+- The music has never been heard by him; ask.
+- Siege and war maps still use pixel sprites.
+- Possible: a chapter three, or post-game content after the war.
