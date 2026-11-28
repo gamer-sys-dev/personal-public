@@ -1048,7 +1048,7 @@ class Battle {
     const cost = this.mpCost(a, sk);
     if (a.mp < cost) { ev.push({ t: 'say', text: 'Not enough MP' }); return ev; }
     a.mp -= cost;
-    if (sk.hpCost && a.hp > 1 && !this.S.flags.fire_shared) { const n = Math.min(a.hp - 1, Math.max(1, Math.floor(a.maxHp * sk.hpCost))); a.hp -= n; ev.push({ t: 'dmg', who: a, n, dot: 'the brand' }); }
+    if (sk.hpCost && a.hp > 1 && !this.S.flags.fire_shared) { const n = Math.min(a.hp - 1, Math.max(1, Math.floor(a.maxHp * sk.hpCost * (1 - Math.min(0.9, (a.flags && a.flags.hpCostCut) || 0))))); a.hp -= n; ev.push({ t: 'dmg', who: a, n, dot: 'the brand' }); }
     if (c.id !== 'attack') ev.push({ t: 'say', text: sk.name, who: a, combo: !!sk.combo, awaken: !!sk.awaken, phase: !!c.phase, stype: sk.type });
     let mult = 1;
     if (a.side === 'h' && !a.isCreature && !a.isCompany && c.id !== 'attack' && sk.type !== 'tame' && sk.type !== 'steal') {

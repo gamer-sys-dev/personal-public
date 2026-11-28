@@ -325,6 +325,14 @@ const SKILLS = {
 // Gear. Forge upgrades add 15% of the base stats per level (rounded up), up to +5.
 const GEAR = {
   // Weapons
+  // Trust quest rewards (story_lead.js LEAD_QUESTS)
+  smiths_bracer:   { name: 'Smith\'s Bracer', slot: 'charm', unique: true, tier: 3, stats: { def: 8, res: 6, hp: 60 }, desc: 'Bram built it round the manacle. Ashby\'s mark on the inside' },
+  lucky_arrowhead: { name: 'Wren\'s Lucky Arrowhead', slot: 'charm', unique: true, tier: 3, stats: { crit: 10, spd: 4 }, desc: 'It never brought her luck. Maybe it was waiting' },
+  last_page:       { name: 'The Cold Page', slot: 'charm', unique: true, tier: 3, stats: { mag: 8, mp: 30 }, flags: { hpCostCut: 0.5 }, desc: 'Hale\'s missing page. Brand skills cost half the health' },
+  hesk_whistle:    { name: 'Hesk\'s Whistle', slot: 'charm', unique: true, tier: 3, stats: { spd: 4, str: 3 }, flags: { beastBond: 0.15 }, desc: 'Wild things hear it first. Creature damage +15%' },
+  gaol_key:        { name: 'The Gaol Key', slot: 'charm', unique: true, tier: 3, stats: { crit: 8, str: 5 }, desc: 'The key to the cells at Kingsbridge' },
+  knights_sash:    { name: 'Aldric\'s Sash', slot: 'charm', unique: true, tier: 3, stats: { def: 6, res: 6, hp: 80 }, desc: 'A knight\'s sash from a dead king\'s court' },
+  fen_mirror:      { name: 'Fen Mirror', slot: 'charm', unique: true, tier: 3, stats: { res: 10, mag: 5 }, desc: 'A sliver of ice from Morwen\'s pool. It never melts' },
   broken_chain:   { name: 'Broken Chain', slot: 'weapon', stats: { str: 2 }, price: 0, tier: 0, desc: 'The end of his own manacle chain' },
   prison_rags:    { name: 'Prison Rags', slot: 'armour', stats: { def: 1 }, price: 0, tier: 0, desc: 'What the gaol gave him' },
   broken_manacle: { name: 'Broken Manacle', slot: 'charm', stats: { res: 2 }, price: 0, tier: 0, desc: 'Still locked on his left wrist, over the brand. He never takes it off' },

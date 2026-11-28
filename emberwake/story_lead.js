@@ -321,6 +321,91 @@ if (X.CHOICES.vael_choice) X.CHOICES.vael_choice.choices.push({
   flags: { ember_fate: 'shared', ember_out: true, fire_shared: true }, scene: 'end_shared',
 });
 
+
+// Side quests: one per hero, offered at the keep once they trust him (Trusting). A talk, a fight, a talk, a reward.
+root.LEAD_QUESTS = {
+  bram: { name: 'A Smith\'s Work', area: 'thornwood', foes: ['wolf', 'wolf', 'wolf'], reward: 'smiths_bracer',
+    intro: [
+      ['bram', 'That manacle. It\'s rubbing you raw. Let me cut it off, {name}. Two minutes with a cold chisel.'],
+      ['hero', 'No.'],
+      ['bram', 'Fair enough. Then let me make it something worth wearing. I need wolf sinew for the binding. Thornwood\'s full of it.'],
+    ],
+    after: [
+      ['', 'Bram works through the night. In the morning there is a bracer of dark leather and iron, built round the manacle instead of in place of it, with Ashby\'s mark stamped on the inside.'],
+      ['bram', 'My dad would have liked you. He liked anyone who wouldn\'t let go of a thing.'],
+    ] },
+  wren: { name: 'Forty Silver', area: 'millroad', foes: ['cutthroat', 'archer', 'cutthroat'], reward: 'lucky_arrowhead',
+    intro: [
+      ['wren', 'Rook had a bookkeeper. Lame Petra. She wrote down everyone who ever owed him.'],
+      ['wren', 'My name\'s in that book. So might yours be. Want to find out what you were sold for?'],
+      ['hero', 'Do you?'],
+      ['wren', 'No. Let\'s go anyway.'],
+    ],
+    after: [
+      ['', 'Petra\'s ledger has Wren\'s forty silver in it, crossed out in red. Two lines below, in the same hand: one wick, Kingsbridge gaol, to the tower. Paid in full.'],
+      ['wren', 'He sold you before he ever met you. Same as me.'],
+      ['wren', 'Here. My lucky arrowhead. It never once brought me luck. Maybe it was waiting for you.'],
+    ] },
+  isolde: { name: 'The Cold Page', area: 'barrows', foes: ['wight', 'skeleton', 'skeleton'], reward: 'last_page',
+    intro: [
+      ['isolde', 'In the barrows. There was a page I didn\'t read to you. I hid it in the Shade\'s coffin so I\'d never have to look at it again.'],
+      ['isolde', 'You should have it. I should have given it to you then.'],
+    ],
+    after: [
+      ['', 'The page is cold, as if it has been lying in snow. She holds it out without looking at it.'],
+      ['', '"Day forty-one. The wick must live through the binding, or the fire goes back to the stone. None have lived. If one ever does, it will want what it lost. I have stopped telling the girl."'],
+      ['hero', 'If I die, it goes back to you.'],
+      ['isolde', 'I know. I\'ve known for a long time. I need you to know I don\'t want it. Not like that. Not ever.'],
+      ['', 'He keeps the page. When he carries it, the brand hurts less.'],
+    ] },
+  hesk: { name: 'Scent of Fire', area: 'thornwood', foes: ['hound', 'hound', 'hound'], reward: 'hesk_whistle',
+    intro: [
+      ['hesk', 'There\'s a pack in Thornwood that follows your scent. Only yours. They stand at the treeline at night and watch the keep.'],
+      ['hero', 'What do they want?'],
+      ['hesk', 'Same as everything else, I think. To be near the fire. Come on. Let\'s ask them.'],
+    ],
+    after: [
+      ['hesk', 'They weren\'t hunting you. They were waiting for you to come out. Like dogs waiting for their master.'],
+      ['hesk', 'Take my whistle. If anything wild ever comes for you again, it\'ll hear that first and think twice.'],
+    ] },
+  dace: { name: 'Old Gaol Friends', area: 'millroad', foes: ['cutthroat', 'cutthroat', 'archer'], reward: 'gaol_key',
+    intro: [
+      ['dace', 'Some of Rook\'s lot did time in Kingsbridge. Same gaol as you. Same months.'],
+      ['dace', 'One of them\'s camped on the Mill Road. Says he remembers the day they branded you. Says it\'ll cost you.'],
+      ['hero', 'Everything costs me.'],
+      ['dace', 'Not this. I\'ll pay. In knives.'],
+    ],
+    after: [
+      ['', 'The man talks fast once Dace has a knife at his ear. They took six from the cells that week. Five screamed when the brand went on. One didn\'t.'],
+      ['dace', 'Guess which one you were.'],
+      ['dace', 'Here. The key to the cells. He kept it as a souvenir. You should be the one who has it.'],
+    ] },
+  aldric: { name: 'Oath for a Thief', area: 'barrows', foes: ['skeleton', 'skeleton', 'skeleton'], reward: 'knights_sash',
+    intro: [
+      ['aldric', 'In my king\'s day a man could be knighted on the field, whatever he had been before.'],
+      ['aldric', 'There is a chapel in the barrows. My king\'s dead still guard it. If you can stand there with me, I will make the oath.'],
+      ['hero', 'I was a prisoner. They were taking me to hang.'],
+      ['aldric', 'And I was a corpse. We are neither of us what we were.'],
+    ],
+    after: [
+      ['', 'Aldric lays the flat of his old sword on each shoulder and speaks words nobody has said in a hundred years.'],
+      ['aldric', 'Rise, Sir {name}. The sash was mine. It has waited long enough for someone to wear it.'],
+    ] },
+  morwen: { name: 'What the Water Shows', area: 'fenmire', foes: ['lurker', 'hag', 'slime'], reward: 'fen_mirror',
+    intro: [
+      ['morwen', 'There\'s a pool out past the weir that shows you yourself. Not now. Later.'],
+      ['morwen', 'I think you should look in it. I think you should know how much is left.'],
+      ['hero', 'How much of what?'],
+      ['morwen', 'Of you, sweetheart.'],
+    ],
+    after: [
+      ['', 'The water shows a man with grey in his beard and the brand all the way up his throat. He is tired. He is not alone. Someone is holding his hand.'],
+      ['hero', 'Who is that? With me?'],
+      ['morwen', 'The water never says. That bit\'s up to you.'],
+      ['', 'She gives him a sliver of the pool\'s ice, set in silver, that never melts.'],
+    ] },
+};
+
 // Words for the cinematics around him.
 root.LEAD_TEXT = {
   // when the brand wakes further: what happened, then the cost

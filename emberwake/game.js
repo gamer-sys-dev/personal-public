@@ -357,6 +357,32 @@ function bountyCard(onlyArea) {
   return `<div class="card"><div class="spread"><b>Hunt bounties</b><span class="muted small">${S.bountiesDone || 0} paid · every 3rd adds a tome</span></div>
     ${list.map(b => `<div class="spread small" style="margin-top:6px"><span>${D.ENEMIES[b.t].name} in ${E.area(b.area).name}</span><span><b>${b.have}/${b.need}</b> · <span class="goldtxt">${b.gold} g</span></span></div>`).join('')}</div>`;
 }
+// Side quests offered by heroes who trust him enough.
+function leadQuestCard() {
+  if (!leadHere() || !window.LEAD_QUESTS) return '';
+  const gone = S.flags.gone || [];
+  const ready = S.roster.filter(id => LEAD_QUESTS[id] && !gone.includes(id) && !S.flags['q_' + id] && E.trust(S, id) >= E.BOND_TRUST && S.areas[LEAD_QUESTS[id].area] && S.areas[LEAD_QUESTS[id].area].cleared);
+  if (!ready.length) return '';
+  return `<div class="card defend"><b class="serif" style="font-size:1.05rem">Someone wants a word</b>
+    ${ready.map(id => `<div class="spread" style="margin-top:8px"><div class="grow"><b>${heroName(id)}</b>: ${esc(LEAD_QUESTS[id].name)}<div class="small muted">${E.area(LEAD_QUESTS[id].area).name}</div></div>
+      <button class="sm gold" data-a="leadQuest" data-v="${id}">Go</button></div>`).join('')}</div>`;
+}
+ACT.leadQuest = id => {
+  const q = LEAD_QUESTS[id];
+  if (!S.party.includes(id)) { const i = S.party.length < 3 ? S.party.length : S.party.length - 1; S.party[i] = id; }
+  dynScenes['lq_in_' + id] = q.intro; dynScenes['lq_out_' + id] = q.after;
+  sceneBgOverride = (window.ART_BG || {})[q.area];
+  scene('lq_in_' + id, () => {
+    sceneBgOverride = null;
+    const L = Math.round(S.party.reduce((n, p) => n + S.heroes[p].lvl, 0) / S.party.length);
+    startBattle(q.foes.map((t, i) => ({ t, lvl: i ? L : L + 1 })), { area: q.area, story: true, onWin: () => {
+      S.flags['q_' + id] = true; E.addTrust(S, { [id]: 15 });
+      const g = E.addGear(S, q.reward); save();
+      sceneBgOverride = (window.ART_BG || {})[q.area];
+      scene('lq_out_' + id, () => { sceneBgOverride = null; go('keep'); equipPrompt(g); });
+    } });
+  });
+};
 // Emberwake itself, painted, with what's been built along the bottom.
 function keepArt() {
   const A = window.ART || {};
@@ -377,7 +403,7 @@ SCREENS.keep = () => {
   const attack = S.areas.barrows && S.areas.barrows.cleared && !S.flags.raid_done ? `<div class="card defend alert"><b class="serif" style="font-size:1.1rem;color:var(--bad)">Emberwake is under attack!</b>
       <div class="small muted" style="margin-top:4px">Morvane's Hand is in the yard. Rest, gear up, then drive them out.</div><button class="primary big" data-a="raid">Drive them out</button></div>` : '';
   return `<div class="topbar"><h1>Emberwake Keep</h1><span class="goldtxt">${S.gold} g</span></div>
-    ${keepArt()}${attack}${warCard()}${raid}
+    ${keepArt()}${leadQuestCard()}${attack}${warCard()}${raid}
     <p class="muted">${S.buildings.yard || S.buildings.kennels ? 'The keep is waking up. ' + [S.buildings.yard ? 'A training yard' : '', S.buildings.kennels ? 'kennels' : ''].filter(Boolean).join(' and ') + ' where there was rubble.' : 'A ruined keep on the hill. Half a roof, a cold forge and some bedrolls.'}</p>
     <div class="card"><div class="small muted">Next</div>${objective()}</div>
     ${bountyCard()}

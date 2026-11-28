@@ -188,7 +188,7 @@ SPOILERS for the lead (he asked to be surprised; never tell him):
 - The cost: the fire burns time. It eats years from the host because he refuses it; it takes what it isn't given. Hale aged and hollowed holding a remnant of it.
 - The end (final chapter): it stops costing when he stops refusing it, and when it has two hearts: if Isolde chooses to take half of it back into herself at full trust, the fire is shared and stops eating him. Without that bond, he can only end it by giving it up, and the ending is darker. To be written.
 - Rook's fight (stage 2) is where Rook names the brand for what it is, alongside Wren's secret.
-- Still to write: trust side quests.
+- Still to write: more for him in chapter two areas themselves; Gemini keep variants.
 
 ## The lead, part two (28 November 2026)
 
@@ -206,6 +206,11 @@ SPOILERS for the lead (he asked to be surprised; never tell him):
 - SPOILER: the ending. vael_choice gains a third option, "Share it", that needs Isolde's trust at 85 (E.BOUND_TRUST, Loyal); shown greyed with the reason if not. end_shared: she presses the stone to the brand, the fire takes two hearts and stops being hungry, Vael falls reaching for it, he stays 35 ("will be thirty-six next year, and not one day sooner"). Sets fire_shared: brand skills and Kindle stop costing him health. end_out with him: the stone breaks but most of the fire is still in him, still hungry. end_crown: he calls her home.
 - Choices now ignore taps for 0.7 s after they appear, so a tap finishing the last line can't pick one by accident.
 - Still to build: trust side quests (one per hero), the hero's own story moments as cinematics (the gate, Rook, the tower), Gemini keep variants as it's rebuilt.
+
+## The lead, part four: trust side quests (28 November 2026)
+
+- LEAD_QUESTS in story_lead.js: one per hero, offered on the keep ("Someone wants a word") once the hero is at Trusting (60) and the quest's area is cleared. Going brings that hero into the party, plays the intro over the area's painting, fights three of the area's enemies at the party's average level (lead foe +1; bot wins about 9 in 10 with talents learned), plays the after scene, +15 trust, a unique charm with an equip prompt. S.flags['q_' + id].
+- Bram, A Smith's Work (Thornwood wolves): Smith's Bracer built round the manacle. Wren, Forty Silver (Mill Road): Rook's ledger shows he was sold before Rook met him; Wren's Lucky Arrowhead. Isolde, The Cold Page (Barrows): SPOILER the hidden journal page, "the wick must live through the binding, or the fire goes back to the stone", and she says she doesn't want it like that; The Cold Page charm halves brand health costs (flag hpCostCut). Hesk, Scent of Fire (hounds that wait for him like a master); Hesk's Whistle. Dace, Old Gaol Friends: of six branded that week, he was the one who didn't scream; The Gaol Key. Aldric, Oath for a Thief: knights him, Aldric's Sash. Morwen, What the Water Shows: him older, not alone, someone holding his hand; Fen Mirror.
 
 ## Next layers
 
