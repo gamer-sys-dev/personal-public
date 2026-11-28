@@ -97,12 +97,12 @@ root.LEAD_ADD = {
   ] },
   millroad_boss: { after: [
     ['', 'Rook\'s eyes slide past Wren and stop on {name}\'s wrist. He laughs out loud.'],
-    ['', '"And you brought one of the Warden\'s wicks with you. The last cart, is it? He\'ll pay double for that."'],
+    ['rook', 'And you brought one of the Warden\'s wicks with you. The last cart, is it? He\'ll pay double for that.'],
     ['hero', 'One of his what?'],
   ] },
   wren_choice: { before: [
-    ['', '"Wicks, lad. Gaol scrapings with a mark on their wrist, carted north to the tower. Never heard of one coming back."'],
-    ['', '"Ask the girl. Her master kept the books."'],
+    ['rook', 'Wicks, lad. Gaol scrapings with a mark on their wrist, carted north to the tower. Never heard of one coming back.'],
+    ['rook', 'Ask the girl. Her master kept the books.'],
     ['', 'Isolde doesn\'t answer. She doesn\'t look at {name} either.'],
   ] },
   wren_forgiven: { after: [
@@ -116,9 +116,9 @@ root.LEAD_ADD = {
   ] },
   raid_warn: { after: [
     ['', 'Maud takes one look at the thin stranger by the fire and puts a bowl of stew in his hands before anyone can introduce him.'],
-    ['', '"Eat. You look like a coat hanger somebody stopped using."'],
+    ['maud', 'Eat. You look like a coat hanger somebody stopped using.'],
     ['hero', 'I\'m not... I haven\'t...'],
-    ['', '"I didn\'t ask what you were. I asked you to eat. Bram, he needs boots. Find him some boots."'],
+    ['maud', 'I didn\'t ask what you were. I asked you to eat. Bram, he needs boots. Find him some boots.'],
     ['bram', 'Yes, Mam.'],
     ['', '{name} eats two bowls. Nobody has fed him without wanting something since he was a child.'],
   ] },
@@ -132,7 +132,8 @@ root.LEAD_ADD = {
     ['', '"Two little sparks," the cold says, very softly, to neither of them. "How interesting."'],
   ] },
   the_raid: { after: [
-    ['', 'The Hand\'s helm turns. "And the marked one. The Warden wants the wick back as well. Alive, if it can be managed."'],
+    ['', 'The Hand\'s helm turns.'],
+    ['hand', 'And the marked one. The Warden wants the wick back as well. Alive, if it can be managed.'],
   ] },
   raid_after: { after: [
     ['hero', 'They came for me. You heard it. The wick. If I hadn\'t walked up your hill...'],
@@ -142,7 +143,7 @@ root.LEAD_ADD = {
   ] },
   fenmire_out: { after: [
     ['', 'Before the light leaves him, the knight\'s eyes find the brand on {name}\'s wrist.'],
-    ['', '"He found one that lived, then. Gods help you, boy. Every one before you burned out in a night."'],
+    ['drowned', 'He found one that lived, then. Gods help you, boy. Every one before you burned out in a night.'],
   ] },
   morwen_meet: { after: [
     ['morwen', 'And you, sweetheart. You\'re on fire. Has nobody mentioned it?'],
@@ -157,13 +158,15 @@ root.LEAD_ADD = {
   ] },
   tower_boss: { after: [
     ['', 'Then he sees {name}, and for the first time the black iron is still.'],
-    ['', '"You. The last wick. The only one it took." He sounds almost proud. "It was supposed to go into you and stay there, boy. That was the whole point of you."'],
+    ['warden', 'You. The last wick. The only one it took.'],
+    ['', 'He sounds almost proud.'],
+    ['warden', 'It was supposed to go into you and stay there, boy. That was the whole point of you.'],
     ['hero', 'You did this to me.'],
-    ['', '"I did it to save her. Ask her what the stone has been doing to her. Ask her why it went cold the night you burned."'],
+    ['warden', 'I did it to save her. Ask her what the stone has been doing to her. Ask her why it went cold the night you burned.'],
   ] },
   hale_redeemed: { after: [
     ['', 'Before the end, the old man finds {name}\'s hand and grips it, hard.'],
-    ['', '"It eats years. I am sorry. I am so sorry. Do not fight it alone. Fire was never meant to have one heart."'],
+    ['hale', 'It eats years. I\'m sorry. I\'m so sorry. Don\'t fight it alone. Fire was never meant to have one heart.'],
   ] },
   hale_ended: { after: [
     ['hero', 'He had answers. About me. About this.'],
@@ -259,7 +262,7 @@ Object.assign(root.LEAD_ADD, {
   ] },
   cinder_corner: { after: [
     ['', 'Then her burning eyes find {name}, and she claps her hands like a child at a fair.'],
-    ['', '"And the wick! Hale\'s last little candle. How tall you\'ve grown. How grey."'],
+    ['cinder', 'And the wick! Hale\'s last little candle. How tall you\'ve grown. How grey.'],
   ] },
   cinder_dies: { after: [
     ['hero', 'One more fire. That\'s all she was to him. That\'s all I was meant to be.'],
@@ -276,9 +279,9 @@ Object.assign(root.LEAD_ADD, {
   ] },
   vael_meet: { after: [
     ['', 'And then the king\'s empty eyes move past her, and settle on {name}, and the cinders of his face do something that might once have been a smile.'],
-    ['', '"And here is the rest of me, walking about on two legs. Hale\'s wick. You have most of my fire, boy. And it has been spending your years for you."'],
+    ['vael', 'And here is the rest of me, walking about on two legs. Hale\'s wick. You have most of my fire, boy. And it has been spending your years for you.'],
     ['hero', 'Then take it back. Take it out of me.'],
-    ['', '"Gladly," says Vael. "It only hurts the once."'],
+    ['vael', 'Gladly. It only hurts the once.'],
   ] },
   vael_choice: { before: [
     ['', 'The brand on {name}\'s wrist is burning white. Whatever happens to the stone, the fire in him is still there.'],
@@ -406,6 +409,12 @@ root.LEAD_QUESTS = {
     ] },
 };
 
+// People who speak but aren't heroes. Portrait: art/npc_<id>.webp when it exists, else their battle painting.
+root.NPCS = {
+  maud: { name: 'Maud' }, rook: { name: 'Rook the Red', foe: 'rook' }, tilly: { name: 'Tilly' }, hale: { name: 'Magister Hale' },
+  hand: { name: 'Morvane\'s Hand', foe: 'hand' }, warden: { name: 'Warden Morvane', foe: 'warden' }, drowned: { name: 'The Drowned Knight', foe: 'drowned' },
+  cinder: { name: 'Lady Cinder', foe: 'cinder' }, vael: { name: 'Vael', foe: 'vael' }, grieve: { name: 'Marshal Grieve', foe: 'grieve' }, saint: { name: 'The Drowned Saint', foe: 'saint' },
+};
 // Words for the cinematics around him.
 root.LEAD_TEXT = {
   // when the brand wakes further: what happened, then the cost

@@ -189,7 +189,26 @@ function applyLead() {
   D.HEROES.hero.name = S.heroName || 'The prisoner';
   if (window.setHeroArt) setHeroArt(S.heroStage || 1);
 }
+// His biggest moments get a short cinematic before the conversation, once.
+const LEAD_CINE = {
+  millroad_boss: () => { const B = window.ART_BG || {}, F = window.ART_FOE || {}, a = leadArt();
+    return [{ bg: B.millroad, bgFilter: 'brightness(.5)', from: [1.2, 0, 0], to: [1.32, 0, 2], fx: ['embers'], fxo: { density: .4 },
+      figs: [F.rook && { src: F.rook.idle, x: 32, b: 10, h: 46, enter: 'left', flip: false }, a.idle && { src: a.idle, x: 72, b: 10, h: 40, enter: 'right' }].filter(Boolean),
+      text: ['A man in a red coat, waiting by the road.', 'Smiling like he already knows your name.'], dur: 5600 }]; },
+  tower_in: () => { const B = window.ART_BG || {}, a = leadArt();
+    return [{ bg: B.tower, from: [1.35, 0, 4], to: [1.1, 0, -2], fx: ['ash', 'fog'], fxo: { fog: '120,110,140' }, lightning: true,
+      text: ['The tower the cart was driving to.'], dur: 4600 },
+      { bg: a.eyes, from: [1.05, 0, 0], to: [1.15, 0, 0], fx: ['embers'], fxo: { density: .6 }, text: ['He came anyway.'], dur: 3800 }]; },
+  vael_meet: () => { const B = window.ART_BG || {}, a = leadArt();
+    return [{ bg: B.hollow_court, from: [1.4, 0, 0], to: [1.1, 0, 3], fx: ['ash'], tint: 'linear-gradient(180deg, rgba(20,20,30,.3), rgba(0,0,0,.5))',
+      text: ['Four hundred years of cold.', 'Waiting for one fire to come home.'], dur: 5600 },
+      { bg: a.eyes, from: [1.05, 0, 0], to: [1.18, 0, 0], fx: ['embers'], fxo: { density: 1.2 }, text: ['The brand knows where it is.'], flash: 'rgba(255,120,40,.7)', flashAt: 2200, dur: 4200 }]; },
+};
 function scene(key, then) {
+  if (leadHere() && LEAD_CINE[key] && !S.flags.seen['cine_' + key] && window.CINE) {
+    S.flags.seen['cine_' + key] = true; save();
+    cine(LEAD_CINE[key]()).then(() => scene(key, then)); return;
+  }
   if (STX.CHOICES[key]) { choiceScene(key, then); return; }
   if (SAD.includes(key)) AU.play('sad');
   else if (DREAD.includes(key)) AU.play('dread');
@@ -219,7 +238,9 @@ function vn(lines, then, choice) {
   const ports = o.querySelector('.vn-ports'), nameEl = o.querySelector('.vn-name'), textEl = o.querySelector('.vn-text'), more = o.querySelector('.vn-more');
   const slots = {};
   let i = 0, typing = null, full = '', lastSpeaker = null;
-  const portrait = id => { const h = D.HEROES[id], a = h && ART[h.sprite]; return a && a.portrait; };
+  const portrait = id => { const h = D.HEROES[id], a = h && ART[h.sprite]; if (a && a.portrait) return a.portrait;
+    const n = window.NPCS && NPCS[id]; if (!n) return null; return ART['npc_' + id] || (n.foe && (window.ART_FOE || {})[n.foe] && ART_FOE[n.foe].idle) || null; };
+  const speaker = id => D.HEROES[id] || (window.NPCS && NPCS[id]);
   const stageFor = id => {
     if (slots[id]) return slots[id];
     const src = portrait(id); if (!src) return null;
@@ -252,7 +273,7 @@ function vn(lines, then, choice) {
   };
   const show = () => {
     if (i >= lines.length) { clearInterval(typing); if (choice) { showChoices(); return; } closeOverlay(); then && then(); return; }
-    const [who, text] = lines[i], hero = D.HEROES[who];
+    const [who, text] = lines[i], hero = speaker(who);
     Object.values(slots).forEach(s => s.classList.remove('on'));
     if (hero) {
       const im = stageFor(who); if (im) im.classList.add('on'); lastSpeaker = who;
@@ -387,9 +408,11 @@ ACT.leadQuest = id => {
 function keepArt() {
   const A = window.ART || {};
   if (!A.keep_ruined) return '<canvas id="keepscene" class="keepscene"></canvas>';
+  const b = S.buildings || {}, big = (b.walls || 0) + (b.barracks || 0), any = big + (b.yard || 0) + (b.kennels || 0) + (S.flags.market ? 1 : 0);
+  const pic = (big >= 2 && A.keep_stage3) || (any >= 2 && A.keep_stage2) || A.keep_ruined;
   const built = Object.keys(S.buildings || {}).filter(k => S.buildings[k] > 0 && W.BUILDINGS[k]).map(k => W.BUILDINGS[k].name + (S.buildings[k] > 1 ? ' ' + 'I'.repeat(S.buildings[k]) : ''));
   if (S.flags.market) built.unshift(S.flags.raid_done ? 'Tilly\'s stall' : 'Hob\'s trading post');
-  return `<div class="keepart"><div class="kimg" style="background-image:url('${A.keep_ruined}')"></div><div class="kfire"></div>
+  return `<div class="keepart"><div class="kimg" style="background-image:url('${pic}')"></div><div class="kfire"></div>
     ${built.length ? `<div class="kbuilt">${built.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}</div>`;
 }
 SCREENS.keep = () => {
@@ -866,6 +889,7 @@ SCREENS.bag = () => {
 };
 
 SCREENS.settings = () => `<div class="topbar"><h1>Settings</h1><button class="sm" data-a="keep">Back</button></div>
+  ${leadHere() ? '<div class="card"><h2>Story</h2><button class="big" data-a="rewatch">Watch the opening again</button></div>' : ''}
   <div class="card"><h2>Battle speed</h2><div class="row">
     <button class="${S.opts.speed !== 2 ? 'gold' : ''}" data-a="speed" data-v="1">Normal</button>
     <button class="${S.opts.speed === 2 ? 'gold' : ''}" data-a="speed" data-v="2">Fast</button></div>
@@ -1069,6 +1093,7 @@ function stageUpWhenFree() {
       text: [`${leadName()} is ${age} now.`], dur: 5000 },
   ]).then(() => { applyLead(); AU.play('keep'); render(); toast('The Brand wakes further. New ranks are open on its talent tree.', 3600); });
 }
+ACT.rewatch = async () => { AU.play('dread'); await cine(openingShots()); await cine(walkShots()); AU.play('keep'); render(); };
 ACT.newGame = () => {
   if (load() && !confirm('Start a new game? Your current save will be replaced.')) return;
   S = E.newGame(); applyLead(); save();

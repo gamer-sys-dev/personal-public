@@ -216,6 +216,14 @@ SPOILERS for the lead (he asked to be surprised; never tell him):
 
 Player feedback: the pixel-square effects looked wrong next to the painted art. battlefx.js fx() rewritten (the SIEGEUI particles are no longer used in battle): every particle is a pre-rendered radial glow sprite drawn additively (smoke and mist normally, underneath). Shapes: glow (with flicker for flames, streaks for sparks), curved blade slash (three layered strokes that sweep), rings as soft glowing bands, light rays, spinning ice and leaf shards. Per element: phys slash plus cross-flash, sparks and dust; fire bloom, licking flames, embers, smoke and a ground ring; frost bloom, crystal rays, spinning shards, mist and snow; light rays, rising motes and a halo; dark smoke and inward-spiralling violet streaks; nature leaves; poison bubbles. Heals rise in green motes with a ground ring; death is smoke and drifting ash. Bolts fly on an arc with a bright head and a trail (fire adds flames, dark adds smoke); gather pulls streaks in then blooms; surge is a big bloom, two rings, sparks and flames. Capped at 260 particles. The brand's health cost and the Ember's pull show as fire. Test page: scratchpad fxlab.js.
 
+## Speakers, story cinematics, keep stages (28 November 2026)
+
+- NPCS in story_lead.js: people who speak but aren't heroes (Maud, Rook, Tilly, Hale, the Hand, the Warden, the Drowned Knight, Cinder, Vael, Grieve, the Saint) get a name plate and a face in conversations: art/npc_<id>.webp once registered in ART_EXTRA (art.js), else their battle painting (foe). The lead's added lines use them; older scenes still tell their lines as narration.
+- LEAD_CINE in game.js: a short cinematic before millroad_boss (Rook waiting by the road), tower_in and vael_meet, once each, when the lead is in the roster. Built from existing art; swap in stills when made.
+- Keep stages: keepArt picks keep_stage3 (walls plus barracks levels 2 or more) or keep_stage2 (two or more things built or the market open) if registered, else keep_ruined.
+- Settings: Watch the opening again (both opening cinematics).
+- Art asked for (28 November): chapter two bosses (boss_grieve, boss_cinder, boss_saint, boss_vael), chapter two enemies (foe_h_knight, foe_h_crossbow, foe_cinderling, foe_ash_hound, foe_drowned_dead, foe_deep_lurker, foe_court_guard, foe_hollow_noble), the arena four, npc_maud, npc_rook, npc_tilly, npc_hale, keep_stage2, keep_stage3, foe_emberfox. Register enemies in ART_FOE by enemy id (note: cinderling's id is 'cinderling'), npc_ and keep_ names in ART_EXTRA.
+
 ## Next layers
 
 - War campaigns (agreed as the next big piece): a territory map, Hollow held villages and forts, battles with the soldiers trained for the siege plus heroes, captured ground paying out daily.
