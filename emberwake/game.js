@@ -972,6 +972,9 @@ SCREENS.bag = () => {
 };
 
 SCREENS.settings = () => `<div class="topbar"><h1>Settings</h1><button class="sm" data-a="keep">Back</button></div>
+  <div class="card"><h2>Screen</h2><div class="row">${[['portrait', 'Upright'], ['landscape', 'Sideways'], ['any', 'Follow the phone']].map(([k, n]) =>
+    `<button class="${CINE.orientPref() === k ? 'gold' : ''}" data-a="orient" data-v="${k}">${n}</button>`).join('')}</div>
+    <p class="muted small">Sideways shows the paintings and cinematics best. Turning is automatic on Android once the game is on your home screen; on an iPhone, turn the phone yourself.</p></div>
   ${leadHere() ? '<div class="card"><h2>Story</h2><button class="big" data-a="rewatch">Watch the opening again</button></div>' : ''}
   <div class="card"><h2>Battle speed</h2><div class="row">
     <button class="${S.opts.speed !== 2 ? 'gold' : ''}" data-a="speed" data-v="1">Normal</button>
@@ -1179,8 +1182,14 @@ function stageUpWhenFree() {
 ACT.rewatch = async () => { AU.play('dread'); await cine(openingShots()); await cine(walkShots()); AU.play('keep'); render(); };
 ACT.newGame = () => {
   if (load() && !confirm('Start a new game? Your current save will be replaced.')) return;
+  overlay(`<div class="sheet" style="text-align:center"><h2>How will you hold your phone?</h2>
+    <p class="muted">Sideways shows the paintings and cinematics at their best. You can change this any time in Settings.</p>
+    <button class="primary big" data-a="newGo" data-v="landscape">Sideways</button><button class="big" data-a="newGo" data-v="portrait">Upright</button></div>`, 'center');
+};
+ACT.newGo = v => {
+  closeOverlay(); CINE.applyOrient(v);
   S = E.newGame(); applyLead(); save();
-  runOpening();
+  setTimeout(runOpening, 400);
 };
 function boot(obj) {
   S = E.migrate(obj);
@@ -1418,6 +1427,7 @@ ACT.evolveGo = v => {
 };
 ACT.music = () => { S.opts.music = S.opts.music === false; AU.set({ music: S.opts.music }); render(); };
 ACT.sfx = () => { S.opts.sfx = S.opts.sfx === false; AU.set({ sfx: S.opts.sfx }); render(); };
+ACT.orient = v => { CINE.applyOrient(v); render(); };
 ACT.speed = v => { S.opts.speed = +v; render(); };
 ACT.shakeOpt = () => { S.opts.shake = S.opts.shake === false; render(); };
 

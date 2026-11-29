@@ -209,3 +209,30 @@ button.sm { font-size:.76rem; padding:7px 10px; }
 #cine .cturn { position:absolute; top:calc(11vh + 54px); left:50%; transform:translateX(-50%); z-index:8; font-size:.74rem; padding:8px 14px;
   background:rgba(20,14,10,.85); color:var(--gold); border:1px solid rgba(230,184,92,.6); border-radius:20px; white-space:nowrap; transition:opacity .5s; animation:fadein .6s; }
 #cine .cturn.gone { opacity:0; pointer-events:none; }
+
+/* ---------- Sideways (landscape) layout ---------- */
+@media (orientation: landscape) and (max-height: 620px) {
+  #app { max-width:760px; }
+  /* battle: the field on the left at full height, the party and commands in a column on the right */
+  #battle { display:grid; grid-template-columns:minmax(0, 1fr) min(40%, 360px); grid-template-rows:auto minmax(0, 1fr); }
+  #battle .field, #battle .field.painted { grid-column:1; grid-row:1 / span 2; height:100%; }
+  #battle .pbars { grid-column:2; grid-row:1; }
+  #battle .cmd { grid-column:2; grid-row:2; min-height:0; overflow:auto; }
+  .prow { padding:5px 10px; gap:6px; grid-template-columns:56px 1fr 1fr 44px; }
+  /* conversations: portraits taller, the text box between them */
+  .vn { max-width:none; }
+  .vn-port { bottom:0; height:92%; max-width:42%; }
+  .vn-box { left:24%; right:24%; min-height:34%; bottom:calc(env(safe-area-inset-bottom) + 10px); }
+  .vn-name.r { right:16px; }
+  .sheet { max-height:92vh; max-width:620px; }
+  .overlay { padding:10px; }
+  /* the map painting is tall: fit it to the height, the list beside it */
+  body[data-screen=map] #app { max-width:none; display:grid; grid-template-columns:auto minmax(0, 1fr); column-gap:16px; align-items:start; }
+  body[data-screen=map] #app > .topbar { grid-column:1 / -1; }
+  body[data-screen=map] .worldmap { grid-column:1; grid-row:2 / span 60; position:sticky; top:8px; width:min(44vw, 360px); aspect-ratio:auto; margin:0; }
+  body[data-screen=map] .mapspot span { font-size:.56rem; padding:1px 4px; }
+  body[data-screen=map] .worldmap img { width:100%; height:auto; }
+  body[data-screen=map] .worldmap + p { display:none; }
+  body[data-screen=map] #app > :not(.topbar):not(.worldmap) { grid-column:2; }
+  .keepart { max-height:56vh; aspect-ratio:auto; height:56vh; }
+}

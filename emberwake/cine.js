@@ -98,7 +98,7 @@ function play(shots, done, opts) {
   window.addEventListener('resize', onResize);
   // Wide shots look best sideways: offer once per cinematic. Android can turn the screen for us; elsewhere, say so.
   const offerTurn = () => {
-    if (offered || window.innerWidth > window.innerHeight || root.__noTurnPrompt) return;
+    if (offered || window.innerWidth > window.innerHeight || orientPref() !== 'portrait') return;
     offered = true;
     const t = document.createElement('button'); t.className = 'cturn';
     t.innerHTML = '&#10227; Turn sideways for the full picture';
@@ -117,7 +117,7 @@ function play(shots, done, opts) {
     // so the old screen never flashes up in between
     el.style.pointerEvents = 'none';
     window.removeEventListener('resize', onResize);
-    if (locked) { try { screen.orientation.lock('portrait').catch(() => { try { screen.orientation.unlock(); } catch (e) {} }); } catch (e) {} }
+    if (locked) applyOrient();
     try { done && done(); } catch (e) { console.error(e); }
     el.classList.add('out'); setTimeout(() => { fx.stop(); el.remove(); }, 600);
   };
@@ -211,5 +211,17 @@ function bossIntro(o, done) {
   return play(shots, done, { noSkip: true });
 }
 
-root.CINE = { play, bossIntro, backdrop, ambient, particles };
+// How he holds the phone: 'portrait', 'landscape' or 'any'. Stored on its own so it applies before a save loads.
+const ORIENT_KEY = 'emberwake-orient';
+const orientPref = () => { try { return localStorage.getItem(ORIENT_KEY) || 'portrait'; } catch (e) { return 'portrait'; } };
+function applyOrient(v) {
+  if (v) { try { localStorage.setItem(ORIENT_KEY, v); } catch (e) { /* private mode */ } }
+  const pref = orientPref();
+  try {
+    if (pref === 'any') screen.orientation.unlock();
+    else screen.orientation.lock(pref).catch(() => {});
+  } catch (e) { /* not supported (iPhone, browser tab): the phone's own rotation decides */ }
+  return pref;
+}
+root.CINE = { play, bossIntro, backdrop, ambient, particles, applyOrient, orientPref };
 })(this);

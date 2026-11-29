@@ -245,6 +245,8 @@ Player feedback: the pixel-square effects looked wrong next to the painted art. 
 
 - Cinematics fit very wide pictures (the eye close-ups, 16:9) to the screen width over a blurred copy, instead of cropping to the middle (player: you could only see the nose). cine.js fit(): also fits very tall pictures when the phone is sideways, and refits on rotation. The manifest locks the app to portrait; on a wide shot in portrait a 'Turn sideways for the full picture' button appears once per cinematic (fades after 6 s). Tapping it asks screen.orientation.lock('landscape') (works on Android when installed); the cinematic locks back to portrait when it ends. Where lock isn't allowed (iPhone, browser tab), it says to turn the phone.
 
+- Sideways play (29 November): manifest orientation is now 'any'; the player's choice (localStorage emberwake-orient: portrait, landscape or any) is applied with screen.orientation.lock at boot (CINE.applyOrient; works on installed Android, ignored on iPhone and in a tab). New game asks "How will you hold your phone?" (Sideways first); Settings, Screen: Upright, Sideways, Follow the phone. The turn-sideways prompt in cinematics only shows when the choice is Upright. theme.css landscape block (orientation landscape, height up to 620px): battle field left at full height with party bars and commands in a right column; conversations with taller portraits and the box between them; map painting in a left column beside the cards; wider #app. Checked on Pixel 7 landscape: keep, map, conversation, battle, all grounded.
+
 ## Next layers (as of 29 November 2026)
 
 Done from the agreed list: visuals, chapter two areas, loot, hero side quests, the rival, the lead through both chapters. Open:
