@@ -247,6 +247,8 @@ Player feedback: the pixel-square effects looked wrong next to the painted art. 
 
 - Sideways play (29 November): manifest orientation is now 'any'; the player's choice (localStorage emberwake-orient: portrait, landscape or any) is applied with screen.orientation.lock at boot (CINE.applyOrient; works on installed Android, ignored on iPhone and in a tab). New game asks "How will you hold your phone?" (Sideways first); Settings, Screen: Upright, Sideways, Follow the phone. The turn-sideways prompt in cinematics only shows when the choice is Upright. theme.css landscape block (orientation landscape, height up to 620px): battle field left at full height with party bars and commands in a right column; conversations with taller portraits and the box between them; map painting in a left column beside the cards; wider #app. Checked on Pixel 7 landscape: keep, map, conversation, battle, all grounded.
 
+- Wide (16:9, 2752 by 1536 from Gemini, saved 1920 wide) versions of the four opening scenes and all ten battle backgrounds: art/*_wide.webp, ART_WIDE_LIST in art.js; cinematics use them when the screen is sideways.
+
 ## Next layers (as of 29 November 2026)
 
 Done from the agreed list: visuals, chapter two areas, loot, hero side quests, the rival, the lead through both chapters. Open:

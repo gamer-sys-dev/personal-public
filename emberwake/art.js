@@ -37,7 +37,7 @@ root.ART_EXTRA = ['keep_stage2', 'keep_stage3', 'npc_maud', 'npc_rook', 'npc_til
 for (const k of root.ART_EXTRA) root.ART[k] = 'art/' + k + '.webp';
 // Wide (16:9) versions used in cinematics when the phone is sideways. Add a name here when its file arrives:
 // 'open_cart' looks for art/open_cart_wide.webp; 'thornwood' for art/bg_thornwood_wide.webp.
-root.ART_WIDE_LIST = [];
+root.ART_WIDE_LIST = ['open_cart', 'open_ambush', 'open_wreck', 'open_gate', 'thornwood', 'millroad', 'barrows', 'fenmire', 'tower', 'arena', 'greyfort_keep', 'kingsbridge_town', 'drowned_temple', 'hollow_court'];
 root.ART_WIDE = {};
 for (const k of root.ART_WIDE_LIST) {
   const plain = k.startsWith('open_') ? 'art/' + k + '.webp' : 'art/bg_' + k + '.webp';
