@@ -131,7 +131,8 @@ function play(shots, done, opts) {
     const L = document.createElement('div'); L.className = 'layer'; L.style.opacity = 0; L.style.transition = 'opacity 1.1s';
     const from = s.from || [1.1, 0, 0], to = s.to || [1.2, 0, 0], dur = s.dur || Math.max(4500, (Array.isArray(s.text) ? s.text.join(' ') : s.text || '').length * 60 + 2600);
     if (s.bg) {
-      const im = document.createElement('img'); im.className = 'cbg'; im.src = s.bg; im.alt = '';
+      const wideSrc = window.innerWidth > window.innerHeight && root.ART_WIDE && root.ART_WIDE[s.bg];
+      const im = document.createElement('img'); im.className = 'cbg'; im.src = wideSrc || s.bg; im.alt = '';
       if (s.bgFilter) im.style.filter = s.bgFilter;
       // A picture much wider (or taller) than the screen is fitted inside it over a blurred copy, instead of cropped
       // to the middle; the camera move stays gentle. Refitted if the phone is turned.

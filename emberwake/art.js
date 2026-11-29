@@ -35,6 +35,14 @@ root.ART.hero = root.ART.hero1;
 // Faces for people who aren't heroes, and later art. Add a name here when its file arrives.
 root.ART_EXTRA = ['keep_stage2', 'keep_stage3', 'npc_maud', 'npc_rook', 'npc_tilly', 'npc_hale', 'npc_sable', 'sable_down'];
 for (const k of root.ART_EXTRA) root.ART[k] = 'art/' + k + '.webp';
+// Wide (16:9) versions used in cinematics when the phone is sideways. Add a name here when its file arrives:
+// 'open_cart' looks for art/open_cart_wide.webp; 'thornwood' for art/bg_thornwood_wide.webp.
+root.ART_WIDE_LIST = [];
+root.ART_WIDE = {};
+for (const k of root.ART_WIDE_LIST) {
+  const plain = k.startsWith('open_') ? 'art/' + k + '.webp' : 'art/bg_' + k + '.webp';
+  root.ART_WIDE[plain] = plain.replace('.webp', '_wide.webp');
+}
 root.setHeroArt = n => { root.ART.hero = root.ART['hero' + Math.max(1, Math.min(4, n || 1))]; };
 // Scene paintings for cinematics and new screens
 for (const k of ['open_cart', 'open_ambush', 'open_wreck', 'open_gate', 'world_map', 'keep_ruined']) root.ART[k] = 'art/' + k + '.webp';
