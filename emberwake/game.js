@@ -1427,7 +1427,10 @@ ACT.evolveGo = v => {
 };
 ACT.music = () => { S.opts.music = S.opts.music === false; AU.set({ music: S.opts.music }); render(); };
 ACT.sfx = () => { S.opts.sfx = S.opts.sfx === false; AU.set({ sfx: S.opts.sfx }); render(); };
-ACT.orient = v => { CINE.applyOrient(v); render(); };
+ACT.orient = async v => {
+  const ok = await CINE.applyOrient(v); render();
+  if (!ok && v !== 'any') toast('Your phone wouldn\'t let the game turn the screen. Turn on auto-rotate and turn the phone yourself; the layout follows it.', 5000);
+};
 ACT.speed = v => { S.opts.speed = +v; render(); };
 ACT.shakeOpt = () => { S.opts.shake = S.opts.shake === false; render(); };
 

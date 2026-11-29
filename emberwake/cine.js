@@ -215,14 +215,26 @@ function bossIntro(o, done) {
 // How he holds the phone: 'portrait', 'landscape' or 'any'. Stored on its own so it applies before a save loads.
 const ORIENT_KEY = 'emberwake-orient';
 const orientPref = () => { try { return localStorage.getItem(ORIENT_KEY) || 'portrait'; } catch (e) { return 'portrait'; } };
-function applyOrient(v) {
+// Chrome only lets a page turn the screen when it's full screen, or installed with a matching setting.
+// So: try to lock; if that's refused and we have a tap to work with, go full screen and lock again.
+const wantsTurn = () => { const p = orientPref(), t = (screen.orientation && screen.orientation.type) || ''; return p !== 'any' && !t.startsWith(p); };
+const lockIn = o => Promise.race([screen.orientation.lock(o), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 2000))]);
+async function applyOrient(v) {
   if (v) { try { localStorage.setItem(ORIENT_KEY, v); } catch (e) { /* private mode */ } }
   const pref = orientPref();
-  try {
-    if (pref === 'any') screen.orientation.unlock();
-    else screen.orientation.lock(pref).catch(() => {});
-  } catch (e) { /* not supported (iPhone, browser tab): the phone's own rotation decides */ }
-  return pref;
+  if (!screen.orientation || !screen.orientation.lock) return false;
+  if (pref === 'any') { try { screen.orientation.unlock(); } catch (e) {} return true; }
+  try { await lockIn(pref); return true; } catch (e) { /* needs full screen */ }
+  const hasTap = !navigator.userActivation || navigator.userActivation.isActive;
+  if (hasTap && document.documentElement.requestFullscreen) {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await lockIn(pref); return true;
+    } catch (e) { /* the phone won't allow it */ }
+  }
+  return false;
 }
+// Leaving full screen (or the app) drops the lock; the next tap puts it back.
+document.addEventListener('pointerdown', () => { if (wantsTurn()) applyOrient(); }, true);
 root.CINE = { play, bossIntro, backdrop, ambient, particles, applyOrient, orientPref };
 })(this);
