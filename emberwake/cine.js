@@ -236,5 +236,18 @@ async function applyOrient(v) {
 }
 // Leaving full screen (or the app) drops the lock; the next tap puts it back.
 document.addEventListener('pointerdown', () => { if (wantsTurn()) applyOrient(); }, true);
+// Coming back to the game drops full screen, and the phone turns back upright. Say so, and turn again on the next tap.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  setTimeout(() => {
+    if (!wantsTurn() || document.getElementById('turnback')) return;
+    const b = document.createElement('button'); b.id = 'turnback'; b.className = 'turnback';
+    b.innerHTML = '&#10227; Tap to turn sideways again';
+    document.body.appendChild(b);
+    const done = () => b.remove();
+    b.addEventListener('click', () => { applyOrient().then(done, done); });
+    document.addEventListener('pointerdown', function once() { document.removeEventListener('pointerdown', once, true); setTimeout(done, 300); }, true);
+  }, 400);
+});
 root.CINE = { play, bossIntro, backdrop, ambient, particles, applyOrient, orientPref };
 })(this);

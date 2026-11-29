@@ -213,11 +213,17 @@ button.sm { font-size:.76rem; padding:7px 10px; }
 /* ---------- Sideways (landscape) layout ---------- */
 @media (orientation: landscape) and (max-height: 620px) {
   #app { max-width:760px; }
-  /* battle: the field on the left at full height, the party and commands in a column on the right */
-  #battle { display:grid; grid-template-columns:minmax(0, 1fr) min(40%, 360px); grid-template-rows:auto minmax(0, 1fr); }
-  #battle .field, #battle .field.painted { grid-column:1; grid-row:1 / span 2; height:100%; }
-  #battle .pbars { grid-column:2; grid-row:1; }
-  #battle .cmd { grid-column:2; grid-row:2; min-height:0; overflow:auto; }
+  /* battle, sideways: the painted field across the top, then a classic bottom panel:
+     commands on the left, the party's health on the right */
+  #battle { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); grid-template-rows:minmax(0, 1fr) 38vh; }
+  #battle .field, #battle .field.painted { grid-column:1 / -1; grid-row:1; height:100%; }
+  #battle .cmd { grid-column:1; grid-row:2; min-height:0; overflow:auto; padding:6px 10px; border-top:1px solid #5a4630; }
+  #battle .pbars { grid-column:2; grid-row:2; overflow:auto; border-top:1px solid #5a4630; border-left:1px solid #5a4630; border-bottom:none; }
+  #battle .cmd button { padding:7px 10px; }
+  #battle .cmd .grid2, #battle .cmd .grid3 { gap:5px; }
+  /* the field is wide and short now: both sides stand lower and a little smaller */
+  .field.painted .friends { top:34%; }
+  .field.painted .foes { top:32%; }
   .prow { padding:5px 10px; gap:6px; grid-template-columns:56px 1fr 1fr 44px; }
   /* conversations: portraits taller, the text box between them */
   .vn { max-width:none; }
@@ -236,3 +242,6 @@ button.sm { font-size:.76rem; padding:7px 10px; }
   body[data-screen=map] #app > :not(.topbar):not(.worldmap) { grid-column:2; }
   .keepart { max-height:56vh; aspect-ratio:auto; height:56vh; }
 }
+
+.turnback { position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); z-index:200; padding:16px 22px; font-size:.95rem; color:var(--gold);
+  background:rgba(14,10,8,.92); border:1px solid var(--gold); border-radius:6px; box-shadow:0 0 30px rgba(0,0,0,.8); }
