@@ -283,5 +283,11 @@ SPOILERS (keep from the player):
 
 - The player made one Gemini sheet per kind (six forms on magenta, two rows of three: attack, guard, support; top row level 8, bottom row level 16). Scratchpad split6.py finds the six figures by connected regions and sorts them into slots, then artprep.py cuts each one out. Files art/evo_<kind>_<form>[2].webp, registered in ART_EVO (art.js) as kind@form or kind@form2; Elder forms reuse the level 16 picture.
 - evoArt in game.js: battle (artOf) and menu icons (img) use the creature's own painting when there is one, and drop the colour tint. Kinds without a sheet still use the tinted base painting.
-- Done: wolf, rat, boar, briar, crows, bat, slime, ember fox, shadow hound. Still to come: the Bog Lurker sheet.
+- Done: all ten kinds (wolf, rat, boar, briar, crows, bat, slime, ember fox, shadow hound, bog lurker).
 - Fixes on the cut: glow flags per figure (moon wolves and spirit hounds --cold --blue, foxes --glow, crows --dark); pink smoke on the Plague Lord and Acid Slime stripped by hand; blue specks on two hounds removed.
+
+## Chapter three art, first batch (30 November 2026)
+
+- The player tried one master prompt for several images at once in Gemini; it worked (each came back separately, full size 2000 square).
+- Done: the eight chapter three enemies from one sheet (splitn.py, 4 by 2; scales rime_hound .75, hushmoth .8, hoar_boar .75, glacier_slime .7; pink, green and blue fringes stripped by hand on the hound, moth and wight), the four bosses (mother_rime, white_stag, provost, the_hush; --cold, --tight), and bg_stillwater (square). The Stillwater drops its frosted stand-in by itself.
+- Still to come: square backgrounds for the Hoarwood, the Lantern College and the Still Heart, and wide versions of all four. Faces for Mother Rime, the Provost and the Hush are optional (conversations use their battle paintings).
