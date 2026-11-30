@@ -1945,7 +1945,7 @@ ACT.c3Begin = () => {
   cine([{ bg: A.keep_stage3 || A.keep_stage2 || A.keep_ruined || B.thornwood, bgFilter: 'saturate(.4) brightness(.85)', from: [1.1, 0, 0], to: [1.22, 0, 2], fx: ['snow'], fxo: { density: 1.4 },
       tint: 'linear-gradient(180deg, rgba(150,190,230,.25), rgba(10,20,40,.35))', text: ['Midsummer.', 'And it is snowing.'], dur: 5200 },
     a.eyes ? { bg: a.eyes, bgFilter: 'saturate(.5)', from: [1.05, 0, 0], to: [1.15, 0, 0], fx: ['snow'], fxo: { density: .8 }, text: ['For the first time, the brand is cold.'], dur: 4200 } : null,
-    { bg: B.hollow_court, bgFilter: 'brightness(.35) saturate(.3)', from: [1.3, 0, 0], to: [1.1, 0, 0], fx: ['snow', 'fog'], fxo: { fog: '170,200,230', density: 1.2 },
+    { bg: B.still_heart || B.hollow_court, bgFilter: 'brightness(.45) saturate(.6)', from: [1.3, 0, 0], to: [1.1, 0, 0], fx: ['snow', 'fog'], fxo: { fog: '170,200,230', density: 1.2 },
       tint: 'linear-gradient(180deg, rgba(120,170,220,.25), rgba(0,0,0,.5))', title: 'Chapter Three', sub: 'The Hush', dur: 5200 }].filter(Boolean)).then(go3);
 };
 // Starting the war after chapter one.
@@ -2059,7 +2059,7 @@ function startBattleNow(specs, c) {
   el.id = 'battle';
   const cold = (E.area(c.area) || {}).cold && !ABG[c.area];
   el.innerHTML = `<div class="field${artBg ? ' painted' : ''}${cold ? ' cold' : ''}"><div class="sky" style="background:linear-gradient(180deg,${bg[0]},${bg[1]})"></div>
-    <div class="ground" style="background:linear-gradient(180deg,${bg[2]},${bg[3]})"></div><canvas class="bgc" id="bgc"></canvas>${artBg ? `<img class="bgimg" src="${artBg}" alt="">` : ''}${cold ? '<div class="frostveil"></div>' : ''}
+    <div class="ground" style="background:linear-gradient(180deg,${bg[2]},${bg[3]})"></div><canvas class="bgc" id="bgc"></canvas>${artBg ? `<img class="bgimg" src="${artBg}" alt=""${(window.ART_BG_ZOOM || {})[c.area] ? ` style="transform:scale(${ART_BG_ZOOM[c.area]});transform-origin:50% 100%"` : ''}>` : ''}${cold ? '<div class="frostveil"></div>' : ''}
     <div class="foes" id="foes"></div><div class="friends" id="friends"></div><div class="banner" id="banner"></div></div>
     <div class="pbars" id="pbars"></div><div class="cmd" id="cmd"></div>`;
   document.body.appendChild(el);
