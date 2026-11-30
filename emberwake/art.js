@@ -26,6 +26,11 @@ root.ART_FOE.white_wick = { idle: 'art/boss_sable.webp', scale: 0.62 };
 root.ART_FOE.wolf.scale = 0.75; root.ART_FOE.hound.scale = 0.75; root.ART_FOE.lurker.scale = 0.85;
 Object.assign(root.ART_FOE.boarling, { scale: 0.75 }); Object.assign(root.ART_FOE.rat, { scale: 0.6 }); Object.assign(root.ART_FOE.briar, { scale: 0.8 });
 Object.assign(root.ART_FOE.bat, { scale: 0.9 }); Object.assign(root.ART_FOE.cinderling, { scale: 0.7 }); Object.assign(root.ART_FOE.ash_hound, { scale: 0.8 }); Object.assign(root.ART_FOE.deep_lurker, { scale: 0.85 }); Object.assign(root.ART_FOE.emberfox, { scale: 0.7 }); Object.assign(root.ART_FOE.slime, { scale: 0.7 });
+// Evolved creatures: their own painting per form, keyed kind@form (level 8) and kind@form2 (level 16; Elder reuses it).
+// Face right like the enemies. Add a kind here when its sheet arrives.
+root.ART_EVO = {};
+for (const k of ['wolf', 'rat', 'boarling', 'briar', 'crows', 'bat', 'slime', 'emberfox', 'hound'])
+  for (const f of ['attack', 'guard', 'support']) for (const n of ['', '2']) root.ART_EVO[k + '@' + f + n] = { idle: 'art/evo_' + k + '_' + f + n + '.webp', scale: (root.ART_FOE[k] || {}).scale };
 // The lead: four stages of him, each a full set. ART.hero always points at the stage he's at (setHeroArt).
 for (let n = 1; n <= 4; n++) {
   const k = 'hero' + n;

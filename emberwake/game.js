@@ -25,7 +25,9 @@ const ART = window.ART || {};
 // Tamed creatures borrow the enemy painting of their kind, mirrored (CSS on .pet). Evolved forms use it too,
 // with a tint by form (.evo-attack and so on) until they get their own art.
 const artOf = a => a.isCompany ? null : a.side === 'e' ? (window.ART_FOE || {})[a.t]
-  : a.isCreature ? (a.rec ? (window.ART_FOE || {})[a.rec.sp] : null) : ART[a.sprite];
+  : a.isCreature ? (a.rec ? evoArt(a.rec) || (window.ART_FOE || {})[a.rec.sp] : null) : ART[a.sprite];
+// An evolved creature's own painting, when it has one.
+const evoArt = c => c && c.form ? (window.ART_EVO || {})[c.sp + '@' + c.form + (c.final ? '2' : '')] : null;
 // Creature sprites (wolf, wolf@attack, wolf@attack2...) map back to their kind so menus can show the painting.
 let SPRITE_KIND = null;
 const kindOfSprite = id => {
@@ -34,9 +36,10 @@ const kindOfSprite = id => {
 };
 const img = (id, px, cls) => {
   const s = SP.spriteURL(id, px);
-  const kind = !(ART[id] && ART[id].portrait) && kindOfSprite(id), beast = kind && (window.ART_FOE || {})[kind];
+  const kind = !(ART[id] && ART[id].portrait) && kindOfSprite(id), form = String(id).split('@')[1] || '';
+  const own = kind && form && (window.ART_EVO || {})[kind + '@' + form], beast = own || (kind && (window.ART_FOE || {})[kind]);
   if (beast) {
-    const form = String(id).split('@')[1] || '', evo = form ? ' evo-' + form.replace(/\d$/, '') : '';
+    const evo = form && !own ? ' evo-' + form.replace(/\d$/, '') : '';
     return `<img class="beasticon${evo} ${cls || ''}" src="${beast.idle}" width="${s.w}" height="${s.h}" alt="">`;
   }
   if (ART[id] && ART[id].portrait) return `<img class="face ${cls || ''}" src="${ART[id].portrait}" width="${s.w}" height="${s.h}" alt="">`;
@@ -2086,7 +2089,7 @@ function unitHTML(a) {
   }
   if (a.isCreature) px = Math.round(3 * (SP.variant(a.sprite).scale || 1));
   if (a.isCompany) px = 3;
-  return `<div class="unit ${a.hp <= 0 ? 'ko' : ''} ${a.isCreature ? 'pet' + (a.rec && a.rec.form ? ' evo-' + a.rec.form + (a.rec.final ? ' evo-final' : '') : '') + (a.rec && a.rec.alpha ? ' alpha' : '') : ''} ${a.isBoss ? 'boss' : ''} ${artOf(a) && artOf(a).idle ? 'hasart' : ''}" id="u-${a.key}" data-a="tgt" data-v="${a.key}">
+  return `<div class="unit ${a.hp <= 0 ? 'ko' : ''} ${a.isCreature ? 'pet' + (a.rec && a.rec.form && !evoArt(a.rec) ? ' evo-' + a.rec.form + (a.rec.final ? ' evo-final' : '') : '') + (a.rec && a.rec.alpha ? ' alpha' : '') : ''} ${a.isBoss ? 'boss' : ''} ${artOf(a) && artOf(a).idle ? 'hasart' : ''}" id="u-${a.key}" data-a="tgt" data-v="${a.key}">
     <div class="spr" style="animation-delay:-${(Math.random() * 2).toFixed(2)}s">${artOf(a) && artOf(a).idle ? `<img class="paint" src="${artOf(a).idle}" alt=""${artOf(a).scale ? ` style="--fs:${artOf(a).scale}"` : ''}>` : img(a.sprite, px)}</div>
     ${a.isCompany ? `<div class="uname">${esc(a.name)}</div>` : ''}${a.side === 'e' ? `<div class="uname">${esc(a.name)}</div><div class="hpmini"><i style="width:${pct(a.hp, a.maxHp)}%"></i></div>` : ''}
     <div class="sts"></div></div>`;

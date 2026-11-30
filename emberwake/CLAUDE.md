@@ -278,3 +278,10 @@ SPOILERS (keep from the player):
 - Lantern College: with sable_spared, Sable is there and refuses the Provost (boss Provost + Hush Cantor). Otherwise the Provost has kept Sable's body (bossAlt: Provost + white_wick), and this time he stays dead.
 - The Hush can't die; something warm has to hold it. c3_choice: Give it away (need 'hearths': four heroes at Trusting 60+ with him; the fire goes in sparks to every hearth, the Hush becomes ordinary winter, he will be thirty-six next year), Stay (end_lighthouse: he sits on the ice for ever, unageing, visited each midsummer; with fate_shared Isolde carries her half home), or with fate_kept Isolde takes the Hollow north as a wall (end_hollow_wall). Then chapter3_end; flag chapter3_done.
 - Still to do: Gemini art for the new enemies, bosses, faces and four backgrounds (square and wide); apex beasts for the chapter three areas if wanted.
+
+## Evolved creature art (30 November 2026)
+
+- The player made one Gemini sheet per kind (six forms on magenta, two rows of three: attack, guard, support; top row level 8, bottom row level 16). Scratchpad split6.py finds the six figures by connected regions and sorts them into slots, then artprep.py cuts each one out. Files art/evo_<kind>_<form>[2].webp, registered in ART_EVO (art.js) as kind@form or kind@form2; Elder forms reuse the level 16 picture.
+- evoArt in game.js: battle (artOf) and menu icons (img) use the creature's own painting when there is one, and drop the colour tint. Kinds without a sheet still use the tinted base painting.
+- Done: wolf, rat, boar, briar, crows, bat, slime, ember fox, shadow hound. Still to come: the Bog Lurker sheet.
+- Fixes on the cut: glow flags per figure (moon wolves and spirit hounds --cold --blue, foxes --glow, crows --dark); pink smoke on the Plague Lord and Acid Slime stripped by hand; blue specks on two hounds removed.
