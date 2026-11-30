@@ -21,6 +21,7 @@ for (const k of ['old_tusk', 'rook', 'shade', 'drowned', 'hand', 'warden', 'grie
 for (const k of ['soldier', 'hound', 'acolyte', 'wolf', 'cutthroat', 'archer', 'skeleton', 'wight', 'lurker', 'hag', 'boarling', 'rat', 'briar', 'crows', 'bat', 'slime', 'h_knight', 'h_crossbow', 'cinderling', 'ash_hound', 'deep_lurker', 'court_guard', 'hollow_noble', 'drowned_dead', 'gladiator', 'pitmage', 'shieldbearer', 'beastmaster', 'emberfox']) root.ART_FOE[k] = { idle: 'art/foe_' + k + '.webp' };
 // Sable (the rival): stand-in until his own art arrives (art/boss_sable.webp, npc_sable)
 root.ART_FOE.sable = { idle: 'art/boss_sable.webp', scale: 0.62 };
+root.ART_FOE.white_wick = { idle: 'art/boss_sable.webp', scale: 0.62 };
 // beasts stand lower than a person
 root.ART_FOE.wolf.scale = 0.75; root.ART_FOE.hound.scale = 0.75; root.ART_FOE.lurker.scale = 0.85;
 Object.assign(root.ART_FOE.boarling, { scale: 0.75 }); Object.assign(root.ART_FOE.rat, { scale: 0.6 }); Object.assign(root.ART_FOE.briar, { scale: 0.8 });
