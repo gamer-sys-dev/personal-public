@@ -245,3 +245,9 @@ button.sm { font-size:.76rem; padding:7px 10px; }
 
 .turnback { position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); z-index:200; padding:16px 22px; font-size:.95rem; color:var(--gold);
   background:rgba(14,10,8,.92); border:1px solid var(--gold); border-radius:6px; box-shadow:0 0 30px rgba(0,0,0,.8); }
+
+/* Tamed creatures in menus: their painting, fitted to the icon box, facing the same way as in battle */
+img.beasticon { object-fit:contain; object-position:50% 100%; scale:-1 1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+img.beasticon.evo-attack { filter:sepia(.35) saturate(1.6) hue-rotate(-25deg) drop-shadow(0 0 3px rgba(255,80,40,.6)); }
+img.beasticon.evo-guard { filter:saturate(.7) drop-shadow(0 0 3px rgba(150,180,220,.7)); }
+img.beasticon.evo-support { filter:brightness(1.08) drop-shadow(0 0 3px rgba(140,255,170,.7)); }

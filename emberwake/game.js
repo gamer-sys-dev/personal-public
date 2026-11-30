@@ -26,8 +26,19 @@ const ART = window.ART || {};
 // with a tint by form (.evo-attack and so on) until they get their own art.
 const artOf = a => a.isCompany ? null : a.side === 'e' ? (window.ART_FOE || {})[a.t]
   : a.isCreature ? (a.rec ? (window.ART_FOE || {})[a.rec.sp] : null) : ART[a.sprite];
+// Creature sprites (wolf, wolf@attack, wolf@attack2...) map back to their kind so menus can show the painting.
+let SPRITE_KIND = null;
+const kindOfSprite = id => {
+  if (!SPRITE_KIND) { SPRITE_KIND = {}; for (const k in W.CREATURES) SPRITE_KIND[W.CREATURES[k].sprite] = k; }
+  return SPRITE_KIND[String(id).split('@')[0]];
+};
 const img = (id, px, cls) => {
   const s = SP.spriteURL(id, px);
+  const kind = !(ART[id] && ART[id].portrait) && kindOfSprite(id), beast = kind && (window.ART_FOE || {})[kind];
+  if (beast) {
+    const form = String(id).split('@')[1] || '', evo = form ? ' evo-' + form.replace(/\d$/, '') : '';
+    return `<img class="beasticon${evo} ${cls || ''}" src="${beast.idle}" width="${s.w}" height="${s.h}" alt="">`;
+  }
   if (ART[id] && ART[id].portrait) return `<img class="face ${cls || ''}" src="${ART[id].portrait}" width="${s.w}" height="${s.h}" alt="">`;
   return `<img class="px ${cls || ''}" src="${s.url}" width="${s.w}" height="${s.h}" alt="">`;
 };

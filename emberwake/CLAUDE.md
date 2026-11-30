@@ -259,3 +259,5 @@ Done from the agreed list: visuals, chapter two areas, loot, hero side quests, t
 - Music: he's heard it and says it sounds good.
 - Siege and war maps still use pixel sprites.
 - Possible: a chapter three, or post-game content after the war.
+
+- Creature icons in menus (30 November): img() in game.js shows a creature's painting (ART_FOE by kind, mirrored, evolved forms tinted) wherever a creature sprite icon appears: party strip, creature cards, release dialogs, beast book and evolve screen. .beasticon in theme.css. Heroes keep their portraits.
