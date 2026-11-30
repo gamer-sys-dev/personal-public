@@ -42,7 +42,7 @@ for (let n = 1; n <= 4; n++) {
 }
 root.ART.hero = root.ART.hero1;
 // Faces for people who aren't heroes, and later art. Add a name here when its file arrives.
-root.ART_EXTRA = ['keep_stage2', 'keep_stage3', 'npc_maud', 'npc_rook', 'npc_tilly', 'npc_hale', 'npc_sable', 'sable_down'];
+root.ART_EXTRA = ['keep_stage2', 'keep_stage3', 'npc_maud', 'npc_rook', 'npc_tilly', 'npc_hale', 'npc_sable', 'sable_down', 'npc_rime', 'npc_provost', 'npc_hush'];
 for (const k of root.ART_EXTRA) root.ART[k] = 'art/' + k + '.webp';
 // Wide (16:9) versions used in cinematics when the phone is sideways. Add a name here when its file arrives:
 // 'open_cart' looks for art/open_cart_wide.webp; 'thornwood' for art/bg_thornwood_wide.webp.
