@@ -4,9 +4,9 @@
 const D = window.DATA, W = window.WORLD, E = window.ENGINE, SP = window.SPRITES, SG = window.SIEGE, SUI = window.SIEGEUI;
 let stopScene = null;
 const AU = window.AUDIO || { unlock() {}, play() {}, sfx() {}, set() {} };
-const MOOD = { thornwood: 'wood', millroad: 'wood', barrows: 'dark', fenmire: 'dark', tower: 'dark', greyfort_keep: 'dark', kingsbridge_town: 'dark', drowned_temple: 'dark', hollow_court: 'dread' };
+const MOOD = { thornwood: 'wood', millroad: 'wood', barrows: 'dark', fenmire: 'dark', tower: 'dark', greyfort_keep: 'dark', kingsbridge_town: 'dark', drowned_temple: 'dark', hollow_court: 'dread', stillwater: 'dark', hoarwood: 'wood', lantern_college: 'dark', still_heart: 'dread' };
 const DREAD = ['the_raid', 'wren_hollow', 'tower_boss', 'millroad_boss', 'fenmire_out', 'dream_1', 'dream_2', 'tower_in', 'aldric_stair'];
-const SAD = ['raid_after', 'wren_dies', 'aldric_holds', 'hale_redeemed', 'hale_ended', 'warden_end_dark', 'wren_banished'];
+const SAD = ['end_lighthouse', 'end_hollow_wall', 'gift_reclaimed', 'raid_after', 'wren_dies', 'aldric_holds', 'hale_redeemed', 'hale_ended', 'warden_end_dark', 'wren_banished'];
 document.addEventListener('pointerdown', () => AU.unlock(), { capture: true });
 const KEY = 'emberwake-save-v1';
 const app = document.getElementById('app');
@@ -44,7 +44,7 @@ const img = (id, px, cls) => {
 };
 const STAT_NAMES = { hp: 'HP', mp: 'MP', str: 'Strength', mag: 'Magic', def: 'Defence', res: 'Resistance', spd: 'Speed', crit: 'Critical %' };
 const SHORT = { hp: 'HP', mp: 'MP', str: 'STR', mag: 'MAG', def: 'DEF', res: 'RES', spd: 'SPD', crit: 'CRIT' };
-const STATUS = { poison: 'Poison', burn: 'Burn', slow: 'Slow', haste: 'Haste', defUp: 'Guard ▲', defDown: 'Armour ▼', resUp: 'Ward ▲', strUp: 'Fury ▲', taunt: 'Taunt', regen: 'Regen' };
+const STATUS = { still: 'Still', poison: 'Poison', burn: 'Burn', slow: 'Slow', haste: 'Haste', defUp: 'Guard ▲', defDown: 'Armour ▼', resUp: 'Ward ▲', strUp: 'Fury ▲', taunt: 'Taunt', regen: 'Regen' };
 const statLine = st => Object.keys(st || {}).map(k => `${st[k] > 0 ? '+' : ''}${st[k]} ${SHORT[k]}`).join(', ');
 const heroName = id => D.HEROES[id].name;
 const costText = c => [c.gold ? c.gold + ' g' : ''].concat(Object.keys(c.mats || {}).map(m => `<span class="${(S.mats[m] || 0) >= c.mats[m] ? '' : 'down'}">${c.mats[m]} ${D.MATS[m].name} (${S.mats[m] || 0})</span>`)).filter(Boolean).join(', ');
@@ -75,6 +75,11 @@ function backdropFor() {
   if (!S || v === 'title') return B.thornwood;
   return warOn() ? B.greyfort_keep : B.thornwood;
 }
+// Chapter three places borrow older paintings, frosted over until they get their own.
+function coldNow() {
+  if (document.getElementById('battle') && ctx && ctx.area) return !!(E.area(ctx.area) || {}).cold && !(window.ART_BG || {})[ctx.area];
+  return !!(view && view.name === 'area' && (E.area(view.id) || {}).cold && !(window.ART_BG || {})[view.id]);
+}
 let lastScreen = null;
 function render() {
   if (S) save();
@@ -84,6 +89,7 @@ function render() {
   if (view.name !== lastScreen) { app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); lastScreen = view.name; }
   document.body.dataset.screen = view.name;
   if (window.CINE) { try { CINE.backdrop(backdropFor()); CINE.ambient(true); } catch (e) { /* decoration only */ } }
+  document.body.classList.toggle('cold', coldNow());
   const kc = document.getElementById('keepscene');
   if (kc && SUI) { try { stopScene = SUI.mountKeep(kc, S); } catch (e) { kc.remove(); } }
 }
@@ -99,6 +105,7 @@ function closeOverlay() { const o = document.getElementById('ov'); if (o) o.remo
 
 function trustLine(id) {
   if (!S.roster.includes('hero')) return '';
+  if (D.HEROES[id].lead && S.flags.hush_gift) return `<p class="small"><span class="muted">Age</span> <b>18</b> <span class="muted">(the Hush gave the years back. The brand is white at the edges)</span></p>`;
   if (D.HEROES[id].lead) return `<p class="small"><span class="muted">Age</span> <b>${E.STAGE_AGE[(S.heroStage || 1) - 1]}</b>${(S.heroStage || 1) > 1 ? ' <span class="muted">(the brand has taken years from him)</span>' : ''}</p>`;
   const t = E.trust(S, id), b = E.trustBonus(S, id), lv = E.trustLevel(S, id);
   const col = t < -40 ? 'var(--bad)' : t < 0 ? '#d8a070' : t < 30 ? 'var(--muted)' : 'var(--gold)';
@@ -158,7 +165,15 @@ function objective() {
     fenmire: 'Find a way through Fenmire to the tower.',
     tower: 'Climb the Hollow Tower and face the Warden.',
   };
-  lines.push(next ? main[next.id] : 'Chapter One is done. Every area is still open for training, taming and treasure.');
+  const c3 = D.AREAS.filter(a => a.c3), c3next = c3.find(a => !S.areas[a.id].cleared);
+  const main3 = { stillwater: 'Cross the Stillwater, where the lake froze with the fishermen on it.', hoarwood: 'Go into the Hoarwood and find what the cold wants.',
+    lantern_college: 'Find the Lantern College on the northern headland, where Hale studied.', still_heart: 'Walk out onto the frozen sea, to the light under the ice.' };
+  if (S.flags.chapter3_done) lines.push('Chapter Three is done. Every place stays open for training, taming and treasure.');
+  else if (S.flags.c3_on && c3next) lines.push(main3[c3next.id]);
+  else if (S.flags.chapter2_done) lines.push('It\'s snowing at midsummer. Something in the north needs looking at.');
+  else if (next && main[next.id]) lines.push(main[next.id]);
+  else if (warOn()) lines.push('Win the war: take the marshals\' forts and go inside. Then the Hollow Gate.');
+  else lines.push('Chapter One is done. Every area is still open for training, taming and treasure.');
   if (f.hesk_quest && !f.poachers) lines.push('Side quest: free Hesk\'s animals from the poacher camp in Thornwood.');
   if (f.poachers && !has('hesk')) lines.push('Side quest: take the animals back to Hesk\'s hut.');
   if (S.areas.thornwood.cleared && !has('dace') && S.unlocked >= 2) lines.push('Rumour: the Mill Road bandits are holding a prisoner in their stockade.');
@@ -198,7 +213,7 @@ const nameIn = t => String(t).replace(/\{name\}/g, leadName());
 function applyLead() {
   if (!S) return;
   D.HEROES.hero.name = S.heroName || 'The prisoner';
-  if (window.setHeroArt) setHeroArt(S.heroStage || 1);
+  if (window.setHeroArt) setHeroArt(S.flags && S.flags.hush_gift ? 1 : S.heroStage || 1);
 }
 // His biggest moments get a short cinematic before the conversation, once.
 const LEAD_CINE = {
@@ -248,7 +263,7 @@ function sceneBg() {
 // choice: { prompt, choices } shows the decision after the lines.
 function vn(lines, then, choice) {
   const o = overlay('', 'vnwrap scene');
-  o.innerHTML = `<div class="vn"><div class="vn-bg" style="background-image:url('${sceneBg() || ''}')"></div><div class="vn-ports"></div>
+  o.innerHTML = `<div class="vn"><div class="vn-bg${coldNow() ? ' cold' : ''}" style="background-image:url('${sceneBg() || ''}')"></div><div class="vn-ports"></div>
     <div class="vn-box"><div class="vn-name" style="display:none"></div><div class="vn-text"></div><div class="vn-more">&#9660;</div></div>
     <button class="vn-skip sm">Skip</button></div>`;
   const ports = o.querySelector('.vn-ports'), nameEl = o.querySelector('.vn-name'), textEl = o.querySelector('.vn-text'), more = o.querySelector('.vn-more');
@@ -280,7 +295,7 @@ function vn(lines, then, choice) {
     nameEl.style.display = 'none'; more.style.visibility = 'hidden'; o.querySelector('.vn-skip').style.display = 'none';
     textEl.className = 'vn-text narr'; textEl.textContent = nameIn(choice.prompt);
     const box = document.createElement('div'); box.className = 'vn-choices';
-    box.innerHTML = choice.choices.map((c, k) => c.need && !choiceMet(c.need) ? (c.need.startsWith('isolde') && leadHere() ? `<button class="big" disabled>${esc(nameIn(c.label))}<span class="small" style="display:block;opacity:.8">${esc(nameIn(c.locked || ''))}</span></button>` : '')
+    box.innerHTML = choice.choices.map((c, k) => c.need && !choiceMet(c.need) ? (c.locked && leadHere() ? `<button class="big" disabled>${esc(nameIn(c.label))}<span class="small" style="display:block;opacity:.8">${esc(nameIn(c.locked || ''))}</span></button>` : '')
       : `<button class="big" data-a="storyPick" data-v="${k}">${esc(nameIn(c.label))}</button>`).join('');
     // a tap meant to finish the last line must never land on a choice
     box.style.pointerEvents = 'none'; box.style.opacity = '.4'; box.style.transition = 'opacity .3s';
@@ -307,7 +322,9 @@ function vn(lines, then, choice) {
 }
 // A scene that ends in a decision. Options set flags, may act, then play their own scene.
 // Choices that only open once something is true (see story_lead.js).
-const choiceMet = need => need === 'isolde_bound' ? leadHere() && S.roster.includes('isolde') && E.trust(S, 'isolde') >= E.BOUND_TRUST : true;
+const choiceMet = need => need === 'isolde_bound' ? leadHere() && S.roster.includes('isolde') && E.trust(S, 'isolde') >= E.BOUND_TRUST
+  : need === 'hearths' ? leadHere() && S.roster.filter(id => id !== 'hero' && E.trust(S, id) >= E.BOND_TRUST).length >= 4
+  : need === 'fate_kept' ? !!S.flags.fate_kept : true;
 function choiceScene(key, then) {
   const ch = STX.CHOICES[key], add = leadHere() && window.LEAD_ADD && LEAD_ADD[key];
   const lines = (add ? (add.before || []).concat(ch.lines, add.after || []) : ch.lines).filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]);
@@ -336,6 +353,7 @@ const STORY_ACTS = {
       { area: 'tower', boss: true, story: true, onWin: () => { S.flags.stair = 'together'; save(); scene('stand_together', () => { go('area', { id: 'tower', msg: 'The stair is clear. The Warden\'s hall is above.' }); }); } });
   },
   surge3(next) { S.surgeTier = 3; next(); },
+  hush_gift(next) { S.flags.hush_gift = true; applyLead(); next(); },
 };
 function startRaid() {
   if (S.flags.raid_done || document.getElementById('battle') || document.getElementById('ov')) return;
@@ -479,7 +497,7 @@ SCREENS.keep = () => {
   const attack = S.areas.barrows && S.areas.barrows.cleared && !S.flags.raid_done ? `<div class="card defend alert"><b class="serif" style="font-size:1.1rem;color:var(--bad)">Emberwake is under attack!</b>
       <div class="small muted" style="margin-top:4px">Morvane's Hand is in the yard. Rest, gear up, then drive them out.</div><button class="primary big" data-a="raid">Drive them out</button></div>` : '';
   return `<div class="topbar"><h1>Emberwake Keep</h1><span class="goldtxt">${S.gold} g</span></div>
-    ${keepArt()}${leadQuestCard()}${attack}${warCard()}${raid}
+    ${keepArt()}${c3Card()}${leadQuestCard()}${attack}${warCard()}${raid}
     <p class="muted">${S.buildings.yard || S.buildings.kennels ? 'The keep is waking up. ' + [S.buildings.yard ? 'A training yard' : '', S.buildings.kennels ? 'kennels' : ''].filter(Boolean).join(' and ') + ' where there was rubble.' : 'A ruined keep on the hill. Half a roof, a cold forge and some bedrolls.'}</p>
     <div class="card"><div class="small muted">Next</div>${objective()}</div>
     ${bountyCard()}
@@ -521,13 +539,14 @@ SCREENS.board = () => {
 
 // The painted map of the land: tap a place to go there. Spots are placed in % of the painting.
 const MAP_SPOTS = { keep: [46, 37], thornwood: [48, 55], millroad: [62, 33], market: [82, 34], barrows: [20, 30], fenmire: [14, 63], tower: [37, 13],
-  kingsbridge_town: [78, 58], greyfort_keep: [88, 69], drowned_temple: [80, 85], hollow_court: [54, 5] };
+  kingsbridge_town: [78, 58], greyfort_keep: [88, 69], drowned_temple: [80, 85], hollow_court: [54, 5],
+  stillwater: [70, 16], hoarwood: [22, 12], lantern_college: [86, 8], still_heart: [66, 3] };
 function worldMap() {
   const A = window.ART || {};
   if (!A.world_map) return '';
   const spot = (id, label, state, act, v) => { const p = MAP_SPOTS[id]; if (!p) return '';
     return `<button class="mapspot ${state}" style="left:${p[0]}%;top:${p[1]}%" data-a="${act}" data-v="${v || id}"><i></i><span>${label}</span></button>`; };
-  const ch1 = D.AREAS.filter(a => !a.c2);
+  const ch1 = D.AREAS.filter(a => !a.c2 && !a.c3);
   const next = ch1.find((a, i) => i < S.unlocked && !S.areas[a.id].cleared);
   const out = [spot('keep', 'Emberwake', 'home', 'keep')];
   ch1.forEach((a, i) => { const open = i < S.unlocked, st = S.areas[a.id];
@@ -535,11 +554,13 @@ function worldMap() {
   if (S.flags.market) out.push(spot('market', 'Brightwater', 'open', 'market'));
   if (warOn()) for (const a of D.AREAS.filter(x => x.c2)) { const open = E.areaOpen(S, a), st = S.areas[a.id];
     out.push(open ? spot(a.id, a.name, st.cleared ? 'done' : 'next', 'enter') : spot(a.id, a.name, 'locked', 'mapLocked')); }
+  if (S.flags.c3_on) for (const a of D.AREAS.filter(x => x.c3)) { const open = E.areaOpen(S, a), st = S.areas[a.id];
+    out.push(open ? spot(a.id, a.name, st.cleared ? 'done' : 'next', 'enter') : spot(a.id, '???', 'locked', 'mapLocked')); }
   return `<div class="worldmap"><img src="${A.world_map}" alt="">${out.join('')}</div><p class="muted small" style="text-align:center;margin:6px 0 2px">Tap a place to go there. Details below.</p>`;
 }
 ACT.mapLocked = () => toast('Not yet. Clear the way there first.');
 SCREENS.map = () => {
-  const rows = D.AREAS.filter(a => !a.c2).map((a, i) => {
+  const rows = D.AREAS.filter(a => !a.c2 && !a.c3).map((a, i) => {
     const st = S.areas[a.id], open = i < S.unlocked;
     if (!open) return `<div class="card" style="opacity:.5"><div class="spread"><b class="serif">???</b><span class="pill">Locked</span></div><p class="muted">Clear ${D.AREAS[i - 1].name} first.</p></div>`;
     const ex = E.explored(S, a.id);
@@ -563,7 +584,16 @@ SCREENS.map = () => {
       <div class="spread small muted" style="margin-top:4px"><span>${ex}% explored</span><span>${D.MATS[a.mat].name} here</span></div>
       <button class="big ${st.cleared ? '' : 'primary'}" data-a="enter" data-v="${a.id}">${ex > 10 ? 'Go back' : 'Go inside'}</button></div>`;
   }).join('') : '';
-  return `<div class="topbar"><h1>Where to?</h1><button class="sm" data-a="keep">Keep</button></div>${worldMap()}${market}${c2}<h2 class="serif" style="margin:14px 0 4px">${warOn() ? 'Chapter one' : ''}</h2>${rows}`;
+  const c3 = S.flags.c3_on ? `<h2 class="serif" style="margin:14px 0 4px">Chapter three</h2>` + D.AREAS.filter(a => a.c3).map((a, i, all) => {
+    const st = S.areas[a.id], open = E.areaOpen(S, a);
+    if (!open) return `<div class="card" style="opacity:.5"><div class="spread"><b class="serif">???</b><span class="pill">Locked</span></div><p class="muted small">Clear ${all[i - 1].name} first.</p></div>`;
+    const ex = E.explored(S, a.id), art = (window.ART_BG || {})[a.id] || (window.ART_BG || {})[a.bg];
+    return `<div class="card">${art ? `<div class="cardart${(window.ART_BG || {})[a.id] ? '' : ' cold'}" style="background-image:url('${art}')"></div>` : ''}<div class="spread"><b class="serif" style="font-size:1.1rem">${a.name}</b><span class="pill ${st.cleared ? 'good' : 'bad'}">${st.cleared ? 'Cleared' : 'Lv ' + a.lvl[0] + ' to ' + a.lvl[1]}</span></div>
+      <p class="muted">${a.desc}</p><div class="bar xp"><i style="width:${ex}%"></i></div>
+      <div class="spread small muted" style="margin-top:4px"><span>${ex}% explored</span><span>${D.MATS[a.mat].name} here</span></div>
+      <button class="big ${st.cleared ? '' : 'primary'}" data-a="enter" data-v="${a.id}">${ex > 10 ? 'Go back' : 'Go there'}</button></div>`;
+  }).join('') : '';
+  return `<div class="topbar"><h1>Where to?</h1><button class="sm" data-a="keep">Keep</button></div>${worldMap()}${c3}${market}${c2}<h2 class="serif" style="margin:14px 0 4px">${warOn() ? 'Chapter one' : ''}</h2>${rows}`;
 };
 
 // Node icons, drawn small in white.
@@ -1614,14 +1644,16 @@ ACT.apex = () => {
 };
 ACT.boss = () => {
   const id = view.id, a = E.area(id);
-  const specs = E.bossSpecs(a);
+  const specs = E.bossSpecs(a, S);
   if (id === 'tower' && S.flags.warden_secret) specs[0].hpx = 0.82;
   const el = a.c2 ? learnedEl() : null;
   if (el) specs[0].resist = el;
-  const fight = () => startBattle(specs, { area: id, boss: true, learned: el });
+  let fight = () => startBattle(specs, { area: id, boss: true, learned: el });
   const pre = [];
   if (!S.flags.seen[id + '_boss']) pre.push(id + '_boss');
   if (id === 'barrows' && S.party.includes('aldric') && !S.flags.seen.shade_aldric) pre.push('shade_aldric');
+  // the Hush wants its gift back before the end
+  if (id === 'still_heart' && S.flags.hush_gift) { pre.push('gift_reclaimed'); const f0 = fight; fight = () => { S.flags.hush_gift = false; S.flags.hush_reclaimed = true; applyLead(); save(); f0(); }; }
   if (pre.length) scenes(pre, fight); else fight();
 };
 
@@ -1895,6 +1927,24 @@ function storyBeat() {
   const b = BEATS.find(([k, ok]) => !S.flags.seen[k] && ok());
   if (b) scene(b[0], () => render());
 }
+// Chapter three begins once the war's story is done: snow at midsummer.
+function c3Card() {
+  if (!S.flags.chapter2_done || S.flags.c3_on) return '';
+  return `<div class="card defend alert"><b class="serif" style="font-size:1.1rem;color:#9fd8ff">Snow at midsummer</b>
+    <div class="small muted" style="margin-top:4px">It's snowing in the yard out of a clear blue sky.</div><button class="primary big" data-a="c3Begin">Go and look</button></div>`;
+}
+ACT.c3Begin = () => {
+  const f = S.flags; f.fate_shared = f.ember_fate === 'shared'; f.fate_kept = f.ember_fate === 'kept'; f.fate_broken = !f.fate_shared && !f.fate_kept;
+  save();
+  const B = window.ART_BG || {}, a = leadArt(), A = window.ART || {};
+  const go3 = () => scene('c3_begins', () => { S.flags.c3_on = true; S.shopTier = Math.max(S.shopTier, 5); save(); go('map'); toast('Chapter three. The Stillwater is open on the map.', 3500); });
+  if (!window.CINE) { go3(); return; }
+  cine([{ bg: A.keep_stage3 || A.keep_stage2 || A.keep_ruined || B.thornwood, bgFilter: 'saturate(.4) brightness(.85)', from: [1.1, 0, 0], to: [1.22, 0, 2], fx: ['snow'], fxo: { density: 1.4 },
+      tint: 'linear-gradient(180deg, rgba(150,190,230,.25), rgba(10,20,40,.35))', text: ['Midsummer.', 'And it is snowing.'], dur: 5200 },
+    a.eyes ? { bg: a.eyes, bgFilter: 'saturate(.5)', from: [1.05, 0, 0], to: [1.15, 0, 0], fx: ['snow'], fxo: { density: .8 }, text: ['For the first time, the brand is cold.'], dur: 4200 } : null,
+    { bg: B.hollow_court, bgFilter: 'brightness(.35) saturate(.3)', from: [1.3, 0, 0], to: [1.1, 0, 0], fx: ['snow', 'fog'], fxo: { fog: '170,200,230', density: 1.2 },
+      tint: 'linear-gradient(180deg, rgba(120,170,220,.25), rgba(0,0,0,.5))', title: 'Chapter Three', sub: 'The Hush', dur: 5200 }].filter(Boolean)).then(go3);
+};
 // Starting the war after chapter one.
 ACT.warBegin = () => scene('war_begins', () => scene('kindle_first', () => { WAR.start(S); S.shopTier = Math.max(S.shopTier, 4); save(); ACT.war(); }));
 function warCard() {
@@ -1980,7 +2030,8 @@ async function bigMove(text, kind, who) {
 // First time you meet a boss, it gets an entrance: its painting rises out of the dark and its name lands.
 const BOSS_SUB = { old_tusk: 'Terror of Thornwood', rook: 'Captain of the Mill Road', shade: 'Keeper of the Barrows', drowned: 'Guardian of Fenmire',
   hand: 'Enforcer of the Hollow Tower', warden: 'Master of the Hollow Tower', grieve: 'Marshal of Greyfort', cinder: 'Marshal of Kingsbridge',
-  saint: 'Marshal of the Temple', vael: 'Lord of the Hollow Court' };
+  saint: 'Marshal of the Temple', vael: 'Lord of the Hollow Court', mother_rime: 'Keeper of the Stillwater', white_stag: 'Heart of the Hoarwood',
+  provost: 'Last Master of the Lantern College', white_wick: 'The Cold Wick', the_hush: 'The Other Half of the Year' };
 function startBattle(specs, c) {
   const boss = c && c.boss && !c.arena && window.CINE && !document.getElementById('cine') && specs.find(sp => D.ENEMIES[sp.t] && D.ENEMIES[sp.t].boss);
   if (boss && !S.flags.seen['arrive_' + boss.t]) {
@@ -2003,8 +2054,9 @@ function startBattleNow(specs, c) {
   const ABG = window.ART_BG || {}, artBg = ABG[c.area] || ABG[bgKey];
   const el = document.createElement('div');
   el.id = 'battle';
-  el.innerHTML = `<div class="field${artBg ? ' painted' : ''}"><div class="sky" style="background:linear-gradient(180deg,${bg[0]},${bg[1]})"></div>
-    <div class="ground" style="background:linear-gradient(180deg,${bg[2]},${bg[3]})"></div><canvas class="bgc" id="bgc"></canvas>${artBg ? `<img class="bgimg" src="${artBg}" alt="">` : ''}
+  const cold = (E.area(c.area) || {}).cold && !ABG[c.area];
+  el.innerHTML = `<div class="field${artBg ? ' painted' : ''}${cold ? ' cold' : ''}"><div class="sky" style="background:linear-gradient(180deg,${bg[0]},${bg[1]})"></div>
+    <div class="ground" style="background:linear-gradient(180deg,${bg[2]},${bg[3]})"></div><canvas class="bgc" id="bgc"></canvas>${artBg ? `<img class="bgimg" src="${artBg}" alt="">` : ''}${cold ? '<div class="frostveil"></div>' : ''}
     <div class="foes" id="foes"></div><div class="friends" id="friends"></div><div class="banner" id="banner"></div></div>
     <div class="pbars" id="pbars"></div><div class="cmd" id="cmd"></div>`;
   document.body.appendChild(el);
@@ -2216,6 +2268,7 @@ async function runBattle() {
     await flareCheck();
     if (B.over) break;
     if (a.hp <= 0) continue;
+    if (a.lostTurn) { a.lostTurn = false; drawBars(); continue; }
     let c;
     if (a.isCreature) c = B.creatureChoice(a);
     else if (a.isCompany) c = B.companyChoice(a);

@@ -126,7 +126,7 @@ E.gearName = g => { const af = g.aff && D.AFFIXES[g.aff];
 // A random piece of shop gear near this level, with a rolled rarity and affix. luck shifts the odds up.
 E.rollLoot = function (S, lvl, luck, rng) {
   rng = rng || Math.random;
-  const tier = lvl < 5 ? 1 : lvl < 9 ? 2 : lvl < 14 ? 3 : lvl < 20 ? 4 : 5;
+  const tier = lvl < 5 ? 1 : lvl < 9 ? 2 : lvl < 14 ? 3 : lvl < 20 ? 4 : lvl < 30 ? 5 : 6;
   const pool = Object.keys(D.GEAR).filter(k => { const d = D.GEAR[k]; return !d.unique && d.tier && Math.abs(d.tier - tier) <= (d.tier > tier ? 0 : 1) && d.slot !== 'beast'; });
   if (!pool.length) return null;
   const id = pool[Math.floor(rng() * pool.length)];
@@ -897,6 +897,7 @@ class Battle {
       ev.push({ t: 'dmg', who: a, n, dot: label });
     };
     if (a.mirror) { a.mirror--; if (!a.mirror) ev.push({ t: 'say', text: 'The black mirror shatters' }); }
+    const stilled = !!s.still;
     if (s.poison) tickDmg(0.07, 'poison');
     if (s.burn && a.hp > 0) tickDmg(0.06, 'burn');
     if (s.regen && a.hp > 0) { const n = Math.round(a.maxHp * 0.08); a.hp = Math.min(a.maxHp, a.hp + n); ev.push({ t: 'heal', who: a, n }); }
@@ -905,8 +906,14 @@ class Battle {
       if (s[k] <= 0) { delete s[k]; ev.push({ t: 'off', who: a, s: k }); }
     }
     if (a.hp <= 0) this.ko(a, ev);
+    // Held in the Still: the turn is lost (fire from the party thaws it first)
+    else if (stilled) { a.lostTurn = true; a.gauge = 0; ev.push({ t: 'say', text: a.name + ' is held in the Still' }); }
     this.check();
     return ev;
+  }
+  // Fire from the party thaws anyone held in the Still.
+  thaw(ev) {
+    for (const h of this.alive(this.heroes)) if (h.statuses.still) { delete h.statuses.still; ev.push({ t: 'off', who: h, s: 'still' }); ev.push({ t: 'say', text: 'The fire thaws ' + h.name }); }
   }
   ko(a, ev) {
     a.hp = 0; a.statuses = {}; a.gauge = 0; a.defending = false;
@@ -996,6 +1003,8 @@ class Battle {
       t.usedUndying = true; t.hp = 1;
       ev.push({ t: 'say', text: t.name + ' refuses to fall' });
     }
+    if (a.side === 'h' && sk.el === 'fire' && t.plated && t.mech && t.mech.thaw && t.hp > 0) { t.plated = false; ev.push({ t: 'warn', who: t, good: true, text: t.name + '\'s ice hide cracks!' }); }
+    if (a.side === 'h' && sk.el === 'fire') this.thaw(ev);
     if (t.hp <= 0) { this.ko(t, ev); return; }
     if (sk.status && this.rng() < (sk.chance == null ? 1 : sk.chance)) for (const s in sk.status) this.addStatus(t, s, sk.status[s], ev);
     if (sk.el === 'fire' && a.flags && a.flags.burnChance && this.rng() < a.flags.burnChance) this.addStatus(t, 'burn', 3, ev);
@@ -1047,6 +1056,7 @@ class Battle {
       // the fire comes through the wick first
       const L = this.heroes.find(h => h.id === 'hero' && h.hp > 0);
       if (L && !this.S.flags.fire_shared) { const n = Math.min(L.hp - 1, Math.floor(L.maxHp * 0.15)); if (n > 0) { L.hp -= n; ev.push({ t: 'dmg', who: L, n, dot: 'the Ember pulls' }); } }
+      this.thaw(ev);
       return ev;
     }
     if (c.kind === 'windup') {
@@ -1489,6 +1499,7 @@ E.defeatPenalty = function (S) {
 // After a boss win: unlocks the next area, shop tiers and surge. Returns story scenes to show.
 // Chapter two areas open from the war: hold the region on the war map (and for the Court, the Gate must be open).
 E.areaOpen = function (S, a) {
+  if (a.c3) { if (!S.flags.c3_on) return false; const c3 = D.AREAS.filter(x => x.c3), i = c3.indexOf(a); return i === 0 || !!(S.areas[c3[i - 1].id] || {}).cleared; }
   if (!a.c2) return E.areaIndex(a.id) < S.unlocked;
   if (!S.war || !S.war.on || !S.war.regions[a.opens] || S.war.regions[a.opens].owner !== 'p') return false;
   return a.id !== 'hollow_court' || !!S.flags.gate_open;
@@ -1498,6 +1509,13 @@ E.clearArea = function (S, areaId) {
   if (i < 0) return [];
   S.areas[areaId] = S.areas[areaId] || { cleared: false };
   const A = D.AREAS[i];
+  if (A.c3) {
+    S.areas[areaId].cleared = true;
+    if (areaId === 'stillwater') S.shopTier = Math.max(S.shopTier, 6);
+    if (areaId === 'hoarwood') return S.roster.includes('hero') ? ['hoarwood_out', 'hush_offer'] : ['hoarwood_out'];
+    if (areaId === 'still_heart') { S.flags.hush_dead = true; S.flags.chapter3_done = true; return ['still_heart_out', 'c3_choice', 'chapter3_end']; }
+    return [areaId + '_out'];
+  }
   if (A.c2) {
     S.areas[areaId].cleared = true;
     if (A.marshal) {
@@ -1523,7 +1541,10 @@ E.clearArea = function (S, areaId) {
   if (areaId === 'barrows') S.shopTier = Math.max(S.shopTier, 3);
   return scenes;
 };
-E.bossSpecs = area => area.boss.map(b => ({ t: b.t, lvl: b.lvl }));
+E.bossSpecs = (area, S) => {
+  const alt = area.bossAlt && S && !S.flags[area.bossAlt.unless] ? area.bossAlt.boss : area.boss;
+  return alt.map(b => ({ t: b.t, lvl: b.lvl }));
+};
 
 // ---------- Noticeboard ----------
 E.boardStatus = function (S, b) {

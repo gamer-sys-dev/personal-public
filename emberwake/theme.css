@@ -251,3 +251,14 @@ img.beasticon { object-fit:contain; object-position:50% 100%; scale:-1 1; filter
 img.beasticon.evo-attack { filter:sepia(.35) saturate(1.6) hue-rotate(-25deg) drop-shadow(0 0 3px rgba(255,80,40,.6)); }
 img.beasticon.evo-guard { filter:saturate(.7) drop-shadow(0 0 3px rgba(150,180,220,.7)); }
 img.beasticon.evo-support { filter:brightness(1.08) drop-shadow(0 0 3px rgba(140,255,170,.7)); }
+
+/* Chapter three: places that borrow older paintings are frosted over until they get their own. */
+.field.cold .bgimg, .cardart.cold { filter: saturate(.25) brightness(1.05) contrast(.92); }
+.vn-bg.cold { filter: brightness(.5) saturate(.25) blur(1.5px); }
+body.cold #backdrop { filter: blur(5px) brightness(.38) saturate(.25); }
+.field .frostveil { position:absolute; inset:0; pointer-events:none;
+  background: linear-gradient(180deg, rgba(170,210,255,.32), rgba(200,228,255,.12) 55%, rgba(235,245,255,.28)); mix-blend-mode: screen; }
+.vn-bg.cold::after, .cardart.cold::after { content:''; position:absolute; inset:0; pointer-events:none;
+  background: linear-gradient(180deg, rgba(170,210,255,.28), rgba(220,238,255,.18)); mix-blend-mode: screen; }
+.cardart.cold { position:relative; }
+.status-still, .st-still { color:#9fdcff; }

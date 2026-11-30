@@ -270,6 +270,76 @@ const MAPS = {
     ],
     edges: [['h0', 'h1'], ['h1', 'h2'], ['h1', 'h3'], ['h2', 'h4'], ['h3', 'h4'], ['h2', 'h5'], ['h5', 'h6'], ['h3', 'h7'], ['h7', 'h8'], ['h4', 'h9'], ['h6', 'h9'], ['h8', 'h9'], ['h9', 'h10'], ['h9', 'h11']],
   },
+  // ---------- Chapter three areas ----------
+  stillwater: {
+    nodes: [
+      { id: 's0', x: 2, y: 7, t: 'start', name: 'The shore', desc: 'A lake stopped halfway through a wave. The ice stands in ridges, crests and all.' },
+      { id: 's1', x: 2, y: 6, t: 'fight', name: 'The jetty', desc: 'Fishermen on the boards, white to the eyebrows. They turn, very slowly.', enemies: [{ t: 'rime_villager', lvl: 29 }, { t: 'rime_villager', lvl: 29 }, { t: 'rime_hound', lvl: 29 }] },
+      { id: 's2', x: 1, y: 5, t: 'gather', name: 'Weed under the ice', desc: 'Green moss, frozen mid-sway, glowing faintly.', mats: { moss: 3 } },
+      { id: 's3', x: 3, y: 5, t: 'fight', name: 'The boathouse', desc: 'Slime has crept in from the lake and set like glass.', enemies: [{ t: 'glacier_slime', lvl: 29 }, { t: 'glacier_slime', lvl: 29 }, { t: 'rime_hound', lvl: 29 }] },
+      { id: 's4', x: 2, y: 4, t: 'camp', name: 'In the lee of a boat', desc: 'A fishing boat stuck fast, and a fisherman in the bow mid-shout.', talks: ['camp_stillwater'] },
+      { id: 's5', x: 0, y: 4, t: 'event', ev: 'fisher_boy', name: 'A boy on the boards', desc: 'A boy frozen laughing, with a fish in his hands.' },
+      { id: 's6', x: 0, y: 3, t: 'fight', name: 'The netting sheds', desc: 'Hounds of frost have made their den among the nets.', enemies: [{ t: 'rime_hound', lvl: 30 }, { t: 'rime_hound', lvl: 30 }, { t: 'rime_hound', lvl: 30 }] },
+      { id: 's7', x: 4, y: 4, t: 'treasure', need: 'lock', name: 'The harbourmaster\'s box', desc: 'Four hundred years of mooring fees, under a good lock.', reward: { gold: 2200, items: { hi_potion: 2 } } },
+      { id: 's8', x: 4, y: 3, t: 'treasure', name: 'A drowned chapel bell', desc: 'Hanging in the ice, and under it a box of offerings.', reward: { gear: 'rime_locket' } },
+      { id: 's9', x: 2, y: 2, t: 'fight', name: 'The middle of the lake', desc: 'The villagers come out of their houses to stand in your way.', enemies: [{ t: 'rime_villager', lvl: 31 }, { t: 'rime_villager', lvl: 30 }, { t: 'glacier_slime', lvl: 30 }, { t: 'rime_hound', lvl: 30 }] },
+      { id: 's10', x: 1, y: 1, t: 'treasure', name: 'The schoolroom', desc: 'Slates and chalk, and one good book on the teacher\'s desk.', reward: { tome: true, items: { feather: 1 } } },
+      { id: 's11', x: 2, y: 0, t: 'boss', name: 'The cottage on the ice', desc: 'Smoke frozen above the chimney. An old woman on the step.' },
+    ],
+    edges: [['s0', 's1'], ['s1', 's2'], ['s1', 's3'], ['s2', 's4'], ['s3', 's4'], ['s2', 's5'], ['s5', 's6'], ['s3', 's7'], ['s7', 's8'], ['s4', 's9'], ['s6', 's9'], ['s8', 's9'], ['s9', 's10'], ['s9', 's11']],
+  },
+  hoarwood: {
+    nodes: [
+      { id: 'o0', x: 2, y: 7, t: 'start', name: 'The glass edge', desc: 'Every needle on every pine is glass. Snow falls here, but it falls up.' },
+      { id: 'o1', x: 2, y: 6, t: 'fight', name: 'The ringing pines', desc: 'Your footsteps make the trees ring. Something answers.', enemies: [{ t: 'rime_hound', lvl: 31 }, { t: 'rime_hound', lvl: 31 }, { t: 'hushmoth', lvl: 31 }] },
+      { id: 'o2', x: 1, y: 5, t: 'gather', name: 'Shed antlers', desc: 'White as bone and hard as iron.', mats: { pelt: 3, starsteel: 1 } },
+      { id: 'o3', x: 3, y: 5, t: 'fight', name: 'The wallow', desc: 'Boars with hides like frozen bark.', enemies: [{ t: 'hoar_boar', lvl: 31 }, { t: 'hoar_boar', lvl: 31 }] },
+      { id: 'o4', x: 2, y: 4, t: 'camp', name: 'A clearing that rings', desc: 'The fire makes the glass trees sing.', talks: ['camp_hoarwood'] },
+      { id: 'o5', x: 0, y: 4, t: 'event', ev: 'white_fawn', name: 'A white fawn', desc: 'Made of snow and not much else. It isn\'t afraid of you.' },
+      { id: 'o6', x: 0, y: 3, t: 'den', need: 'beast', name: 'The frost den', desc: 'Rime hounds whelp here. Hesk thinks one could be turned.',
+        enemies: [{ t: 'rime_hound', lvl: 32 }, { t: 'rime_hound', lvl: 32 }], hunt: ['rime_hound', 'hoar_boar'], reward: { items: { feather: 1 } } },
+      { id: 'o7', x: 4, y: 4, t: 'fight', name: 'Moth hollow', desc: 'Pale wings, and where they pass the air goes quiet.', enemies: [{ t: 'hushmoth', lvl: 32 }, { t: 'hushmoth', lvl: 32 }, { t: 'hushmoth', lvl: 32 }] },
+      { id: 'o8', x: 4, y: 3, t: 'treasure', need: 'hex', name: 'A tree that isn\'t there', desc: 'Morwen walks straight through a glass trunk. On the other side, a hunter\'s cache.', reward: { gold: 1800, tome: true } },
+      { id: 'o9', x: 2, y: 2, t: 'fight', name: 'The stag\'s road', desc: 'Antler marks as high as a roof. And its herd.', enemies: [{ t: 'hoar_boar', lvl: 33 }, { t: 'rime_hound', lvl: 32 }, { t: 'rime_hound', lvl: 32 }, { t: 'hushmoth', lvl: 32 }] },
+      { id: 'o10', x: 3, y: 1, t: 'treasure', name: 'The old king\'s hunting lodge', desc: 'One bow on the wall, carved from a single antler.', reward: { gear: 'glass_antler' } },
+      { id: 'o11', x: 2, y: 0, t: 'boss', name: 'The heart of the wood', desc: 'Where the snow falls upward fastest, something huge is breathing.' },
+    ],
+    edges: [['o0', 'o1'], ['o1', 'o2'], ['o1', 'o3'], ['o2', 'o4'], ['o3', 'o4'], ['o2', 'o5'], ['o5', 'o6'], ['o3', 'o7'], ['o7', 'o8'], ['o4', 'o9'], ['o6', 'o9'], ['o8', 'o9'], ['o9', 'o10'], ['o9', 'o11']],
+  },
+  lantern_college: {
+    nodes: [
+      { id: 'l0', x: 2, y: 7, t: 'start', name: 'The college door', desc: 'A flame and a snowflake carved side by side, joined at the root.' },
+      { id: 'l1', x: 2, y: 6, t: 'fight', name: 'The porter\'s lodge', desc: 'The college guard never went off duty.', enemies: [{ t: 'rimeguard', lvl: 33 }, { t: 'rimeguard', lvl: 33 }, { t: 'hush_cantor', lvl: 33 }] },
+      { id: 'l2', x: 1, y: 5, t: 'gather', name: 'The glass kilns', desc: 'Lamp glass, half made, gone hard as emberglass.', mats: { emberglass: 1, shard: 2 } },
+      { id: 'l3', x: 3, y: 5, t: 'fight', name: 'The anatomy theatre', desc: 'Something was studied here. It is still on the table, and it gets up.', enemies: [{ t: 'frost_wight', lvl: 33 }, { t: 'frost_wight', lvl: 33 }, { t: 'rimeguard', lvl: 33 }] },
+      { id: 'l4', x: 2, y: 4, t: 'camp', name: 'A lecture hall', desc: 'The students are still in their seats, pens raised.', talks: ['camp_college'] },
+      { id: 'l5', x: 0, y: 4, t: 'event', ev: 'hale_desk', name: 'A student\'s desk', desc: 'A name cut into the lid, and a little flame beside it.' },
+      { id: 'l6', x: 0, y: 3, t: 'fight', name: 'The chapel of two lights', desc: 'They sing to the cold here. They always did.', enemies: [{ t: 'hush_cantor', lvl: 34 }, { t: 'hush_cantor', lvl: 34 }, { t: 'rimeguard', lvl: 34 }] },
+      { id: 'l7', x: 4, y: 4, t: 'treasure', need: 'lock', name: 'The bursar\'s office', desc: 'A college runs on money. Dace finds where they kept it.', reward: { gold: 2600, items: { hi_potion: 3 } } },
+      { id: 'l8', x: 4, y: 3, t: 'fight', name: 'The binding rooms', desc: 'Chains, braziers and a brand on a hook. The wights who worked here remember how.', enemies: [{ t: 'frost_wight', lvl: 34 }, { t: 'frost_wight', lvl: 34 }, { t: 'hush_cantor', lvl: 34 }] },
+      { id: 'l9', x: 2, y: 2, t: 'fight', name: 'The library stair', desc: 'The last of the masters\' guard.', enemies: [{ t: 'rimeguard', lvl: 35 }, { t: 'rimeguard', lvl: 34 }, { t: 'frost_wight', lvl: 34 }, { t: 'hush_cantor', lvl: 34 }] },
+      { id: 'l10', x: 1, y: 1, t: 'treasure', name: 'The master\'s study', desc: 'A lens on a stand, still focused on a candle that went out four hundred years ago.', reward: { gear: 'provost_lens', tome: true } },
+      { id: 'l11', x: 2, y: 0, t: 'boss', name: 'The great library', desc: 'An old man at a desk of ice, still writing.' },
+    ],
+    edges: [['l0', 'l1'], ['l1', 'l2'], ['l1', 'l3'], ['l2', 'l4'], ['l3', 'l4'], ['l2', 'l5'], ['l5', 'l6'], ['l3', 'l7'], ['l3', 'l8'], ['l4', 'l9'], ['l6', 'l9'], ['l8', 'l9'], ['l9', 'l10'], ['l9', 'l11']],
+  },
+  still_heart: {
+    nodes: [
+      { id: 'x0', x: 2, y: 7, t: 'start', name: 'The edge of the sea', desc: 'The coast behind you is a grey line. Ahead, only white.' },
+      { id: 'x1', x: 2, y: 6, t: 'fight', name: 'The first mile', desc: 'Moths, white on white, and the quiet they bring.', enemies: [{ t: 'hushmoth', lvl: 35 }, { t: 'hushmoth', lvl: 35 }, { t: 'frost_wight', lvl: 35 }] },
+      { id: 'x2', x: 1, y: 5, t: 'gather', name: 'Black ice', desc: 'Shards grown up through the sea ice like teeth.', mats: { shard: 3, starsteel: 1 } },
+      { id: 'x3', x: 3, y: 5, t: 'fight', name: 'The wreck of a warship', desc: 'Its crew still stand to their guns.', enemies: [{ t: 'rimeguard', lvl: 35 }, { t: 'rimeguard', lvl: 35 }, { t: 'glacier_slime', lvl: 35 }] },
+      { id: 'x4', x: 2, y: 4, t: 'camp', name: 'Nothing to burn', desc: 'There is nothing on the ice to make a fire with. Almost nothing.', talks: ['camp_heart'] },
+      { id: 'x5', x: 0, y: 4, t: 'event', ev: 'mirror_ice', name: 'Clear ice', desc: 'Ice as clear as a window, and something looking back.' },
+      { id: 'x6', x: 0, y: 3, t: 'fight', name: 'The kept fleet', desc: 'Sailors frozen at their oars. They stand up.', enemies: [{ t: 'rime_villager', lvl: 36 }, { t: 'rime_villager', lvl: 36 }, { t: 'rimeguard', lvl: 36 }] },
+      { id: 'x7', x: 4, y: 4, t: 'treasure', name: 'The admiral\'s cabin', desc: 'A war chest, and the admiral still guarding it.', reward: { gold: 3200, items: { hi_potion: 3, feather: 2 } } },
+      { id: 'x8', x: 4, y: 3, t: 'fight', name: 'The pressure ridge', desc: 'The ice heaves up into walls, and things live in the walls.', enemies: [{ t: 'glacier_slime', lvl: 36 }, { t: 'frost_wight', lvl: 36 }, { t: 'hushmoth', lvl: 36 }] },
+      { id: 'x9', x: 2, y: 2, t: 'fight', name: 'Where the light is', desc: 'Everything the Hush has ever kept, standing between you and it.', enemies: [{ t: 'rimeguard', lvl: 37 }, { t: 'frost_wight', lvl: 36 }, { t: 'hush_cantor', lvl: 36 }, { t: 'hushmoth', lvl: 36 }] },
+      { id: 'x10', x: 3, y: 1, t: 'treasure', name: 'A heart in the ice', desc: 'A suit of armour frozen around a knot of blue light.', reward: { gear: 'heart_of_winter', tome: true } },
+      { id: 'x11', x: 2, y: 0, t: 'boss', name: 'The Still Heart', desc: 'Under the ice, a blue light beating very slowly.' },
+    ],
+    edges: [['x0', 'x1'], ['x1', 'x2'], ['x1', 'x3'], ['x2', 'x4'], ['x3', 'x4'], ['x2', 'x5'], ['x5', 'x6'], ['x3', 'x7'], ['x7', 'x8'], ['x4', 'x9'], ['x6', 'x9'], ['x8', 'x9'], ['x9', 'x10'], ['x9', 'x11']],
+  },
   tower: {
     nodes: [
       { id: 'w0', x: 2, y: 7, t: 'start', name: 'The open doors', desc: 'The tower doors stand open. Nothing inside makes a sound.' },
@@ -347,6 +417,35 @@ const EVENTS = {
     choices: [
       { label: 'Tear out the page', out: { xp: 900, text: 'It feels good. Everyone feels it. The party gains experience.' } },
       { label: 'Read the old names', out: { mats: { starsteel: 2 }, text: 'Under the ledger is a box of the militia\'s old kit. Starsteel buckles, starsteel pins. Bram takes it for the forge.' } },
+    ],
+  },
+  // Chapter three
+  fisher_boy: {
+    lines: [['', 'A boy on the jetty, frozen laughing, a fish in both hands. When the brand comes near him, the frost on his cheek starts to run.'], ['isolde', 'If he thaws, he\'s four hundred years old all at once.']],
+    choices: [
+      { label: 'Step back', out: { xp: 1900, text: 'You leave him laughing. Somebody, one day, should get to finish that laugh. The party gains experience.' } },
+      { label: 'Let him finish laughing', out: { gold: 600, mats: { moss: 2 }, text: 'The ice runs off him. He finishes his laugh. Then he is very old, and then he is dust, and the fish flops off the jetty and swims away through a crack. In the dust, a purse of old silver.' } },
+    ],
+  },
+  white_fawn: {
+    lines: [['', 'A white fawn stands in a clearing, made of snow and not much else. It watches you without any fear at all.'], ['hesk', 'That\'s the stag\'s. A little piece of it, walking about.', 'has:hesk']],
+    choices: [
+      { label: 'Let it go', out: { xp: 2000, text: 'It walks off between the glass trees, and the trees ring very softly as it goes. The party gains experience.' } },
+      { label: 'Follow it', out: { mats: { starsteel: 2, pelt: 3 }, text: 'It leads you to a hollow full of shed antlers, white as bone and hard as iron, and then it is gone.' } },
+    ],
+  },
+  hale_desk: {
+    lines: [['', 'A student\'s desk with a name cut into the lid: H. HALE, and a small flame beside it. Inside, letters in a young man\'s hand.'], ['isolde', 'He was younger than me when he wrote these.']],
+    choices: [
+      { label: 'Read them', out: { tome: true, text: 'He wrote to his mother every week. The last letter says the masters have chosen him for the binding work and he is very proud, and she is not to worry. Isolde reads it twice, then takes his notebook with her.' } },
+      { label: 'Leave them', out: { xp: 2200, text: 'Isolde closes the lid. "Some things should stay his." The party gains experience.' } },
+    ],
+  },
+  mirror_ice: {
+    lines: [['', 'The ice here is clear as a window. In it you are all younger. Bram is a boy at his father\'s forge. Isolde has burnt sleeves and no stone. Everyone looks happy, and nobody looks like they know what\'s coming.'], ['bram', 'Don\'t look too long. That\'s how it gets you.']],
+    choices: [
+      { label: 'Look away', out: { xp: 2400, text: 'You walk on without looking back. It takes more effort than it should. The party gains experience.' } },
+      { label: 'Break it', out: { mats: { shard: 3, emberglass: 1 }, text: 'Bram puts his heel through it. The faces crack. Underneath is black ice, full of shards, and that\'s honest at least.' } },
     ],
   },
   bread: {
