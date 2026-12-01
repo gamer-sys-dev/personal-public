@@ -968,7 +968,21 @@ const COMBOS = [
   { trees: ['light', 'hex'], skill: 'eclipse' },
   { trees: ['wild', 'shadow'], skill: 'ambush' },
   { trees: ['wild', 'light'], skill: 'wild_bloom' },
+  // Trinity arts: three trees at rank 4 or more
+  { trees: ['blade', 'guard', 'oath'], skill: 'kings_verdict' },
+  { trees: ['fire', 'frost', 'light'], skill: 'prism' },
+  { trees: ['hunt', 'shadow', 'wild'], skill: 'long_hunt' },
+  { trees: ['fire', 'hex', 'shadow'], skill: 'black_pyre' },
+  { trees: ['frost', 'hex', 'light'], skill: 'moonfall' },
+  { trees: ['guard', 'light', 'oath'], skill: 'sanctuary' },
+  { trees: ['blade', 'frost', 'shadow'], skill: 'winters_edge' },
+  { trees: ['blade', 'fire', 'hunt'], skill: 'burning_volley' },
+  { trees: ['guard', 'hunt', 'wild'], skill: 'alphas_call' },
 ];
+// Any four trees at rank 4: the Fourfold Art (steel or spell, by which the hero is stronger in).
+const GRAND = { trees: 4, steel: 'fourfold_steel', spell: 'fourfold_spell' };
+// Combo arts grow: II when every tree in it reaches rank 6, III when every tree in it has a path chosen.
+const COMBO_TIER_MULT = [1, 1.2, 1.4];
 Object.assign(SKILLS, {
   // Path skills
   ruin_sweep:     { name: 'Ruinous Sweep', type: 'phys', power: 1.3, target: 'enemies', mp: 16, status: { defDown: 2 }, chance: 0.5, desc: 'Hits every enemy hard, may break armour.' },
@@ -1011,6 +1025,18 @@ Object.assign(SKILLS, {
   radiance:       { name: 'Radiance', type: 'mag', el: 'light', power: 1.5, target: 'enemies', mp: 18, desc: 'Light over every enemy.' },
   judgement_day:  { name: 'Judgement Day', type: 'mag', el: 'light', power: 2.4, target: 'enemies', mp: 36, after: { regen: 3 }, desc: 'The sky opens on every enemy. The party regenerates after.' },
   // Combo arts
+  // Trinity and grand arts
+  kings_verdict:  { name: 'King\'s Verdict', type: 'phys', el: 'light', power: 2.6, target: 'enemy', mp: 22, after: { defUp: 3 }, combo: true, desc: 'A judgement in steel, then the whole party stands firmer.' },
+  prism:          { name: 'Prism', type: 'mag', el: 'light', power: 1.8, target: 'enemies', mp: 30, status: { burn: 2, slow: 2 }, chance: 0.45, combo: true, desc: 'Fire, frost and light split across every enemy. May burn and slow.' },
+  long_hunt:      { name: 'The Long Hunt', type: 'phys', power: 0.95, hits: 4, target: 'random', mp: 22, execute: 0.3, combo: true, desc: 'Four strikes at random enemies, doubled on the wounded.' },
+  black_pyre:     { name: 'Black Pyre', type: 'mag', el: 'fire', power: 1.7, target: 'enemies', mp: 28, status: { burn: 3, defDown: 2 }, chance: 0.6, combo: true, desc: 'Cursed fire on every enemy. Burns and breaks armour.' },
+  moonfall:       { name: 'Moonfall', type: 'mag', el: 'frost', power: 1.6, target: 'enemies', mp: 28, drain: 0.3, status: { slow: 2 }, chance: 0.7, combo: true, desc: 'Cold moonlight on every enemy. Slows them and feeds you.' },
+  sanctuary:      { name: 'Sanctuary', type: 'heal', power: 1.3, target: 'allies', mp: 30, status: { defUp: 3, resUp: 3, regen: 3 }, combo: true, desc: 'Heals the party and wraps it in every ward at once.' },
+  winters_edge:   { name: 'Winter\'s Edge', type: 'phys', el: 'frost', power: 3.0, target: 'enemy', mp: 20, execute: 0.35, status: { slow: 2 }, chance: 1, combo: true, desc: 'One cold, perfect cut. Doubled on anyone below 35%.' },
+  burning_volley: { name: 'Burning Volley', type: 'phys', el: 'fire', power: 1.35, target: 'enemies', mp: 24, status: { burn: 3 }, chance: 0.5, combo: true, desc: 'Flaming steel and arrows across every enemy.' },
+  alphas_call:    { name: 'Alpha\'s Call', type: 'buff', target: 'allies', mp: 24, status: { strUp: 3, defUp: 3, haste: 2 }, combo: true, desc: 'The pack answers. Strength, guard and speed for everyone.' },
+  fourfold_steel: { name: 'Fourfold Art', type: 'phys', power: 2.4, target: 'enemies', mp: 40, status: { defDown: 2 }, chance: 0.5, combo: true, desc: 'Everything you have learned, at once, on every enemy.' },
+  fourfold_spell: { name: 'Fourfold Art', type: 'mag', power: 2.2, target: 'enemies', mp: 40, status: { slow: 2 }, chance: 0.5, combo: true, desc: 'Everything you have learned, at once, on every enemy.' },
   flame_blade:    { name: 'Flame Blade', type: 'phys', el: 'fire', power: 2.0, target: 'enemy', mp: 12, status: { burn: 3 }, chance: 0.6, combo: true, desc: 'A burning sword stroke. May set them alight.' },
   frost_edge:     { name: 'Frost Edge', type: 'phys', el: 'frost', power: 1.9, target: 'enemy', mp: 11, status: { slow: 3 }, chance: 0.8, combo: true, desc: 'An ice cold cut that slows.' },
   blade_dance:    { name: 'Blade Dance', type: 'phys', power: 0.7, hits: 5, target: 'random', mp: 14, combo: true, desc: 'Five cuts at random enemies.' },
@@ -1056,6 +1082,6 @@ Object.assign(SKILLS, {
   bulwark_roar:   { name: 'Bulwark Roar', type: 'buff', target: 'allies', status: { defUp: 3, resUp: 3 } },
   renewal:        { name: 'Renewal', type: 'heal', power: 0.9, target: 'allies', status: { regen: 3 } },
 });
-const DATA = { RARITY, AFFIXES, BONDS, KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
+const DATA = { GRAND, COMBO_TIER_MULT, RARITY, AFFIXES, BONDS, KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
 if (typeof module !== 'undefined' && module.exports) module.exports = DATA; else root.DATA = DATA;
 })(this);

@@ -754,16 +754,22 @@ SCREENS.party = () => {
   }
   return partyFrame(body, id);
 };
-// Combo arts this hero has, and the ones within reach (one of the pair already started).
+// Combo arts this hero has, and the ones within reach (one of the trees already started).
+const TIER_NAME = ['', '', ' II', ' III'];
 function comboList(h) {
   const near = D.COMBOS.filter(c => c.trees.some(t => (h.talents[t] || 0) > 0));
   if (!near.length) return '';
-  return `<div style="margin-top:12px"><b>Combo arts</b><div class="muted small">Two trees at rank ${D.COMBO_RANK} or more teach these.</div>
-    ${near.map(c => {
-      const has = c.trees.every(t => (h.talents[t] || 0) >= D.COMBO_RANK), sk = D.SKILLS[c.skill];
-      const need = c.trees.map(t => `<span style="color:${D.TREES[t].colour}">${D.TREES[t].name} ${Math.min(h.talents[t] || 0, D.COMBO_RANK)}/${D.COMBO_RANK}</span>`).join(' + ');
-      return `<div class="rank ${has ? 'have' : 'locked'}"><b>${sk.name}</b> <span class="muted">${sk.mp} MP. ${sk.desc}</span><div class="small">${need}</div></div>`;
-    }).join('')}</div>`;
+  const row = c => {
+    const has = c.trees.every(t => (h.talents[t] || 0) >= D.COMBO_RANK), sk = D.SKILLS[c.skill], tier = has ? E.comboTier(h, c.skill) : 0;
+    const need = c.trees.map(t => `<span style="color:${D.TREES[t].colour}">${D.TREES[t].name} ${Math.min(h.talents[t] || 0, D.COMBO_RANK)}/${D.COMBO_RANK}</span>`).join(' + ');
+    const grow = !has ? '' : tier === 1 ? `<div class="small muted">Grows to II (+20%) with every tree here at rank 6.</div>` : tier === 2 ? `<div class="small muted">Grows to III (+40%) with a path chosen in every tree here.</div>` : '';
+    return `<div class="rank ${has ? 'have' : 'locked'}"><b>${sk.name}${TIER_NAME[tier]}</b> <span class="muted">${sk.mp} MP. ${sk.desc}</span><div class="small">${need}</div>${grow}</div>`;
+  };
+  const pairs = near.filter(c => c.trees.length === 2), trios = near.filter(c => c.trees.length === 3);
+  const four = Object.keys(h.talents).filter(t => (h.talents[t] || 0) >= D.COMBO_RANK).length, gsk = D.SKILLS[D.GRAND.steel];
+  return `<div style="margin-top:12px"><b>Combo arts</b><div class="muted small">Two trees at rank ${D.COMBO_RANK} or more teach these. They grow stronger as both trees go deeper.</div>${pairs.map(row).join('')}</div>
+    ${trios.length ? `<div style="margin-top:12px"><b>Trinity arts</b><div class="muted small">Three trees at rank ${D.COMBO_RANK} or more.</div>${trios.map(row).join('')}</div>` : ''}
+    <div style="margin-top:12px"><b>The Fourfold Art</b><div class="rank ${four >= 4 ? 'have' : 'locked'}"><span class="muted">${gsk.mp} MP. ${gsk.desc} Steel or spell, whichever the hero is stronger in.</span><div class="small">Any four trees at rank ${D.COMBO_RANK}: ${Math.min(four, 4)}/4</div></div></div>`;
 }
 function partyFrame(body, id) {
   const tab = view.tab || 'stats';
@@ -1326,7 +1332,9 @@ ACT.learn = v => {
   if (E.learnTalent(S, view.hero, v)) {
     const h = S.heroes[view.hero], r = h.talents[v], rk = E.treeRanks(h, v)[r - 1];
     toast(`${heroName(view.hero)} learned ${rk.skill ? D.SKILLS[rk.skill].name : rk.text}`);
-    if (r === D.COMBO_RANK) for (const c of E.combosOf(h).filter(c => c.trees.includes(v))) setTimeout(() => toast(`Combo art! ${heroName(view.hero)} can now use <b>${D.SKILLS[c.skill].name}</b>.`, 3200), 900);
+    if (r === D.COMBO_RANK) { for (const c of E.combosOf(h).filter(c => c.trees.includes(v))) setTimeout(() => toast(`${c.trees.length > 2 ? 'Trinity' : 'Combo'} art! ${heroName(view.hero)} can now use <b>${D.SKILLS[c.skill].name}</b>.`, 3200), 900);
+      if (Object.keys(h.talents).filter(t => (h.talents[t] || 0) >= D.COMBO_RANK).length === D.GRAND.trees) setTimeout(() => toast(`Four trees mastered to rank ${D.COMBO_RANK}! ${heroName(view.hero)} learns <b>the Fourfold Art</b>.`, 3600), 1800); }
+    if (r === 6) for (const c of E.combosOf(h).filter(c => c.trees.includes(v) && E.comboTier(h, c.skill) === 2)) setTimeout(() => toast(`<b>${D.SKILLS[c.skill].name} II</b>: the combo grows stronger.`, 3000), 1200);
     if (r === 6) setTimeout(() => toast(`${D.TREES[v].name} mastered. Choose the path it takes.`, 3200), 900);
     view.open = v; render();
   }

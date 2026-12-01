@@ -198,6 +198,7 @@ E.heroStats = function (S, id) {
   const wm = E.warMods ? E.warMods(S) : null;
   if (wm && wm.stat) for (const k of D.STATS) if (k !== 'crit') st[k] *= 1 + wm.stat;
   for (const k of D.STATS) st[k] = Math.max(k === 'hp' ? 1 : 0, Math.floor(st[k]));
+  { const g = E.grandArt(h, st); if (g) skills.push(g); }
   st.maxHp = st.hp; st.maxMp = st.mp; delete st.hp; delete st.mp;
   st.flags = flags; st.skills = skills.map(s => (h.evolved && h.evolved[s]) || s);
   return st;
@@ -349,6 +350,16 @@ E.heroTitle = h => {
   return best;
 };
 E.combosOf = h => D.COMBOS.filter(c => c.trees.every(t => (h.talents[t] || 0) >= D.COMBO_RANK));
+// Any four trees at rank 4 teach the Fourfold Art.
+E.grandArt = (h, st) => Object.keys(h.talents).filter(t => (h.talents[t] || 0) >= D.COMBO_RANK).length >= D.GRAND.trees ? (st && st.mag > st.str ? D.GRAND.spell : D.GRAND.steel) : null;
+// A combo art grows: II with every tree at rank 6, III with every tree's path chosen.
+E.comboTier = (h, skill) => {
+  const c = D.COMBOS.find(x => x.skill === skill);
+  if (!c) return 0;
+  if (c.trees.every(t => h.paths && h.paths[t] != null)) return 3;
+  if (c.trees.every(t => (h.talents[t] || 0) >= 6)) return 2;
+  return 1;
+};
 E.canChoosePath = (S, id, tree) => { const h = S.heroes[id]; return !!D.TREES[tree].paths && (h.talents[tree] || 0) >= 6 && !(h.paths && h.paths[tree] != null); };
 E.choosePath = function (S, id, tree, which) {
   if (!E.canChoosePath(S, id, tree) || !D.TREES[tree].paths[which]) return false;
@@ -1105,6 +1116,7 @@ class Battle {
       h.mastery[c.id] = (h.mastery[c.id] || 0) + 1;
       const after = E.masteryLevel(h.mastery[c.id]);
       mult = E.masteryMult(h.mastery[c.id] - 1);
+      if (sk.combo) mult *= D.COMBO_TIER_MULT[Math.max(0, E.comboTier(h, c.id) - 1)];
       if (after > before) ev.push({ t: 'mastery', who: a, skill: c.id, lvl: after });
     }
     if (a.isCreature) a.rec.tally[a.stance] = (a.rec.tally[a.stance] || 0) + 1;
@@ -1450,10 +1462,10 @@ E.nextUp = function (S, id) {
   for (const c of D.COMBOS) {
     if (E.combosOf(h).includes(c)) continue;
     const short = c.trees.map(t => Math.max(0, D.COMBO_RANK - (h.talents[t] || 0)));
-    const need = short[0] + short[1];
-    if (need === 1 || (need === 2 && short.every(x => x === 1))) {
-      const t = c.trees[short[0] ? 0 : 1];
-      out.push({ when: 1, text: `${need === 1 ? '1 more rank of ' + D.TREES[t].name : 'A rank each in ' + c.trees.map(x => D.TREES[x].name).join(' and ')}: combo art ${D.SKILLS[c.skill].name}` });
+    const need = short.reduce((x, y) => x + y, 0);
+    if (need === 1) {
+      const t = c.trees[short.findIndex(x => x)];
+      out.push({ when: 1, text: `1 more rank of ${D.TREES[t].name}: ${c.trees.length > 2 ? 'trinity' : 'combo'} art ${D.SKILLS[c.skill].name}` });
     }
   }
   for (const s of E.heroStats(S, id).skills) {

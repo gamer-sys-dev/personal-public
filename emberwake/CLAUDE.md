@@ -291,3 +291,12 @@ SPOILERS (keep from the player):
 - The player tried one master prompt for several images at once in Gemini; it worked (each came back separately, full size 2000 square).
 - Done: the eight chapter three enemies from one sheet (splitn.py, 4 by 2; scales rime_hound .75, hushmoth .8, hoar_boar .75, glacier_slime .7; pink, green and blue fringes stripped by hand on the hound, moth and wight), the four bosses (mother_rime, white_stag, provost, the_hush; --cold, --tight), and bg_stillwater (square). The Stillwater drops its frosted stand-in by itself.
 - Backgrounds done: Hoarwood, Lantern College and Still Heart (square), and wide versions of all four (ART_WIDE_LIST). The chapter three title card now uses the Still Heart painting. The library's floor sits low, so ART_BG_ZOOM (art.js) scales it 1.4 from the bottom in battle; add other low-floored paintings there. Faces npc_rime, npc_provost, npc_hush done (360 by 482, ART_EXTRA). Chapter three art is complete.
+
+## Bigger combos (1 December 2026)
+
+Player feedback (chapter one): two-tree combos aren't enough; wants combos that keep growing, up to four trees.
+- Trinity arts: nine three-tree combos in COMBOS (trees length 3, rank 4 each): King's Verdict, Prism, The Long Hunt, Black Pyre, Moonfall, Sanctuary, Winter's Edge, Burning Volley, Alpha's Call. E.combosOf handles any length.
+- The Fourfold Art (D.GRAND): any four trees at rank 4. Steel (phys 2.4, all enemies) or spell (mag 2.2), whichever stat is higher (E.grandArt, added at the end of heroStats).
+- Combo arts grow (E.comboTier, D.COMBO_TIER_MULT [1, 1.2, 1.4]): II when every tree in it is at rank 6, III when every tree in it has a path. Applied with mastery in Battle.act. Shown as II or III on the Talents tab with what grows it next; toasts on unlock.
+- Talents tab lists Combo arts, Trinity arts and the Fourfold Art. E.nextUp handles any length.
+- Balance note: in sim3b.js a wide build (four trees) already beat a deep build (two trees with paths) by about four levels against Vael before this change; the new arts add only a small edge on top. Deep builds may need a boost later if the player finds wide play too easy.
