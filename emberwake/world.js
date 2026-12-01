@@ -753,6 +753,16 @@ const APEX = {
   barrows:   { t: 'bat', name: 'Old Night', trophy: 'night_wing', desc: 'It has hung in the king\'s tomb since before the king.' },
   fenmire:   { t: 'lurker', name: 'Mother Lurker', trophy: 'lurker_heart', desc: 'The thing every lurker in the fen crawled out of.' },
   tower:     { t: 'hound', name: 'The Black Hound', trophy: 'black_collar', desc: 'Morvane\'s own hound, loose and hungry.' },
+  // Chapter two
+  greyfort_keep:    { t: 'hound', hp: 0.9, name: 'The Marshal\'s Hound', trophy: 'marshal_collar', desc: 'Grieve fed it on traitors. It is still hungry.' },
+  kingsbridge_town: { t: 'ash_hound', hp: 0.6, name: 'Cinderjaw', trophy: 'cinderjaw_fang', desc: 'Four hundred years of burning, and it has only grown.' },
+  drowned_temple:   { t: 'deep_lurker', hp: 0.65, name: 'The Abbot of the Deep', trophy: 'abbot_pearl', desc: 'It was the temple\'s holy relic once. Then it woke up.' },
+  hollow_court:     { t: 'crows', hp: 2.3, name: 'The Court Rookery', trophy: 'rookery_crown', desc: 'Every crow that ever picked a Hollow bone, gathered in one black cloud.' },
+  // Chapter three
+  stillwater:       { t: 'glacier_slime', hp: 0.75, name: 'Old Floe', trophy: 'floe_heart', desc: 'The lake\'s last wave, still crawling.' },
+  hoarwood:         { t: 'hoar_boar', hp: 0.45, name: 'Frostback', trophy: 'frostback_tusk', desc: 'The Stag\'s old rival. It never lost a fight, only a winter.' },
+  lantern_college:  { t: 'frost_wight', hp: 0.75, name: 'The Dean', trophy: 'deans_lamp', desc: 'Still marking papers. Still failing everyone.' },
+  still_heart:      { t: 'rime_hound', hp: 0.45, name: 'Whitefang', trophy: 'whitefang', desc: 'The first beast the Hush ever kept. It remembers being warm.' },
 };
 // Bounties posted on the noticeboard: kill so many of a kind anywhere in that area.
 const BOUNTY_N = [4, 5, 6];

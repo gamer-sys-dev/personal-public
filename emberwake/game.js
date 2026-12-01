@@ -680,7 +680,7 @@ function huntCard(id, allKo) {
     <div class="small muted" style="margin-top:4px">Enemies Lv ${E.huntLevel(S, id)}+, often elites. Win fights in a row to build a chain: +20% XP, gold and drops per win, up to double. Only a short breather between fights, and they get tougher as the chain grows. Lose, run or rest at the keep and the chain breaks.</div>
     <button class="big gold" data-a="ground" ${allKo ? 'disabled' : ''}>${ch ? 'Push on' : 'Hunt'} (Lv ${E.huntLevel(S, id)})</button>
     <div class="apex ${up ? '' : 'gone'}"><div class="spread"><b>${ap.name}</b><span class="pill bad">Apex · Lv ${apL}</span></div>
-      <div class="small muted">${ap.desc} ${killed ? `Brought down ${killed} time${killed > 1 ? 's' : ''}.` : `First kill: <b style="color:var(--gold)">${D.GEAR[ap.trophy].name}</b> and a Tome of Insight.`} Hesk can tame it as an Alpha (half the usual odds).</div>
+      <div class="small muted">${ap.desc} ${killed ? `Brought down ${killed} time${killed > 1 ? 's' : ''}.` : `First kill: <b style="color:var(--gold)">${D.GEAR[ap.trophy].name}</b> and a Tome of Insight.`} ${D.ENEMIES[ap.t].tame ? 'Hesk can tame it as an Alpha (half the usual odds).' : 'It can\'t be tamed.'}</div>
       ${up ? `<button class="big" data-a="apex" ${allKo ? 'disabled' : ''}>Hunt ${ap.name}</button>` : '<div class="small muted" style="margin-top:6px">Gone to ground. It comes back after you rest at the keep.</div>'}</div>
     ${bountyCard(id).replace('class="card"', 'class="bountyin"')}</div>`;
 }

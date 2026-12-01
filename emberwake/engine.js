@@ -603,9 +603,12 @@ E.huntFight = function (S, id, rng) {
   for (let i = 0; i < elites; i++) out[i].elite = keys[Math.floor(rng() * keys.length)];
   return out;
 };
+// Later apexes hit harder: parties there have far more tools.
+E.APEX_LATE = { c2: { hp: 2.2, pow: 1.35 }, c3: { hp: 2.6, pow: 1.45 } };
 E.apexSpec = (S, id) => {
   const ap = W.APEX[id];
-  return [{ t: ap.t, lvl: Math.max(E.area(id).boss[0].lvl + 4, E.partyLevel(S) + 3), name: ap.name, hpx: 5.5, pow: 1.4, apex: id,
+  const A = E.area(id), k = A.c3 ? E.APEX_LATE.c3 : A.c2 ? E.APEX_LATE.c2 : { hp: 1, pow: 1 };
+  return [{ t: ap.t, lvl: Math.max(A.boss[0].lvl + 4, E.partyLevel(S) + 3), name: ap.name, hpx: 5.5 * k.hp * (ap.hp || 1), pow: 1.4 * k.pow * (ap.pow || 1), apex: id,
     mech: { windup: { every: 3, skill: 'apex_fury', text: ap.name + ' gathers itself to strike the whole party. Defend!' } } }];
 };
 E.apexUp = (S, id) => !!(S.areas[id] && S.areas[id].cleared && !(S.apexDown || {})[id]);
