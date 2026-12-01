@@ -180,7 +180,7 @@ E.heroStats = function (S, id) {
       if (rk.flags) addFlags(rk.flags);
     }
   }
-  for (const c of E.combosOf(h)) skills.push(c.skill);
+  for (const c of E.combosOf(h, S)) skills.push(c.skill);
   for (const slot of ['weapon', 'armour', 'charm']) {
     const g = E.gearOf(S, h.equip[slot]);
     if (!g) continue;
@@ -198,7 +198,7 @@ E.heroStats = function (S, id) {
   const wm = E.warMods ? E.warMods(S) : null;
   if (wm && wm.stat) for (const k of D.STATS) if (k !== 'crit') st[k] *= 1 + wm.stat;
   for (const k of D.STATS) st[k] = Math.max(k === 'hp' ? 1 : 0, Math.floor(st[k]));
-  { const g = E.grandArt(h, st); if (g) skills.push(g); }
+  { const g = E.grandOpen(S) && E.grandArt(h, st); if (g) skills.push(g); }
   st.maxHp = st.hp; st.maxMp = st.mp; delete st.hp; delete st.mp;
   st.flags = flags; st.skills = skills.map(s => (h.evolved && h.evolved[s]) || s);
   return st;
@@ -349,7 +349,10 @@ E.heroTitle = h => {
   for (const t in h.paths || {}) if ((h.talents[t] || 0) > br) { br = h.talents[t]; best = E.treeTitle(h, t); }
   return best;
 };
-E.combosOf = h => D.COMBOS.filter(c => c.trees.every(t => (h.talents[t] || 0) >= D.COMBO_RANK));
+E.combosOf = (h, S) => D.COMBOS.filter(c => c.trees.every(t => (h.talents[t] || 0) >= D.COMBO_RANK) && (!S || E.comboOpen(S, c)));
+// Trinity arts open in chapter two, the Fourfold Art in chapter three.
+E.comboOpen = (S, c) => c.trees.length < 3 || E.ch1Done(S);
+E.grandOpen = S => !!S.flags.c3_on;
 // Any four trees at rank 4 teach the Fourfold Art.
 E.grandArt = (h, st) => Object.keys(h.talents).filter(t => (h.talents[t] || 0) >= D.COMBO_RANK).length >= D.GRAND.trees ? (st && st.mag > st.str ? D.GRAND.spell : D.GRAND.steel) : null;
 // A combo art grows: II with every tree at rank 6, III with every tree's path chosen.
@@ -489,19 +492,23 @@ E.sellPrice = g => Math.floor(D.GEAR[g.id].price * 0.4 * (1 + 0.3 * g.plus));
 
 // ---------- Buildings and training ----------
 E.buildCost = (S, b) => W.BUILDINGS[b].levels[S.buildings[b] || 0] || null;
+E.ch1Done = S => !!(S.areas.tower && S.areas.tower.cleared);
+E.reqMet = (S, req) => !req || (req === 'ch1' ? E.ch1Done(S) : req === 'ch2' ? !!S.flags.chapter2_done : true);
 E.build = function (S, b) {
   const c = E.buildCost(S, b);
-  if (!c || !E.canAfford(S, c)) return false;
+  if (!c || !E.reqMet(S, c.req) || !E.canAfford(S, c)) return false;
   E.pay(S, c);
   S.buildings[b] = (S.buildings[b] || 0) + 1;
   return true;
 };
 E.sparCost = S => 40 + 20 * (S.buildings.yard || 0);
-E.sparXp = (S, id) => Math.round(E.xpNext(S.heroes[id].lvl) * (S.buildings.yard >= 2 ? 0.5 : 0.35));
+E.sparXp = (S, id) => Math.round(E.xpNext(S.heroes[id].lvl) * (S.buildings.yard >= 3 ? 0.65 : S.buildings.yard >= 2 ? 0.5 : 0.35));
+E.sparMax = S => (S.buildings.yard || 0) >= 4 ? 2 : 1;
+E.sparLeft = (S, id) => E.sparMax(S) - (S.spar[id] === true ? 1 : S.spar[id] || 0);
 E.spar = function (S, id) {
-  if (!S.buildings.yard || S.spar[id] || S.gold < E.sparCost(S)) return null;
+  if (!S.buildings.yard || E.sparLeft(S, id) <= 0 || S.gold < E.sparCost(S)) return null;
   S.gold -= E.sparCost(S);
-  S.spar[id] = true;
+  S.spar[id] = (S.spar[id] === true ? 1 : S.spar[id] || 0) + 1;
   const xp = E.sparXp(S, id);
   return { xp, levels: E.gainXp(S, id, xp) };
 };
@@ -1430,7 +1437,7 @@ E.finishBattle = function (S, B) {
   for (const c of S.creatures) {
     const fighting = comp && comp.cid === c.cid;
     if (fighting && comp.hp <= 0) continue;
-    const rate = fighting ? 1 : (S.buildings.kennels >= 3 ? 0.75 : S.buildings.kennels >= 2 ? 0.5 : 0);
+    const rate = fighting ? 1 : (S.buildings.kennels >= 5 ? 1 : S.buildings.kennels >= 3 ? 0.75 : S.buildings.kennels >= 2 ? 0.5 : 0);
     if (!rate) continue;
     const gain = Math.max(1, Math.round(xp * factor(c.lvl) * rate * (1 + (wm ? wm.creatureXp : 0))));
     const r = E.creatureXp(S, c, gain);
@@ -1460,7 +1467,7 @@ E.nextUp = function (S, id) {
   for (const tk of E.pathsReady(S, id)) out.push({ when: 0, text: `Now: ${D.TREES[tk].name} is mastered. Choose its path` });
   if (!h.awakened && D.AWAKEN_LVL - L <= 2) out.push({ when: Math.max(0, D.AWAKEN_LVL - L), text: `${lv(D.AWAKEN_LVL)}: Awakening (${D.SKILLS[D.AWAKEN[id]].name})` });
   for (const c of D.COMBOS) {
-    if (E.combosOf(h).includes(c)) continue;
+    if (E.combosOf(h).includes(c) || !E.comboOpen(S, c)) continue;
     const short = c.trees.map(t => Math.max(0, D.COMBO_RANK - (h.talents[t] || 0)));
     const need = short.reduce((x, y) => x + y, 0);
     if (need === 1) {

@@ -189,9 +189,9 @@ class Siege {
     this.t = 0; this.phase = 'deploy';
     const b = S.buildings.barracks || 0, wl = S.buildings.walls || 0;
     this.levy = 40 + 10 * b + (S.flags && S.flags.penn_freed ? 5 : 0); this.regen = 1.05 + 0.3 * b; this.drill = 1 + 0.15 * b;
-    const gateHp = 700 * [1, 1.5, 2.1][wl];
+    const gateHp = 700 * [1, 1.5, 2.1, 2.8][wl];
     this.gate = { hp: gateHp, max: gateHp, oil: wl >= 2 };
-    this.keep = { hp: 900, max: 900 };
+    this.keep = { hp: wl >= 3 ? 1200 : 900, max: wl >= 3 ? 1200 : 900 };
     this.waves = SG.night(n);
     this.wave = -1; this.waveT = 0; this.queue = []; this.breakT = 0;
     this.units = []; this.proj = []; this.ladders = []; this.delayed = []; this.fx = [];

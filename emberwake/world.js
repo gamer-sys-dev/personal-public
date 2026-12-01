@@ -74,6 +74,8 @@ const BUILDINGS = {
     levels: [
       { gold: 150, mats: { pelt: 3 }, text: 'Bench heroes get 50% of fight XP. Sparring opens.' },
       { gold: 450, mats: { ore: 4, pelt: 2 }, text: 'Bench heroes get 80% of fight XP. Sparring gives more.' },
+      { gold: 1400, mats: { ore: 8, starsteel: 2 }, req: 'ch1', text: 'Drill master. Bench heroes get full fight XP. Sparring gives much more.' },
+      { gold: 3200, mats: { starsteel: 4, emberglass: 2 }, req: 'ch2', text: 'Champions\' hall. Every hero can spar twice per rest.' },
     ] },
   kennels: { name: 'Kennels', desc: 'Room for the creatures you tame.',
     levels: [
@@ -81,20 +83,25 @@ const BUILDINGS = {
       { gold: 400, mats: { ore: 3, pelt: 3 }, text: 'Room for 8 creatures. Creatures in kennels earn half XP.' },
       { gold: 900, mats: { ore: 6, pelt: 6, bone: 3 }, text: 'Room for 12 creatures. Creatures in kennels earn three quarters XP.' },
       { gold: 1800, mats: { ore: 10, moss: 6, shard: 4 }, text: 'Room for 16 creatures.' },
+      { gold: 3000, mats: { pelt: 10, starsteel: 3, moss: 6 }, req: 'ch1', text: 'Room for 24 creatures. Creatures in kennels earn full XP.' },
     ] },
   barracks: { name: 'Barracks', desc: 'Drills the militia and trains new kinds of soldier for the defence of the keep.',
     levels: [
       { gold: 300, mats: { ore: 4 }, text: 'Spearmen and priests. Militia 15% tougher. More levy, faster.' },
       { gold: 700, mats: { ore: 6, bone: 4 }, text: 'Knights. Militia 30% tougher. More levy again.' },
+      { gold: 2200, mats: { ore: 10, starsteel: 3 }, req: 'ch1', text: 'Militia 45% tougher. In the war: one more army and 15 more soldiers in each.' },
     ] },
   walls: { name: 'Stone walls', desc: 'Stone in place of the palisade, a stronger gate and towers beside it.',
     levels: [
       { gold: 350, mats: { ore: 6 }, text: 'Stone walls. Gate half as strong again. Two gate towers for ballistas.' },
       { gold: 800, mats: { ore: 8, moss: 4 }, text: 'Gate twice as strong. Burning oil scalds anything hitting it.' },
+      { gold: 2400, mats: { ore: 12, starsteel: 3 }, req: 'ch1', text: 'Gate nearly three times as strong. The keep\'s hall a third tougher.' },
     ] },
 };
-const YARD_RATE = [0, 0.5, 0.8];
-const KENNEL_CAP = [2, 4, 8, 12, 16];
+const YARD_RATE = [0, 0.5, 0.8, 1, 1];
+const KENNEL_CAP = [2, 4, 8, 12, 16, 24];
+// Later building levels wait for the story: ch1 = chapter one done (the tower), ch2 = chapter two done.
+const BUILD_REQ = { ch1: 'Opens once chapter one is done.', ch2: 'Opens once chapter two is done.' };
 
 // ---------- Maps ----------
 // Grid: x 0 to 4 across, y 0 (far end) to 7 (entrance).
@@ -749,6 +756,6 @@ const APEX = {
 };
 // Bounties posted on the noticeboard: kill so many of a kind anywhere in that area.
 const BOUNTY_N = [4, 5, 6];
-const WORLD = { EVO3_LVL, APEX, BOUNTY_N, HABITAT, DEX_REWARDS, EVO2_LVL, EVO2, STORY4, ARENA, STORY3, CREATURES, EVO_LVL, EVO_MULT, STANCES, BUILDINGS, YARD_RATE, KENNEL_CAP, MAPS, genMap, EVENTS, STORY2, BOARD };
+const WORLD = { BUILD_REQ, EVO3_LVL, APEX, BOUNTY_N, HABITAT, DEX_REWARDS, EVO2_LVL, EVO2, STORY4, ARENA, STORY3, CREATURES, EVO_LVL, EVO_MULT, STANCES, BUILDINGS, YARD_RATE, KENNEL_CAP, MAPS, genMap, EVENTS, STORY2, BOARD };
 if (typeof module !== 'undefined' && module.exports) module.exports = WORLD; else root.WORLD = WORLD;
 })(this);
