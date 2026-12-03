@@ -358,7 +358,8 @@ E.heroTitle = h => {
   for (const t in h.paths || {}) if ((h.talents[t] || 0) > br) { br = h.talents[t]; best = E.treeTitle(h, t); }
   return best;
 };
-E.grandmasteries = h => Object.keys(h.talents).filter(t => (h.talents[t] || 0) >= D.GM_RANK && h.paths && h.paths[t] != null);
+// Trees with paths reach grandmastery at rank 9 with the path chosen; trees without paths (the Brand) at their last rank.
+E.grandmasteries = h => Object.keys(h.talents).filter(t => D.TREES[t] && (D.TREES[t].paths ? (h.talents[t] || 0) >= D.GM_RANK && h.paths && h.paths[t] != null : (h.talents[t] || 0) >= D.TREES[t].ranks.length));
 E.combosOf = (h, S) => D.COMBOS.filter(c => c.trees.every(t => (h.talents[t] || 0) >= D.COMBO_RANK) && (!S || E.comboOpen(S, c)));
 // Trinity arts open in chapter two, the Fourfold Art in chapter three.
 E.comboOpen = (S, c) => c.trees.length < 3 || E.ch1Done(S);

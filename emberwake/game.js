@@ -725,7 +725,7 @@ SCREENS.party = () => {
         const ranks = all.slice(0, 6).join('') + (path != null ? `<div class="small" style="color:${tr.colour};margin:8px 0 2px">Path of the ${tr.paths[path].name}</div>` + all.slice(6).join('') : '');
         const pathBox = n.path ? `<div class="evochoice"><div class="small" style="color:var(--gold);margin:6px 0 4px">Mastered. Choose the path ${tr.name} takes:</div>
           ${tr.paths.map((pp, k) => `<button class="sm gold evobtn" data-a="choosePath" data-v="${tk}:${k}"><b>${pp.name}</b><span class="small">${pp.desc} Learns ${pp.ranks.filter(x => x.skill).map(x => D.SKILLS[x.skill].name).join(' and ')}.</span></button>`).join('')}</div>`
-          : r >= 4 && path == null ? `<div class="small muted" style="margin-top:6px">At six ranks this tree evolves into ${tr.paths.map(pp => pp.name).join(' or ')}.</div>` : '';
+          : r >= 4 && path == null && tr.paths ? `<div class="small muted" style="margin-top:6px">At six ranks this tree evolves into ${tr.paths.map(pp => pp.name).join(' or ')}.</div>` : '';
         const total = path != null ? 9 : 6, ttl = path != null ? ` <span class="small" style="color:${tr.colour}">${tr.paths[path].name}</span>` : '';
         const btn = n.done ? '<span class="pill good">Mastered</span>' : n.path ? '<span class="pill on">Evolve</span>' : `<button class="sm ${n.ok ? 'gold' : ''}" data-a="learn" data-v="${tk}" ${n.ok ? '' : 'disabled'}>${n.stage && !n.stageOk ? 'Not yet' : h.lvl < n.req ? 'Lv ' + n.req : 'Learn ' + n.cost}</button>`;
         return `<details ${view.open === tk || n.path ? 'open' : ''}><summary><div class="spread">
@@ -758,10 +758,10 @@ SCREENS.party = () => {
 // Going deep pays: rank 6 makes the tree's own moves stronger, rank 9 with a path is grandmastery.
 function masteryLine(h, tk, r, path) {
   const gm = D.GRANDMASTERY[tk]; if (!gm) return '';
-  const adept = r >= D.ADEPT_RANK, grand = r >= D.GM_RANK && path != null;
+  const full = D.TREES[tk].paths ? D.GM_RANK : 6, adept = r >= D.ADEPT_RANK && full > 6, grand = E.grandmasteries(h).includes(tk);
   return `<div class="small" style="margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)">
-    <div class="${adept ? '' : 'muted'}">${adept ? '&#10003;' : '&#9675;'} <b>Adept</b> (rank ${D.ADEPT_RANK}): this tree's moves +${Math.round((D.ADEPT_MULT - 1) * 100)}%.</div>
-    <div class="${grand ? '' : 'muted'}" style="margin-top:3px">${grand ? '&#10003;' : '&#9675;'} <b style="${grand ? 'color:var(--gold)' : ''}">Grandmastery: ${gm.name}</b> (rank ${D.GM_RANK}, path chosen): ${gm.desc}</div></div>`;
+    ${full > 6 ? `<div class="${adept ? '' : 'muted'}">${adept ? '&#10003;' : '&#9675;'} <b>Adept</b> (rank ${D.ADEPT_RANK}): this tree's moves +${Math.round((D.ADEPT_MULT - 1) * 100)}%.</div>` : ''}
+    <div class="${grand ? '' : 'muted'}" style="margin-top:3px">${grand ? '&#10003;' : '&#9675;'} <b style="${grand ? 'color:var(--gold)' : ''}">Grandmastery: ${gm.name}</b> (rank ${full}${full > 6 ? ', path chosen' : ''}): ${gm.desc}</div></div>`;
 }
 // Combo arts this hero has, and the ones within reach (one of the trees already started).
 const TIER_NAME = ['', '', ' II', ' III'];
@@ -1343,7 +1343,7 @@ ACT.learn = v => {
     if (r === D.COMBO_RANK) { for (const c of E.combosOf(h, S).filter(c => c.trees.includes(v))) setTimeout(() => toast(`${c.trees.length > 2 ? 'Trinity' : 'Combo'} art! ${heroName(view.hero)} can now use <b>${D.SKILLS[c.skill].name}</b>.`, 3200), 900);
       if (E.grandOpen(S) && Object.keys(h.talents).filter(t => (h.talents[t] || 0) >= D.COMBO_RANK).length === D.GRAND.trees) setTimeout(() => toast(`Four trees mastered to rank ${D.COMBO_RANK}! ${heroName(view.hero)} learns <b>the Fourfold Art</b>.`, 3600), 1800); }
     if (r === D.ADEPT_RANK && D.GRANDMASTERY[v]) setTimeout(() => toast(`<b>Adept</b>: ${D.TREES[v].name} moves are 12% stronger for ${heroName(view.hero)}.`, 3000), 600);
-    if (r === D.GM_RANK && E.grandmasteries(h).includes(v)) setTimeout(() => toast(`<b>Grandmastery: ${D.GRANDMASTERY[v].name}!</b> ${D.GRANDMASTERY[v].desc}`, 4200), 600);
+    if ((r === D.GM_RANK || (r === 6 && !D.TREES[v].paths)) && E.grandmasteries(h).includes(v)) setTimeout(() => toast(`<b>Grandmastery: ${D.GRANDMASTERY[v].name}!</b> ${D.GRANDMASTERY[v].desc}`, 4200), 600);
     if (r === 6) for (const c of E.combosOf(h, S).filter(c => c.trees.includes(v) && E.comboTier(h, c.skill) === 2)) setTimeout(() => toast(`<b>${D.SKILLS[c.skill].name} II</b>: the combo grows stronger.`, 3000), 1200);
     if (r === 6) setTimeout(() => toast(`${D.TREES[v].name} mastered. Choose the path it takes.`, 3200), 900);
     view.open = v; render();
