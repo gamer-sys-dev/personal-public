@@ -96,20 +96,15 @@ function play(shots, done, opts) {
   let refit = null, offered = false, locked = false;
   const onResize = () => { if (refit) refit(); };
   window.addEventListener('resize', onResize);
-  // Wide shots look best sideways: offer once per cinematic. Android can turn the screen for us; elsewhere, say so.
+  // Cinematics turn sideways by themselves where the phone allows it. Where it can't (iPhone), say so once.
+  setMode('cine', true);
   const offerTurn = () => {
-    if (offered || window.innerWidth > window.innerHeight || orientPref() !== 'portrait') return;
+    if (offered || window.innerWidth > window.innerHeight || !turnPrefs().cine || canLock()) return;
     offered = true;
-    const t = document.createElement('button'); t.className = 'cturn';
-    t.innerHTML = '&#10227; Turn sideways for the full picture';
+    const t = document.createElement('div'); t.className = 'cturn';
+    t.innerHTML = '&#10227; Turn your phone sideways for the full picture';
     el.appendChild(t);
-    const gone = () => { t.classList.add('gone'); setTimeout(() => t.remove(), 500); };
-    setTimeout(gone, 6000);
-    t.addEventListener('click', async ev => {
-      ev.stopPropagation();
-      try { await screen.orientation.lock('landscape'); locked = true; t.textContent = 'Turned. It turns back when this ends.'; setTimeout(gone, 1500); }
-      catch (e) { t.textContent = 'Turn your phone sideways now'; setTimeout(gone, 2500); }
-    });
+    setTimeout(() => { t.classList.add('gone'); setTimeout(() => t.remove(), 500); }, 4000);
   };
   const end = () => {
     if (finished) return; finished = true; clearTimeout(timer); lineTimers.forEach(clearTimeout);
@@ -117,8 +112,9 @@ function play(shots, done, opts) {
     // so the old screen never flashes up in between
     el.style.pointerEvents = 'none';
     window.removeEventListener('resize', onResize);
-    if (locked) applyOrient();
+    mode.cine = false;
     try { done && done(); } catch (e) { console.error(e); }
+    applyOrient();
     el.classList.add('out'); setTimeout(() => { fx.stop(); el.remove(); }, 600);
   };
   const allShown = () => [...txt.querySelectorAll('span')].every(s => s.classList.contains('on'));
@@ -212,35 +208,40 @@ function bossIntro(o, done) {
   return play(shots, done, { noSkip: true });
 }
 
-// How he holds the phone: 'portrait', 'landscape' or 'any'. Stored on its own so it applies before a save loads.
-const ORIENT_KEY = 'emberwake-orient';
-const orientPref = () => { try { return localStorage.getItem(ORIENT_KEY) || 'portrait'; } catch (e) { return 'portrait'; } };
-// Chrome only lets a page turn the screen when it's full screen, or installed with a matching setting.
-// So: try to lock; if that's refused and we have a tap to work with, go full screen and lock again.
-const wantsTurn = () => { const p = orientPref(), t = (screen.orientation && screen.orientation.type) || ''; return p !== 'any' && !t.startsWith(p); };
+// Which way the screen faces. Menus are always upright. Cinematics turn sideways (setting, on by default);
+// battles turn sideways only if he's chosen that (off by default, switch on the battle screen).
+// Chrome only lets a page turn the screen in full screen, so the first turn goes full screen and stays there.
+const TURN_KEY = 'emberwake-turn';
+const turnPrefs = () => { try { return Object.assign({ cine: true, battle: false }, JSON.parse(localStorage.getItem(TURN_KEY) || '{}')); } catch (e) { return { cine: true, battle: false }; } };
+const setTurnPref = (k, v) => { const p = turnPrefs(); p[k] = v; try { localStorage.setItem(TURN_KEY, JSON.stringify(p)); } catch (e) { /* private mode */ } };
+const mode = { cine: false, battle: false };
+const wanted = () => { const p = turnPrefs(); return (mode.cine ? p.cine : mode.battle && p.battle) ? 'landscape' : 'portrait'; };
+const canLock = () => !!(screen.orientation && screen.orientation.lock);
+const facing = () => ((screen.orientation && screen.orientation.type) || (window.innerWidth > window.innerHeight ? 'landscape' : 'portrait'));
+const wantsTurn = () => canLock() && !facing().startsWith(wanted());
 const lockIn = o => Promise.race([screen.orientation.lock(o), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 2000))]);
-async function applyOrient(v) {
-  if (v) { try { localStorage.setItem(ORIENT_KEY, v); } catch (e) { /* private mode */ } }
-  const pref = orientPref();
-  if (!screen.orientation || !screen.orientation.lock) return false;
-  if (pref === 'any') { try { screen.orientation.unlock(); } catch (e) {} return true; }
-  try { await lockIn(pref); return true; } catch (e) { /* needs full screen */ }
+async function applyOrient() {
+  const want = wanted();
+  if (!canLock()) return false;
+  try { await lockIn(want); return true; } catch (e) { /* needs full screen */ }
+  if (want === 'portrait' && !document.fullscreenElement) return true; // the app is upright by default
   const hasTap = !navigator.userActivation || navigator.userActivation.isActive;
   if (hasTap && document.documentElement.requestFullscreen) {
     try {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-      await lockIn(pref); return true;
+      await lockIn(want); return true;
     } catch (e) { /* the phone won't allow it */ }
   }
   return false;
 }
-// Leaving full screen (or the app) drops the lock; the next tap puts it back.
+const setMode = (k, on) => { if (mode[k] === on) return; mode[k] = on; applyOrient(); };
+const orientPref = () => wanted();
+// Leaving the app drops full screen and the lock; the next tap puts the right way back.
 document.addEventListener('pointerdown', () => { if (wantsTurn()) applyOrient(); }, true);
-// Coming back to the game drops full screen, and the phone turns back upright. Say so, and turn again on the next tap.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   setTimeout(() => {
-    if (!wantsTurn() || document.getElementById('turnback')) return;
+    if (!wantsTurn() || wanted() !== 'landscape' || document.getElementById('turnback')) return;
     const b = document.createElement('button'); b.id = 'turnback'; b.className = 'turnback';
     b.innerHTML = '&#10227; Tap to turn sideways again';
     document.body.appendChild(b);
@@ -249,5 +250,5 @@ document.addEventListener('visibilitychange', () => {
     document.addEventListener('pointerdown', function once() { document.removeEventListener('pointerdown', once, true); setTimeout(done, 300); }, true);
   }, 400);
 });
-root.CINE = { play, bossIntro, backdrop, ambient, particles, applyOrient, orientPref };
+root.CINE = { play, bossIntro, backdrop, ambient, particles, applyOrient, orientPref, setMode, turnPrefs, setTurnPref };
 })(this);

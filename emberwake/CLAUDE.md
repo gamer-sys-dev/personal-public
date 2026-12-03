@@ -307,3 +307,10 @@ Player feedback (chapter one): two-tree combos aren't enough; wants combos that 
 
 - W.APEX now covers the eight chapter two and three areas, so each has hunting grounds once cleared: the Marshal's Hound, Cinderjaw (ash hound), the Abbot of the Deep (deep lurker), the Court Rookery (crows), Old Floe (glacier slime, now tameable as a slime), Frostback (hoar boar), the Dean (frost wight), Whitefang (rime hound). New trophy charms for each (data.js, after the chapter one trophies).
 - Later apexes are tougher (E.APEX_LATE: c2 hp x2.2 pow x1.35, c3 hp x2.6 pow x1.45) with a per-beast hp multiplier in APEX (hp) tuned in sim3.js 'tune' so a strong party at boss level +2 wins about half the time. The card says when an apex can't be tamed.
+
+## Orientation, settled (3 December 2026). Supersedes the sideways play notes above.
+
+Player: the turning was annoying, landscape menus meant too much scrolling; landscape suits cutscenes, maybe battles as a switch on the battle screen; the game should set the orientation itself.
+- Menus are always upright (manifest orientation 'portrait'). Cutscenes turn sideways by themselves (CINE.play sets mode cine; turned back when it ends). Battles are upright unless he chooses sideways: a Turn button beside Auto on the battle screen (ACT.bTurn) or Settings, Screen (Cutscenes and Battles, each Sideways or Upright). Prefs in localStorage emberwake-turn {cine: true, battle: false}; CINE.setMode('cine'|'battle', on), wanted(), applyOrient() in cine.js. The old emberwake-orient key and the new-game question are gone.
+- Android needs full screen to turn: the first turn goes full screen and it stays. Leaving the app drops it; the next tap puts the right way back, with a 'Tap to turn sideways again' button only mid-cutscene or mid-battle. iPhone can't be turned by a page: cutscenes show a short 'turn your phone' hint.
+- Tested with a stubbed screen.orientation.lock (headless can't turn): cutscene locks landscape then portrait; battle portrait, Turn locks landscape.

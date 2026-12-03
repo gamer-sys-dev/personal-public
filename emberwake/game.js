@@ -1023,9 +1023,10 @@ SCREENS.bag = () => {
 };
 
 SCREENS.settings = () => `<div class="topbar"><h1>Settings</h1><button class="sm" data-a="keep">Back</button></div>
-  <div class="card"><h2>Screen</h2><div class="row">${[['portrait', 'Upright'], ['landscape', 'Sideways'], ['any', 'Follow the phone']].map(([k, n]) =>
-    `<button class="${CINE.orientPref() === k ? 'gold' : ''}" data-a="orient" data-v="${k}">${n}</button>`).join('')}</div>
-    <p class="muted small">Sideways shows the paintings and cinematics best. Turning is automatic on Android once the game is on your home screen; on an iPhone, turn the phone yourself.</p></div>
+  <div class="card"><h2>Screen</h2><p class="muted small">Menus are always upright.</p>
+    ${[['cine', 'Cutscenes'], ['battle', 'Battles']].map(([k, n]) => `<div class="spread" style="margin-top:8px"><b>${n}</b><div class="row">${[[true, 'Sideways'], [false, 'Upright']].map(([v, l]) =>
+      `<button class="sm ${CINE.turnPrefs()[k] === v ? 'gold' : ''}" data-a="turnPref" data-v="${k}:${v ? 1 : 0}">${l}</button>`).join('')}</div></div>`).join('')}
+    <p class="muted small">Android turns the screen for you (the game goes full screen the first time). On an iPhone, turn the phone yourself.</p></div>
   ${leadHere() ? '<div class="card"><h2>Story</h2><button class="big" data-a="rewatch">Watch the opening again</button></div>' : ''}
   <div class="card"><h2>Battle speed</h2><div class="row">
     <button class="${S.opts.speed !== 2 ? 'gold' : ''}" data-a="speed" data-v="1">Normal</button>
@@ -1233,12 +1234,10 @@ function stageUpWhenFree() {
 ACT.rewatch = async () => { AU.play('dread'); await cine(openingShots()); await cine(walkShots()); AU.play('keep'); render(); };
 ACT.newGame = () => {
   if (load() && !confirm('Start a new game? Your current save will be replaced.')) return;
-  overlay(`<div class="sheet" style="text-align:center"><h2>How will you hold your phone?</h2>
-    <p class="muted">Sideways shows the paintings and cinematics at their best. You can change this any time in Settings.</p>
-    <button class="primary big" data-a="newGo" data-v="landscape">Sideways</button><button class="big" data-a="newGo" data-v="portrait">Upright</button></div>`, 'center');
+  ACT.newGo();
 };
-ACT.newGo = v => {
-  closeOverlay(); CINE.applyOrient(v);
+ACT.newGo = () => {
+  closeOverlay();
   S = E.newGame(); applyLead(); save();
   setTimeout(runOpening, 400);
 };
@@ -1480,10 +1479,10 @@ ACT.evolveGo = v => {
 };
 ACT.music = () => { S.opts.music = S.opts.music === false; AU.set({ music: S.opts.music }); render(); };
 ACT.sfx = () => { S.opts.sfx = S.opts.sfx === false; AU.set({ sfx: S.opts.sfx }); render(); };
-ACT.orient = async v => {
-  const ok = await CINE.applyOrient(v); render();
-  if (!ok && v !== 'any') toast('Your phone wouldn\'t let the game turn the screen. Turn on auto-rotate and turn the phone yourself; the layout follows it.', 5000);
-};
+ACT.turnPref = v => { const [k, on] = v.split(':'); CINE.setTurnPref(k, on === '1'); render(); };
+// The battle screen's own switch: turn this fight (and later ones) sideways or back upright, right now.
+ACT.bTurn = async () => { const on = !CINE.turnPrefs().battle; CINE.setTurnPref('battle', on); const ok = await CINE.applyOrient(); drawCmd();
+  toast(ok ? `Battles ${on ? 'sideways' : 'upright'} from now on. Change it here or in Settings.` : 'Your phone won\'t let the game turn the screen. Turn the phone yourself.', 3000); };
 ACT.speed = v => { S.opts.speed = +v; render(); };
 ACT.shakeOpt = () => { S.opts.shake = S.opts.shake === false; render(); };
 
@@ -2060,6 +2059,7 @@ function startBattleNow(specs, c) {
   if (window.CINE) CINE.ambient(false);
   ctx = c;
   AU.play(c.arena ? 'arena' : (c.boss || c.story) ? 'boss' : 'battle');
+  if (window.CINE) CINE.setMode('battle', true);
   B = new E.Battle(S, specs, { boss: !!c.boss, autoItems: false, tameBonus: c.hunt ? 0.15 : 0, huntMult: c.huntMult || 1, allies: c.allies });
   const bgKey = (E.area(c.area) || {}).bg || c.area;
   const bg = BG[bgKey] || BG.thornwood;
@@ -2319,7 +2319,7 @@ function drawCmd() {
   const el = document.getElementById('cmd');
   if (!el) return;
   const canHold = B && B.heroes.some(h => h.skills && h.skills.includes('tame')) && B.enemies.some(e => e.hp > 0 && e.tpl.tame && !e.isBoss);
-  const autoBtn = (canHold ? `<button class="sm holdbtn ${B.holdBack ? 'on' : ''}" data-a="bHold">Hold back ${B.holdBack ? 'on' : 'off'}</button>` : '') + `<button class="sm autobtn ${S.opts.auto ? 'on' : ''}" data-a="bAuto">Auto ${S.opts.auto ? 'on' : 'off'}</button>`;
+  const autoBtn = (canHold ? `<button class="sm holdbtn ${B.holdBack ? 'on' : ''}" data-a="bHold">Hold back ${B.holdBack ? 'on' : 'off'}</button>` : '') + `<button class="sm turnbtn" data-a="bTurn" title="Turn the screen">&#10227; Turn</button>` + `<button class="sm autobtn ${S.opts.auto ? 'on' : ''}" data-a="bAuto">Auto ${S.opts.auto ? 'on' : 'off'}</button>`;
   if (!pending) { el.innerHTML = `<div class="cmdtop"><span class="muted small">${ctx && ctx.arena ? 'Arena' : B && B.boss ? 'Boss fight' : ''}</span>${surgeHTML()}${autoBtn}</div>`; return; }
   const a = pending.a;
   if (pending.mode === 'main') {
@@ -2420,7 +2420,7 @@ function endBattle() {
     S.flags.pendingEnd = true;
   }
   save();
-  const close = () => { if (FX) { FX.stop(); FX = null; } const b = document.getElementById('battle'); if (b) b.remove(); document.body.style.overflow = ''; B = null; };
+  const close = () => { if (FX) { FX.stop(); FX = null; } const b = document.getElementById('battle'); if (b) b.remove(); document.body.style.overflow = ''; B = null; if (window.CINE) CINE.setMode('battle', false); };
   if (c.custom) { close(); c.custom(res); return; }
   if (c.war) { warBattleEnd(res, c, close); return; }
   if (c.arena) {
