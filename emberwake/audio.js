@@ -133,6 +133,15 @@ T.sad = { bpm: 62, parts: [
   { inst: 'violin', vol: 0.45, legato: 1.05, seq: 'A4:1.5 D5:0.5 F5:2 | F5:1.5 E5:0.5 D5:2 | C5:2 A4:2 | C#5:3 E5:1 | D5:1.5 E5:0.5 F5:1 A5:1 | Bb5:2 A5:1 G5:1 | G5:2 E5:2 | F5:4 | (r:4)x8' },
   { inst: 'piano', vol: 0.5, seq: '(r:4)x8 | D5:1.5 F5:0.5 Bb5:2 | A5:2 F5:1 C5:1 | Bb4:1 D5:1 G5:2 | F5:2 A4:2 | D5:1.5 C5:0.5 Bb4:1 D5:1 | G5:2 F5:1 E5:1 | E5:2 C#5:2 | D5:4' },
 ] };
+// Chapter three, the frozen north: slow and glassy. The Ember theme turned upside down and slowed to a crawl, on flute over harp.
+T.frost = { bpm: 58, parts: [
+  { type: 'pad', inst: 'strings', oct: 3, vol: 0.13, chords: 'Dm Bb Gm A Dm F C Dm Dm Bb Gm A Bb Gm A Dm' },
+  { type: 'pad', inst: 'choir', oct: 3, vol: 0.14, chords: 'Dm Bb Gm A Dm F C Dm Dm Bb Gm A Bb Gm A Dm' },
+  { type: 'arp', inst: 'harp', oct: 4, vol: 0.2, step: 0.5, ring: 2, pattern: [0, 1, 2, 3, 2, 1, 2, 1], chords: 'Dm Bb Gm A Dm F C Dm Dm Bb Gm A Bb Gm A Dm' },
+  { type: 'roots', inst: 'cello', oct: 2, vol: 0.2, rhythm: [4], chords: 'Dm Bb Gm A Dm F C Dm Dm Bb Gm A Bb Gm A Dm' },
+  { inst: 'flute', vol: 0.34, legato: 1.05, seq: 'A5:3 F5:1 | E5:2 D5:2 | r:2 D5:1 E5:1 | F5:2 E5:1 C#5:1 | D5:4 | r:1 A4:1 C5:1 F5:1 | E5:2 G5:2 | F5:1 E5:1 D5:2 | (r:4)x8' },
+  { inst: 'piano', vol: 0.28, seq: '(r:4)x8 | A5:1 r:1 F5:1 r:1 | D5:4 | G5:1 r:1 D5:1 r:1 | E5:2 C#5:2 | F5:1 r:1 D5:1 r:1 | Bb4:4 | A4:1 C#5:1 E5:1 G5:1 | F5:4' },
+] };
 T.dread = { bpm: 66, parts: [
   { type: 'roots', inst: 'bass', oct: 1, vol: 0.45, rhythm: [4], chords: 'Dm Dm Eb Eb Dm Dm Bb A' },
   { type: 'pad', inst: 'choir', oct: 3, vol: 0.3, chords: 'D5 D5 Eb5 Eb5 D5 D5 Bb5 A5' },

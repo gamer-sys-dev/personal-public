@@ -4,7 +4,7 @@
 const D = window.DATA, W = window.WORLD, E = window.ENGINE, SP = window.SPRITES, SG = window.SIEGE, SUI = window.SIEGEUI;
 let stopScene = null;
 const AU = window.AUDIO || { unlock() {}, play() {}, sfx() {}, set() {} };
-const MOOD = { thornwood: 'wood', millroad: 'wood', barrows: 'dark', fenmire: 'dark', tower: 'dark', greyfort_keep: 'dark', kingsbridge_town: 'dark', drowned_temple: 'dark', hollow_court: 'dread', stillwater: 'dark', hoarwood: 'wood', lantern_college: 'dark', still_heart: 'dread' };
+const MOOD = { thornwood: 'wood', millroad: 'wood', barrows: 'dark', fenmire: 'dark', tower: 'dark', greyfort_keep: 'dark', kingsbridge_town: 'dark', drowned_temple: 'dark', hollow_court: 'dread', stillwater: 'frost', hoarwood: 'frost', lantern_college: 'frost', still_heart: 'frost' };
 const DREAD = ['the_raid', 'wren_hollow', 'tower_boss', 'millroad_boss', 'fenmire_out', 'dream_1', 'dream_2', 'tower_in', 'aldric_stair'];
 const SAD = ['end_lighthouse', 'end_hollow_wall', 'gift_reclaimed', 'raid_after', 'wren_dies', 'aldric_holds', 'hale_redeemed', 'hale_ended', 'warden_end_dark', 'wren_banished'];
 document.addEventListener('pointerdown', () => AU.unlock(), { capture: true });
@@ -1958,6 +1958,7 @@ ACT.c3Begin = () => {
   const f = S.flags; f.fate_shared = f.ember_fate === 'shared'; f.fate_kept = f.ember_fate === 'kept'; f.fate_broken = !f.fate_shared && !f.fate_kept;
   save();
   const B = window.ART_BG || {}, a = leadArt(), A = window.ART || {};
+  AU.play('frost');
   const go3 = () => scene('c3_begins', () => { S.flags.c3_on = true; S.shopTier = Math.max(S.shopTier, 5); save(); go('map'); toast('Chapter three. The Stillwater is open on the map.', 3500); });
   if (!window.CINE) { go3(); return; }
   cine([{ bg: A.keep_stage3 || A.keep_stage2 || A.keep_ruined || B.thornwood, bgFilter: 'saturate(.4) brightness(.85)', from: [1.1, 0, 0], to: [1.22, 0, 2], fx: ['snow'], fxo: { density: 1.4 },
