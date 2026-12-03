@@ -199,8 +199,17 @@ E.heroStats = function (S, id) {
   if (wm && wm.stat) for (const k of D.STATS) if (k !== 'crit') st[k] *= 1 + wm.stat;
   for (const k of D.STATS) st[k] = Math.max(k === 'hp' ? 1 : 0, Math.floor(st[k]));
   { const g = E.grandOpen(S) && E.grandArt(h, st); if (g) skills.push(g); }
+  // Grandmastery: trees taken all the way
+  const treeMult = {};
+  for (const tree of Object.keys(h.talents)) {
+    const r = h.talents[tree] || 0; if (r < D.ADEPT_RANK || !D.TREES[tree]) continue;
+    const gm = E.grandmasteries(h).includes(tree) && D.GRANDMASTERY[tree];
+    if (gm) { if (gm.flags) addFlags(gm.flags); if (gm.stats) for (const k in gm.stats) st[k] += gm.stats[k]; }
+    for (const rk of E.treeRanks(h, tree)) if (rk.skill) { const m = gm ? D.GM_MULT : D.ADEPT_MULT; treeMult[rk.skill] = Math.max(treeMult[rk.skill] || 1, m); const ev = h.evolved && h.evolved[rk.skill]; if (ev) treeMult[ev] = treeMult[rk.skill]; }
+  }
   st.maxHp = st.hp; st.maxMp = st.mp; delete st.hp; delete st.mp;
   st.flags = flags; st.skills = skills.map(s => (h.evolved && h.evolved[s]) || s);
+  st.treeMult = treeMult;
   return st;
 };
 
@@ -349,6 +358,7 @@ E.heroTitle = h => {
   for (const t in h.paths || {}) if ((h.talents[t] || 0) > br) { br = h.talents[t]; best = E.treeTitle(h, t); }
   return best;
 };
+E.grandmasteries = h => Object.keys(h.talents).filter(t => (h.talents[t] || 0) >= D.GM_RANK && h.paths && h.paths[t] != null);
 E.combosOf = (h, S) => D.COMBOS.filter(c => c.trees.every(t => (h.talents[t] || 0) >= D.COMBO_RANK) && (!S || E.comboOpen(S, c)));
 // Trinity arts open in chapter two, the Fourfold Art in chapter three.
 E.comboOpen = (S, c) => c.trees.length < 3 || E.ch1Done(S);
@@ -1127,6 +1137,7 @@ class Battle {
       const after = E.masteryLevel(h.mastery[c.id]);
       mult = E.masteryMult(h.mastery[c.id] - 1);
       if (sk.combo) mult *= D.COMBO_TIER_MULT[Math.max(0, E.comboTier(h, c.id) - 1)];
+      if (a.treeMult && a.treeMult[c.id]) mult *= a.treeMult[c.id];
       if (after > before) ev.push({ t: 'mastery', who: a, skill: c.id, lvl: after });
     }
     if (a.isCreature) a.rec.tally[a.stance] = (a.rec.tally[a.stance] || 0) + 1;

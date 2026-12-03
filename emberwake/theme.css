@@ -262,3 +262,6 @@ body.cold #backdrop { filter: blur(5px) brightness(.38) saturate(.25); }
   background: linear-gradient(180deg, rgba(170,210,255,.28), rgba(220,238,255,.18)); mix-blend-mode: screen; }
 .cardart.cold { position:relative; }
 .status-still, .st-still { color:#9fdcff; }
+/* Choice buttons with a description: the description wraps and reads as ordinary text. */
+button.evobtn { white-space:normal; height:auto; }
+button.evobtn .small { font-family:'Alegreya', Georgia, serif; text-transform:none; letter-spacing:0; font-weight:400; white-space:normal; line-height:1.35; }

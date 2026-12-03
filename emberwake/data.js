@@ -988,6 +988,23 @@ const COMBOS = [
   { trees: ['blade', 'fire', 'hunt'], skill: 'burning_volley' },
   { trees: ['guard', 'hunt', 'wild'], skill: 'alphas_call' },
 ];
+// Grandmastery: a tree taken all the way (rank 9, path complete) makes that tree's moves 25% stronger and gives a passive.
+// The payoff for going deep instead of wide.
+const GRANDMASTERY = {
+  blade:  { name: 'Blademaster', desc: 'Blade moves +35%. Strikes back more often.', flags: { counter: 0.15 } },
+  guard:  { name: 'Unbreakable', desc: 'Guard moves +35%. Takes 15% less damage from everything.', flags: { bulwark: 0.15 } },
+  hunt:   { name: 'Apex Hunter', desc: 'Hunt moves +35%. Starts every fight half ready, +8 Speed.', flags: { firstStrike: 1 }, stats: { spd: 8 } },
+  fire:   { name: 'Living Flame', desc: 'Fire moves +35%. Fire damage +15% and often burns.', flags: { boost_fire: 0.15, burnChance: 0.3 } },
+  frost:  { name: 'Heart of Winter', desc: 'Frost moves +35%. Frost damage +20%, cannot be slowed.', flags: { boost_frost: 0.2, immune: ['slow'] } },
+  light:  { name: 'Living Saint', desc: 'Light moves +35%. Healing +30%.', flags: { healBoost: 0.3 } },
+  wild:   { name: 'Pack Alpha', desc: 'Wild moves +35%. Creature damage +30%.', flags: { beastBond: 0.3 } },
+  shadow: { name: 'Nightblade', desc: 'Shadow moves +35%. +12 Critical.', stats: { crit: 12 } },
+  oath:   { name: 'Oathsworn', desc: 'Oath moves +35%. Survives one killing blow every fight.', flags: { undying: 1 } },
+  hex:    { name: 'Hexmother', desc: 'Hex moves +35%. Spells cost 20% less.', flags: { mpCut: 0.2 } },
+  brand:  { name: 'Unbound', desc: 'Brand moves +35%. The brand costs a third less.', flags: { hpCostCut: 0.33 } },
+};
+// A tree at rank 6 (mastered) already makes its own moves 12% stronger; grandmastery takes that to 35%.
+const GM_RANK = 9, GM_MULT = 1.35, ADEPT_RANK = 6, ADEPT_MULT = 1.12;
 // Any four trees at rank 4: the Fourfold Art (steel or spell, by which the hero is stronger in).
 const GRAND = { trees: 4, steel: 'fourfold_steel', spell: 'fourfold_spell' };
 // Combo arts grow: II when every tree in it reaches rank 6, III when every tree in it has a path chosen.
@@ -1091,6 +1108,6 @@ Object.assign(SKILLS, {
   bulwark_roar:   { name: 'Bulwark Roar', type: 'buff', target: 'allies', status: { defUp: 3, resUp: 3 } },
   renewal:        { name: 'Renewal', type: 'heal', power: 0.9, target: 'allies', status: { regen: 3 } },
 });
-const DATA = { GRAND, COMBO_TIER_MULT, RARITY, AFFIXES, BONDS, KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
+const DATA = { ADEPT_RANK, ADEPT_MULT, GRANDMASTERY, GM_RANK, GM_MULT, GRAND, COMBO_TIER_MULT, RARITY, AFFIXES, BONDS, KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
 if (typeof module !== 'undefined' && module.exports) module.exports = DATA; else root.DATA = DATA;
 })(this);

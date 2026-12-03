@@ -730,7 +730,7 @@ SCREENS.party = () => {
         const btn = n.done ? '<span class="pill good">Mastered</span>' : n.path ? '<span class="pill on">Evolve</span>' : `<button class="sm ${n.ok ? 'gold' : ''}" data-a="learn" data-v="${tk}" ${n.ok ? '' : 'disabled'}>${n.stage && !n.stageOk ? 'Not yet' : h.lvl < n.req ? 'Lv ' + n.req : 'Learn ' + n.cost}</button>`;
         return `<details ${view.open === tk || n.path ? 'open' : ''}><summary><div class="spread">
           <div><b style="color:${tr.colour}">${tr.name}</b>${ttl} <span class="dots" style="color:${tr.colour}">${'●'.repeat(Math.min(r, total))}${'○'.repeat(Math.max(0, total - r))}</span><div class="muted small">${tr.desc}</div></div>
-          ${btn}</div></summary>${ranks}${pathBox}</details>`;
+          ${btn}</div></summary>${ranks}${pathBox}${masteryLine(h, tk, r, path)}</details>`;
       }).join('')}
       ${comboList(h)}</div>`;
   } else if (tab === 'gear') {
@@ -755,6 +755,14 @@ SCREENS.party = () => {
   }
   return partyFrame(body, id);
 };
+// Going deep pays: rank 6 makes the tree's own moves stronger, rank 9 with a path is grandmastery.
+function masteryLine(h, tk, r, path) {
+  const gm = D.GRANDMASTERY[tk]; if (!gm) return '';
+  const adept = r >= D.ADEPT_RANK, grand = r >= D.GM_RANK && path != null;
+  return `<div class="small" style="margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)">
+    <div class="${adept ? '' : 'muted'}">${adept ? '&#10003;' : '&#9675;'} <b>Adept</b> (rank ${D.ADEPT_RANK}): this tree's moves +${Math.round((D.ADEPT_MULT - 1) * 100)}%.</div>
+    <div class="${grand ? '' : 'muted'}" style="margin-top:3px">${grand ? '&#10003;' : '&#9675;'} <b style="${grand ? 'color:var(--gold)' : ''}">Grandmastery: ${gm.name}</b> (rank ${D.GM_RANK}, path chosen): ${gm.desc}</div></div>`;
+}
 // Combo arts this hero has, and the ones within reach (one of the trees already started).
 const TIER_NAME = ['', '', ' II', ' III'];
 function comboList(h) {
@@ -1334,6 +1342,8 @@ ACT.learn = v => {
     toast(`${heroName(view.hero)} learned ${rk.skill ? D.SKILLS[rk.skill].name : rk.text}`);
     if (r === D.COMBO_RANK) { for (const c of E.combosOf(h, S).filter(c => c.trees.includes(v))) setTimeout(() => toast(`${c.trees.length > 2 ? 'Trinity' : 'Combo'} art! ${heroName(view.hero)} can now use <b>${D.SKILLS[c.skill].name}</b>.`, 3200), 900);
       if (E.grandOpen(S) && Object.keys(h.talents).filter(t => (h.talents[t] || 0) >= D.COMBO_RANK).length === D.GRAND.trees) setTimeout(() => toast(`Four trees mastered to rank ${D.COMBO_RANK}! ${heroName(view.hero)} learns <b>the Fourfold Art</b>.`, 3600), 1800); }
+    if (r === D.ADEPT_RANK && D.GRANDMASTERY[v]) setTimeout(() => toast(`<b>Adept</b>: ${D.TREES[v].name} moves are 12% stronger for ${heroName(view.hero)}.`, 3000), 600);
+    if (r === D.GM_RANK && E.grandmasteries(h).includes(v)) setTimeout(() => toast(`<b>Grandmastery: ${D.GRANDMASTERY[v].name}!</b> ${D.GRANDMASTERY[v].desc}`, 4200), 600);
     if (r === 6) for (const c of E.combosOf(h, S).filter(c => c.trees.includes(v) && E.comboTier(h, c.skill) === 2)) setTimeout(() => toast(`<b>${D.SKILLS[c.skill].name} II</b>: the combo grows stronger.`, 3000), 1200);
     if (r === 6) setTimeout(() => toast(`${D.TREES[v].name} mastered. Choose the path it takes.`, 3200), 900);
     view.open = v; render();
