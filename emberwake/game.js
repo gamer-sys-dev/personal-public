@@ -1,7 +1,7 @@
 // Emberwake: screens, menus and the battle UI. Rules live in engine.js.
 (function () {
 'use strict';
-const D = window.DATA, W = window.WORLD, E = window.ENGINE, SP = window.SPRITES, SG = window.SIEGE, SUI = window.SIEGEUI;
+const D = window.DATA, W = window.WORLD, E = window.ENGINE, SP = window.SPRITES, RUN = window.RUN, SUI = window.SIEGEUI;
 let stopScene = null;
 const AU = window.AUDIO || { unlock() {}, play() {}, sfx() {}, set() {} };
 const MOOD = { thornwood: 'wood', millroad: 'wood', barrows: 'dark', fenmire: 'dark', tower: 'dark', greyfort_keep: 'dark', kingsbridge_town: 'dark', drowned_temple: 'dark', hollow_court: 'dread', stillwater: 'frost', hoarwood: 'frost', lantern_college: 'frost', still_heart: 'frost' };
@@ -494,9 +494,9 @@ SCREENS.keep = () => {
   const pts = S.roster.some(id => S.heroes[id].points > 0 || E.readyToEvolve(S, id).length || E.pathsReady(S, id).length);
   const bench = S.roster.filter(id => !S.party.includes(id));
   const raid = S.flags.raid ? `<div class="card defend ${S.siege.best ? '' : 'alert'}"><div class="spread"><b class="serif" style="font-size:1.1rem">${S.siege.best ? 'Defend Emberwake' : 'The Hollow are coming!'}</b>
-      <span class="pill on">${S.siege.best >= SG.MAX_NIGHT ? 'All nights held' : 'Night ' + (S.siege.best + 1)}</span></div>
+      <span class="pill on">${S.siege.best >= RUN.MAX_NIGHT ? 'All nights held' : 'Night ' + (S.siege.best + 1)}</span></div>
       <div class="small muted" style="margin-top:4px">${S.siege.best ? `${S.siege.best} night${S.siege.best > 1 ? 's' : ''} held. Each new night pays well the first time.` : 'Rook told them where you are. Man the walls before they arrive.'}</div>
-      <button class="big ${S.siege.best ? 'gold' : 'primary'}" data-a="defend">Man the walls</button></div>` : '';
+      <button class="big ${S.siege.best ? 'gold' : 'primary'}" data-a="defend">Take the road</button></div>` : '';
   const attack = S.areas.barrows && S.areas.barrows.cleared && !S.flags.raid_done ? `<div class="card defend alert"><b class="serif" style="font-size:1.1rem;color:var(--bad)">Emberwake is under attack!</b>
       <div class="small muted" style="margin-top:4px">Morvane's Hand is in the yard. Rest, gear up, then drive them out.</div><button class="primary big" data-a="raid">Drive them out</button></div>` : '';
   return `<div class="topbar"><h1>Emberwake Keep</h1><span class="goldtxt">${S.gold} g</span></div>
@@ -1051,38 +1051,31 @@ SCREENS.settings = () => `<div class="topbar"><h1>Settings</h1><button class="sm
   <div class="card"><h2>Record</h2><p class="muted small">${S.stats.wins} fights won of ${S.stats.battles}. ${S.stats.steps} moves on the map.</p></div>
   <div class="card"><h2>Start again</h2><p class="muted small">Wipes this save.</p><button data-a="wipe" style="border-color:var(--bad);color:var(--bad)">New game</button></div>`;
 
-const FOE_SHORT = t => SG.FOES[t].name;
+// Defend the road: the siege as a runner (runner.js). Night list, what helps, and replays.
 SCREENS.defend = () => {
-  const best = S.siege.best, next = Math.min(SG.MAX_NIGHT, best + 1);
-  const types = n => [...new Set(SG.night(n).flat().map(e => e.t))];
+  const best = S.siege.best, next = Math.min(RUN.MAX_NIGHT, best + 1), b = S.buildings;
   const ms = n => {
-    const m = SG.MILESTONES[n];
+    const m = RUN.MILESTONES[n];
     if (!m) return '';
     return 'First time: ' + [m.gold ? m.gold + ' gold' : '', m.tome ? 'a Tome of Insight' : '', m.gear ? D.GEAR[m.gear].name : '', m.mats ? Object.keys(m.mats).map(k => m.mats[k] + ' ' + D.MATS[k].name).join(', ') : ''].filter(Boolean).join(', ');
   };
-  const troops = ['archer', 'sword', 'spear', 'priest', 'knight', 'ballista'].map(k => {
-    const d = SG.UNITS[k], ok = !d.req || (S.buildings[d.req[0]] || 0) >= d.req[1];
-    return `<div class="spread" style="${ok ? '' : 'opacity:.5'}"><div class="row">${img(d.sprite, 2)}<div><b>${d.name}</b> <span class="muted small">${d.cost} levy</span><div class="small muted">${ok ? d.desc : 'Needs ' + (d.req[0] === 'barracks' ? 'barracks level ' + d.req[1] : 'stone walls')}</div></div></div></div>`;
-  }).join('');
-  const powers = S.party.map(id => `<div class="small"><b>${heroName(id)}: ${SG.POWERS[id].name}</b> <span class="muted">${SG.POWERS[id].desc}</span></div>`).join('');
+  const road = n => { const r = RUN.road(n), host = r[r.length - 1]; return `${r.filter(x => x.type === 'squad').length} squads on the road, a host of ${host.m}${host.captain ? ' and a captain' : ''}`; };
+  const powers = S.party.filter(id => RUN.POWERS[id]).map(id => `<div class="small"><b>${heroName(id)}: ${RUN.POWERS[id].name}</b> <span class="muted">${RUN.POWERS[id].desc}</span></div>`).join('');
   const stars = n => '★'.repeat(S.siege.stars[n] || 0) + '☆'.repeat(3 - (S.siege.stars[n] || 0));
   const past = [];
   for (let n = best; n >= 1; n--) past.push(`<div class="spread"><span>Night ${n} <span style="color:var(--gold)">${stars(n)}</span></span><button class="sm" data-a="night" data-v="${n}">Replay</button></div>`);
-  return `<div class="topbar"><h1>Defend Emberwake</h1><button class="sm" data-a="keep">Back</button></div>
-    <p class="muted">The Hollow come at night. Spend levy on soldiers, place your heroes and use their powers. Tap your soldiers to select them and tap the ground to send them where they're needed. Hold until dawn. The keep falls if its hall is broken.</p>
-    ${best < SG.MAX_NIGHT ? `<div class="card defend alert"><div class="spread"><b class="serif" style="font-size:1.15rem">Night ${next}</b><span class="pill bad">${SG.night(next).length} waves</span></div>
-      <div class="small muted" style="margin-top:4px">Expect: ${types(next).map(FOE_SHORT).join(', ')}.</div>
+  return `<div class="topbar"><h1>Defend the road</h1><button class="sm" data-a="keep">Back</button></div>
+    <p class="muted">The Hollow come up the road at night. March out to meet them. Drag to steer through the gates: blue ones help, red ones cost men. Your archers shoot what's ahead and your heroes' powers are buttons. Beat the host at the end before it reaches the gate.</p>
+    ${best < RUN.MAX_NIGHT ? `<div class="card defend alert"><div class="spread"><b class="serif" style="font-size:1.15rem">Night ${next}</b><span class="pill bad">${RUN.road(next).length - 1} rows</span></div>
+      <div class="small muted" style="margin-top:4px">Expect ${road(next)}.</div>
       <div class="small" style="margin-top:4px;color:var(--gold)">${ms(next) || 'Gold, iron and shadow shards.'}</div>
-      <button class="primary big" data-a="night" data-v="${next}">Man the walls</button></div>` : '<div class="card">Every night held. Emberwake stands. Replay any night for more stars and materials.</div>'}
-    ${best >= 1 ? `<div class="card defend"><div class="spread"><b class="serif" style="font-size:1.1rem">Your castle</b><span class="pill">${SG.castle(S).pieces.length} pieces</span></div>
-      <div class="small muted" style="margin-top:4px">Lay out walls, towers, moats, stakes, killing pits and pitch ditches in front of the gate, and braziers and mangonels in the yard. The Hollow have to go round what you build, or smash through it. Anything broken is rebuilt for the next night.</div>
-      <button class="big gold" data-a="fortify">Fortify the castle</button></div>` : ''}
-    <div class="card"><h2>Your defences</h2>
-      <div class="small">Gate ${Math.round(700 * [1, 1.5, 2.1][S.buildings.walls || 0])} · ${S.buildings.walls ? 'Stone walls' : 'Wooden palisade'}${S.buildings.walls >= 2 ? ' with burning oil' : ''} · Barracks ${S.buildings.barracks ? 'level ' + S.buildings.barracks : 'not built'}</div>
-      <div class="list" style="margin-top:6px">${troops}</div>
-      <h3>Hero powers</h3>${powers}<p class="muted small">Heroes fight at the strength they have in your party, so levels and gear count here too. Change who goes from Party, Line-up.</p>
+      <button class="primary big" data-a="night" data-v="${next}">Take the road</button></div>` : '<div class="card">Every night held. Emberwake stands. Replay any night for more stars and materials.</div>'}
+    <div class="card"><h2>What you march with</h2>
+      <div class="small">Men: <b>${10 + 6 * (b.barracks || 0)}</b> to start${b.barracks ? `, ${Math.round(15 * b.barracks)}% tougher (barracks)` : ' (build barracks for more)'}. Gate: <b>${Math.round(100 * [1, 1.5, 2.1, 2.8][b.walls || 0])}</b>${b.walls ? ' (stone walls)' : ' (build walls to strengthen it)'}. ${(b.yard || 0) >= 2 ? 'Four boons to choose from (training yard).' : 'Three boons to choose from; a training yard at level 2 offers a fourth.'}</div>
+      <div class="small muted" style="margin-top:4px">Your heroes' levels make every man fight harder, so training counts here too.</div>
+      <h3>Hero powers</h3>${powers}<p class="muted small">The three heroes in your party bring their powers. Change who goes from Party, Line-up.</p>
       <button class="sm" data-a="board">Build barracks and walls</button></div>
-    ${past.length ? `<div class="card"><h2>Nights held</h2><div class="list">${past.join('')}</div><p class="muted small">Replays pay less gold but still give iron and shards.</p></div>` : ''}`;
+    ${past.length ? `<div class="card"><h2>Nights held</h2><div class="list">${past.join('')}</div><p class="muted small">Three stars: hold, keep the gate untouched, and finish with at least four in ten of the most men you had. Replays pay less gold but still give iron and shards.</p></div>` : ''}`;
 };
 
 SCREENS.market = () => {
@@ -1270,29 +1263,26 @@ ACT.continue = () => {
 ACT.keep = () => go('keep');
 ACT.raid = () => startRaid();
 ACT.defend = () => go('defend');
-ACT.fortify = () => {
-  if (stopScene) { stopScene(); stopScene = null; }
-  SUI.runFortify(S, () => { save(); go('defend'); });
-};
 ACT.night = v => {
   const n = +v;
   if (stopScene) { stopScene(); stopScene = null; }
-  SUI.runSiege(S, n, r => siegeOver(r));
+  AU.play('siege');
+  RUN.play(S, n, {}, r => { AU.play('keep'); siegeOver(r); });
 };
 function siegeOver(r) {
   if (r.result === 'retreat') { go('defend'); return; }
   if (r.result === 'lost') {
     save(); go('defend');
-    overlay(`<div class="sheet" style="text-align:center"><h2>Emberwake falls</h2><p>The Hollow break into the hall. The survivors drive them out at dawn with pitchforks and fire, but it was close.</p>
-      <p class="muted">Nothing is lost. Level up your heroes, build the barracks and walls, then try Night ${r.n} again.</p>
+    overlay(`<div class="sheet" style="text-align:center"><h2>The road is lost</h2><p>The Hollow break through. The survivors drive them off at dawn with pitchforks and fire, but it was close.</p>
+      <p class="muted">Nothing is lost. Pick your gates more carefully, level up your heroes and build the barracks and walls, then try Night ${r.n} again.</p>
       <button class="primary big" data-a="closeOv">Back</button></div>`, 'center');
     return;
   }
-  const out = SG.reward(S, r.n, r.stars);
+  const out = RUN.reward(S, E, r.n, r.stars);
   save(); go('defend');
   overlay(`<div class="sheet" style="text-align:center"><h2>Dawn! Night ${r.n} held</h2>
     <div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div>
-    <p class="muted small">${r.kills} Hollow fell. ${r.lost ? r.lost + ' of your soldiers died.' : 'Not one soldier lost.'} ${r.stars < 3 ? 'Keep the gate intact and the hall unharmed for three stars.' : ''}</p>
+    <p class="muted small">${r.kills} Hollow fell. ${r.lost ? r.lost + ' of your men fell.' : 'Not one man lost.'} ${r.stars < 3 ? 'For three stars keep the gate untouched and finish with at least four in ten of the most men you had.' : ''}</p>
     <p><b class="goldtxt">${out.got.join(', ')}</b></p>${out.text ? `<p>${out.text}</p>` : ''}
     <button class="primary big" data-a="siegeDone">Continue</button></div>`, 'center');
   ACT.siegeDone = () => {
@@ -1829,7 +1819,7 @@ function dayReport(rep, then) {
   overlay(`<div class="sheet levelup"><h2>Day ${rep.day} ends</h2>
     ${rep.lines.map(l => `<p class="small" style="${l.cls === 'bad' ? 'color:#ffb0a0' : l.cls === 'good' ? 'color:var(--good)' : l.cls === 'warn' ? 'color:var(--gold)' : ''}">${l.t}</p>`).join('') || '<p class="muted">A quiet night.</p>'}
     ${rep.battles.map(battleCard).join('')}<p class="small muted">Income: ${Object.keys(inc).map(k => `${inc[k]} ${k === 'gold' || k === 'levy' ? k : D.MATS[k].name}`).join(', ')}</p>
-    <button class="primary big" data-a="repOk">${rep.siege ? 'Man the walls!' : 'Continue'}</button></div>`, 'center');
+    <button class="primary big" data-a="repOk">${rep.siege ? 'Meet them on the road!' : 'Continue'}</button></div>`, 'center');
   ACT.repOk = () => { closeOverlay(); then(); setTimeout(storyBeat, 200); };
 }
 // Fight a war battle yourself: the party, plus the army's companies acting on their own, against Hollow companies.
@@ -1855,10 +1845,12 @@ function warBattleEnd(res, c, close) {
 // The Hollow reached Emberwake: a siege night at a strength to match the army.
 function warSiege(rep) {
   const n = WAR.siegeNight(rep.siege.power);
-  SUI.runSiege(S, n, r => {
+  AU.play('siege');
+  RUN.play(S, n, { war: true, title: 'The Hollow march on Emberwake', sub: `A Hollow army is on the road to the keep (as hard as night ${n}). Choose one thing, then meet it.`, seed: 500 + (S.war ? S.war.day : 0) }, r => {
+    AU.play('keep');
     const won = r.result === 'won', lost = WAR.siegeResult(S, rep.siege.hid, won);
     E.restParty(S); save();
-    overlay(`<div class="sheet" style="text-align:center"><h2>${won ? 'Emberwake holds' : 'They broke in'}</h2><p>${won ? 'The Hollow column breaks on your walls and scatters into the dark.' : `They burned the stores before the survivors drove them off. Lost ${lost} gold and half the levy.`}</p>
+    overlay(`<div class="sheet" style="text-align:center"><h2>${won ? 'Emberwake holds' : 'They broke in'}</h2><p>${won ? 'Your column meets theirs on the road and breaks it. What\'s left scatters into the dark.' : `They burned the stores before the survivors drove them off. Lost ${lost} gold and half the levy.`}</p>
       <button class="primary big" data-a="closeOv">Back to the keep</button></div>`, 'center');
     go('keep');
   });

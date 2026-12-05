@@ -85,17 +85,17 @@ const BUILDINGS = {
       { gold: 1800, mats: { ore: 10, moss: 6, shard: 4 }, text: 'Room for 16 creatures.' },
       { gold: 3000, mats: { pelt: 10, starsteel: 3, moss: 6 }, req: 'ch1', text: 'Room for 24 creatures. Creatures in kennels earn full XP.' },
     ] },
-  barracks: { name: 'Barracks', desc: 'Drills the militia and trains new kinds of soldier for the defence of the keep.',
+  barracks: { name: 'Barracks', desc: 'Drills the militia: more men march out to meet the Hollow, and they fight harder.',
     levels: [
-      { gold: 300, mats: { ore: 4 }, text: 'Spearmen and priests. Militia 15% tougher. More levy, faster.' },
-      { gold: 700, mats: { ore: 6, bone: 4 }, text: 'Knights. Militia 30% tougher. More levy again.' },
-      { gold: 2200, mats: { ore: 10, starsteel: 3 }, req: 'ch1', text: 'Militia 45% tougher. In the war: one more army and 15 more soldiers in each.' },
+      { gold: 300, mats: { ore: 4 }, text: 'Six more men march out on the road, every man 15% tougher. Spearmen and priests can be chosen as boons.' },
+      { gold: 700, mats: { ore: 6, bone: 4 }, text: 'Six more men again, 30% tougher. Knights can be chosen as a boon.' },
+      { gold: 2200, mats: { ore: 10, starsteel: 3 }, req: 'ch1', text: 'Six more men again, 45% tougher. In the war: one more army and 15 more soldiers in each.' },
     ] },
-  walls: { name: 'Stone walls', desc: 'Stone in place of the palisade, a stronger gate and towers beside it.',
+  walls: { name: 'Stone walls', desc: 'Stone in place of the palisade: a gate that holds if the host gets past your column.',
     levels: [
-      { gold: 350, mats: { ore: 6 }, text: 'Stone walls. Gate half as strong again. Two gate towers for ballistas.' },
-      { gold: 800, mats: { ore: 8, moss: 4 }, text: 'Gate twice as strong. Burning oil scalds anything hitting it.' },
-      { gold: 2400, mats: { ore: 12, starsteel: 3 }, req: 'ch1', text: 'Gate nearly three times as strong. The keep\'s hall a third tougher.' },
+      { gold: 350, mats: { ore: 6 }, text: 'Stone walls: the gate is half as strong again when the host reaches it. Burning oil can be chosen as a boon.' },
+      { gold: 800, mats: { ore: 8, moss: 4 }, text: 'The gate is twice as strong.' },
+      { gold: 2400, mats: { ore: 12, starsteel: 3 }, req: 'ch1', text: 'The gate is nearly three times as strong.' },
     ] },
 };
 const YARD_RATE = [0, 0.5, 0.8, 1, 1];
