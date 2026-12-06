@@ -334,3 +334,10 @@ Player asked to replace the siege entirely with the kind of game in mobile ads: 
 - War: warSiege plays RUN.play with war: true (no retreat, title 'The Hollow march on Emberwake'), night from WAR.siegeNight; result to WAR.siegeResult as before.
 - Balance (scratchpad simrun.js; perfect bot / bot wrong 3 in 10): level 7 with nothing built holds nights 1 to 5, fails from 8; level 13 with barracks 2 and walls 2 holds to 12 with perfect steering; level 26 with level 3 buildings holds all. Night 10 is a wall without upgrades.
 - Art: Hollow use the painted soldier and hound, the captain the Hand; your men are drawn in code (blue). Later: painted militia, more gate kinds, obstacles, more boons.
+
+## Battlefield layout rebuilt (6 December 2026)
+
+Player screenshots: sideways arena battles had heroes cut off at the bottom (Isolde's hat poking up), a giant foe in the top corner and empty space; upright had a squashed field and dead space below the commands.
+- layoutField in game.js now places every fighter in code (absolute, .field.lay) instead of the old CSS grids and --ph heights. BG_FLOOR gives where the floor starts in each painting (fraction of height). The painting is drawn at a size that leaves enough floor for the screen shape (44% of the field upright, 50% sideways), anchored to the bottom; rows never start above 40% down. Each side stands in 1 to 3 rows (back row higher and 22% smaller, drawn behind), sized to fit its half of the width and the floor; bosses 1.35x to 1.5x, creatures 0.8x, ART_FOE scale respected. Names, bars and statuses sit above heads (column-reverse). Re-lays on resize and rotation. ART_BG_ZOOM is no longer used.
+- Upright, the painted field is clamp(46vh, 100dvh - 380px, 66vh) tall so the commands panel isn't left with dead space.
+- Checked (scratchpad layouttest.js) on Pixel 7 upright and sideways: arena three foes, arena single boss, the Warden, four Thornwood beasts, the Provost. Everyone visible, standing on the floor, nobody cut off.

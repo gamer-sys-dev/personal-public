@@ -285,3 +285,16 @@ button.evobtn .small { font-family:'Alegreya', Georgia, serif; text-transform:no
 #run .runcard b { font-family:'Cinzel', serif; color:#f3d9a0; font-size:1rem; }
 #run .runcard span { font-family:'Alegreya', Georgia, serif; text-transform:none; letter-spacing:0; font-size:.95rem; }
 #run .runback { margin-top:4px; }
+
+/* Battlefield laid out in code (layoutField in game.js): each side's fighters are placed absolutely on the painting's floor. */
+#battle .field.lay .foes, #battle .field.lay .friends { position:absolute; inset:0; top:0; bottom:0; left:0; right:0; width:auto; display:block; }
+#battle .field.lay .unit { position:absolute; margin:0; translate:none; }
+#battle .field.lay .unit .spr img.paint { max-width:none; object-fit:contain; object-position:50% 100%; }
+#battle .field.lay .bgimg { object-position:50% 100%; }
+/* Upright: the field takes what the panels leave, within limits, so there's no dead space under the commands. */
+@media (orientation: portrait) {
+  #battle .field.painted { height:clamp(46vh, calc(100dvh - 380px), 66vh); }
+}
+/* Names, health bars and statuses sit above heads, so the back row's never hide behind the front row. */
+#battle .field.lay .unit { flex-direction:column-reverse; }
+#battle .field.lay .unit .sts { min-height:0; }

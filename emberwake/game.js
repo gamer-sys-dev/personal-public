@@ -2070,8 +2070,8 @@ function startBattleNow(specs, c) {
   const el = document.createElement('div');
   el.id = 'battle';
   const cold = (E.area(c.area) || {}).cold && !ABG[c.area];
-  el.innerHTML = `<div class="field${artBg ? ' painted' : ''}${cold ? ' cold' : ''}"><div class="sky" style="background:linear-gradient(180deg,${bg[0]},${bg[1]})"></div>
-    <div class="ground" style="background:linear-gradient(180deg,${bg[2]},${bg[3]})"></div><canvas class="bgc" id="bgc"></canvas>${artBg ? `<img class="bgimg" src="${artBg}" alt=""${(window.ART_BG_ZOOM || {})[c.area] ? ` style="transform:scale(${ART_BG_ZOOM[c.area]});transform-origin:50% 100%"` : ''}>` : ''}${cold ? '<div class="frostveil"></div>' : ''}
+  el.innerHTML = `<div class="field lay${artBg ? ' painted' : ''}${cold ? ' cold' : ''}" data-floor="${artBg ? (BG_FLOOR[ABG[c.area] ? c.area : bgKey] || 0.62) : 0.45}"><div class="sky" style="background:linear-gradient(180deg,${bg[0]},${bg[1]})"></div>
+    <div class="ground" style="background:linear-gradient(180deg,${bg[2]},${bg[3]})"></div><canvas class="bgc" id="bgc"></canvas>${artBg ? `<img class="bgimg" src="${artBg}" alt="">` : ''}${cold ? '<div class="frostveil"></div>' : ''}
     <div class="foes" id="foes"></div><div class="friends" id="friends"></div><div class="banner" id="banner"></div></div>
     <div class="pbars" id="pbars"></div><div class="cmd" id="cmd"></div>`;
   document.body.appendChild(el);
@@ -2111,22 +2111,54 @@ function drawUnits() {
   const live = B.enemies.filter(e => e.hp > 0);
   foes.className = 'foes' + (live.length === 1 ? ' one' : '');
   foes.innerHTML = live.map(unitHTML).join('');
-  // painted enemies: a lone foe fills the space, otherwise they share it by rows (name and health bar take ~30px each)
-  const frows = live.length === 1 ? 1 : Math.ceil(live.length / 2);
-  foes.style.setProperty('--ph', Math.max(60, Math.min(live.length === 1 ? 120 : 105, foes.clientHeight / frows - 34)) + 'px');
-  const fr = document.getElementById('friends'); fr.classList.toggle('many', B.heroes.length > 5); fr.innerHTML = B.heroes.map(unitHTML).join('');
-  // painted figures share the column's height with everyone else in it
-  const painted = fr.parentNode.classList.contains('painted');
-  const rows = painted || B.heroes.length > 5 ? Math.ceil(B.heroes.length / 2) : B.heroes.length;
-  // painted rows overlap a little, like a party standing in depth
-  fr.style.setProperty('--ph', Math.max(60, Math.min(painted ? 115 : 110, fr.clientHeight / rows * (painted ? 0.92 : 0.9))) + 'px');
-  // ordinary enemies never stand taller than the heroes (bosses scale up from this in CSS)
-  if (painted) {
-    const hp = parseFloat(fr.style.getPropertyValue('--ph')), fp = parseFloat(foes.style.getPropertyValue('--ph')) || hp;
-    foes.style.setProperty('--ph', Math.min(fp, hp * (live.length === 1 ? 1.1 : 1)) + 'px');
-  }
+  const fr = document.getElementById('friends'); fr.innerHTML = B.heroes.map(unitHTML).join('');
+  layoutField();
   refreshUnits();
 }
+// Where the floor starts in each battle painting (fraction of its height, measured by eye). Everyone stands between there and the bottom.
+const BG_FLOOR = { thornwood: 0.62, millroad: 0.6, barrows: 0.62, fenmire: 0.62, tower: 0.72, arena: 0.7, greyfort_keep: 0.72, kingsbridge_town: 0.68,
+  drowned_temple: 0.75, hollow_court: 0.68, stillwater: 0.64, hoarwood: 0.75, lantern_college: 0.78, still_heart: 0.7 };
+// Lays the battlefield out for whatever shape the screen is: the painting is zoomed (from the bottom) until there's enough floor,
+// then each side stands in rows on that floor, back row smaller, sized so nobody overlaps or leaves the field.
+function layoutField() {
+  const f = document.querySelector('#battle .field'); if (!f || !B) return;
+  const W = f.clientWidth, H = f.clientHeight; if (!W || !H) return;
+  const F = +f.dataset.floor || 0.45, im = f.querySelector('.bgimg');
+  let floorY = H * F;
+  if (im) {
+    const minBand = H * (W > H ? 0.5 : 0.44);
+    let k = Math.max(W / 1200, H / 1200);
+    if (1200 * k * (1 - F) < minBand) k = minBand / (1200 * (1 - F));
+    const sz = 1200 * k;
+    Object.assign(im.style, { width: sz + 'px', height: sz + 'px', left: (W - sz) / 2 + 'px', top: (H - sz) + 'px', right: 'auto', bottom: 'auto', objectFit: 'fill' });
+    floorY = H - sz * (1 - F);
+  }
+  // rows never start higher than 40% down, however much floor the painting shows
+  floorY = Math.max(floorY, H * 0.4);
+  const band = H - floorY;
+  const side = (units, x0, x1, toward) => {
+    const n = units.length; if (!n) return;
+    const rows = n <= 2 ? 1 : n <= 6 ? 2 : 3, per = Math.ceil(n / rows);
+    const hBase = Math.max(46, Math.min(band * 0.85, H * 0.46, (x1 - x0) * W / per / 0.62));
+    units.forEach((a, idx) => {
+      const r = Math.floor(idx / per), depth = rows === 1 ? 1 : 1 - r / (rows - 1); // 1 = front
+      const inRow = Math.min(per, n - r * per), i = idx % per;
+      const yFront = H - Math.max(band * 0.06, 10), yBack = floorY + band * 0.3;
+      const y = yBack + (yFront - yBack) * depth, s = 0.78 + 0.22 * depth;
+      const x = (x0 + (x1 - x0) * ((i + 0.5) / inRow)) * W + toward * (depth - 0.5) * 0.06 * W;
+      const u = document.getElementById('u-' + a.key); if (!u) return;
+      const ar = artOf(a), pic = u.querySelector('img.paint');
+      let h = hBase * s * (ar && ar.scale ? ar.scale : 1) * (a.isCreature ? 0.8 : 1) * (a.isBoss && pic ? (n === 1 ? 1.35 : 1.5) : 1);
+      h = Math.min(h, y - 40);
+      if (pic) { pic.style.height = h + 'px'; pic.style.maxWidth = 'none'; }
+      const sh = pic ? h : (u.querySelector('.spr').offsetHeight || 60), w = Math.max(70, (pic ? h : sh) * 0.9);
+      Object.assign(u.style, { left: (x - w / 2) + 'px', top: 'auto', bottom: (H - y) + 'px', width: w + 'px', zIndex: 2 + Math.round(depth * 3) });
+    });
+  };
+  side(B.enemies.filter(e => e.hp > 0), 0.02, 0.47, 1);
+  side(B.heroes, 0.55, 0.98, -1);
+}
+window.addEventListener('resize', () => { if (B && document.getElementById('battle')) layoutField(); });
 const restPose = (a, art) => art.hurt && a.hp > 0 && a.hp < a.maxHp * 0.3 ? art.hurt : art.idle;
 function refreshUnits() {
   for (const a of B.all()) {
