@@ -2136,24 +2136,41 @@ function layoutField() {
   // rows never start higher than 40% down, however much floor the painting shows
   floorY = Math.max(floorY, H * 0.4);
   const band = H - floorY;
-  const side = (units, x0, x1, toward) => {
-    const n = units.length; if (!n) return;
-    const rows = n <= 2 ? 1 : n <= 6 ? 2 : 3, per = Math.ceil(n / rows);
-    const hBase = Math.max(46, Math.min(band * 0.85, H * 0.46, (x1 - x0) * W / per / 0.62));
-    units.forEach((a, idx) => {
-      const r = Math.floor(idx / per), depth = rows === 1 ? 1 : 1 - r / (rows - 1); // 1 = front
-      const inRow = Math.min(per, n - r * per), i = idx % per;
-      const yFront = H - Math.max(band * 0.06, 10), yBack = floorY + band * 0.3;
+  // one row of fighters at a given depth (1 = front, 0 = back)
+  const placeRow = (list, depth, x0, x1, toward, hBase) => {
+    list.forEach((a, i) => {
+      const inRow = list.length, yFront = H - Math.max(band * 0.06, 10), yBack = floorY + band * 0.3;
       const y = yBack + (yFront - yBack) * depth, s = 0.78 + 0.22 * depth;
       const x = (x0 + (x1 - x0) * ((i + 0.5) / inRow)) * W + toward * (depth - 0.5) * 0.06 * W;
       const u = document.getElementById('u-' + a.key); if (!u) return;
       const ar = artOf(a), pic = u.querySelector('img.paint');
-      let h = hBase * s * (ar && ar.scale ? ar.scale : 1) * (a.isCreature ? 0.8 : 1) * (a.isBoss && pic ? (n === 1 ? 1.35 : 1.5) : 1);
+      let h = hBase * s * (ar && ar.scale ? ar.scale : 1) * (a.isCreature ? 0.8 : 1) * (a.isBoss && pic ? 1.45 : 1);
       h = Math.min(h, y - 40);
-      if (pic) { pic.style.height = h + 'px'; pic.style.maxWidth = 'none'; }
-      const sh = pic ? h : (u.querySelector('.spr').offsetHeight || 60), w = Math.max(70, (pic ? h : sh) * 0.9);
-      Object.assign(u.style, { left: (x - w / 2) + 'px', top: 'auto', bottom: (H - y) + 'px', width: w + 'px', zIndex: 2 + Math.round(depth * 3) });
+      // the painting's real shape: wide figures (bosses, beasts) must still fit the room they have
+      const asp = pic && pic.naturalWidth ? pic.naturalWidth / pic.naturalHeight : 0.75, room = (x1 - x0) * W / inRow * (inRow === 1 ? 1.1 : 1.05);
+      if (pic && h * asp > room) h = room / asp;
+      if (pic) { pic.style.height = h + 'px'; pic.style.maxWidth = 'none'; if (!pic.naturalWidth && !pic.dataset.relay) { pic.dataset.relay = 1; pic.addEventListener('load', layoutField, { once: true }); } }
+      const iw = pic ? h * asp : (u.querySelector('.spr').offsetWidth || 60), w = Math.max(70, iw);
+      const cx = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x));
+      Object.assign(u.style, { left: (cx - w / 2) + 'px', top: 'auto', bottom: (H - y) + 'px', width: w + 'px', zIndex: 2 + Math.round(depth * 3) });
     });
+  };
+  const side = (units, x0, x1, toward) => {
+    const n = units.length; if (!n) return;
+    const bosses = units.filter(a => a.isBoss), rest = units.filter(a => !a.isBoss);
+    // a boss stands alone at the front with the whole side to itself; its guards stand behind
+    if (bosses.length && rest.length) {
+      const hB = Math.max(46, Math.min(band * 0.85, H * 0.46));
+      // boss on the outer side, guards towards the middle and a step back, so names and bodies don't stack
+      const outer = toward > 0, span = x1 - x0, bx0 = outer ? x0 : x0 + span * 0.38, bx1 = outer ? x0 + span * 0.62 : x1;
+      const gx0 = outer ? x0 + span * 0.5 : x0, gx1 = outer ? x1 : x0 + span * 0.5;
+      placeRow(rest, 0.35, gx0, gx1, toward, Math.max(46, Math.min(band * 0.85, H * 0.46, (gx1 - gx0) * W / rest.length / 0.62)));
+      placeRow(bosses, 1, bx0, bx1, toward, hB);
+      return;
+    }
+    const rows = n <= 2 ? 1 : n <= 6 ? 2 : 3, per = Math.ceil(n / rows);
+    const hBase = Math.max(46, Math.min(band * 0.85, H * 0.46, (x1 - x0) * W / per / 0.62));
+    for (let r = 0; r < rows; r++) placeRow(units.slice(r * per, r * per + per), rows === 1 ? 1 : r / (rows - 1), x0, x1, toward, hBase);
   };
   side(B.enemies.filter(e => e.hp > 0), 0.02, 0.47, 1);
   side(B.heroes, 0.55, 0.98, -1);
