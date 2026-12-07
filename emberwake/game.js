@@ -115,6 +115,7 @@ function trustLine(id) {
   return `<div class="small" style="margin:4px 0 8px"><div class="spread"><span>Trust in ${esc(leadName())}</span><b style="color:${col}">${lv}</b></div>
     <div class="bar" style="margin-top:3px"><i style="width:${(t + 100) / 2}%;background:${col}"></i></div>
     <div class="muted" style="margin-top:3px">${b ? `Fights ${Math.round(b * 100)}% harder beside him.` : 'Trust grows through what you choose, the fights you share and what you say at camp.'}</div>
+    ${E.bond(S, id) ? `<div style="margin-top:3px"><b style="color:var(--gold)">${BOND_WORD[E.bond(S, id)]}:</b> <span class="muted">${{ kin: 'takes a killing blow meant for him, once a fight.', love: 'both 8% stronger when they fight side by side.', rival: 'both +8 critical when they fight side by side.' }[E.bond(S, id)]}</span></div>` : ''}${E.refuses(S, id) ? '<div style="margin-top:3px;color:var(--bad)">Won\'t fight beside him. Make it right from the keep.</div>' : ''}
     ${D.BONDS[id] ? `<div style="margin-top:3px">${t >= E.BOND_TRUST ? '<b style="color:var(--gold)">Bond art:</b>' : '<span class="muted">At Trusting:</span>'} <b>${D.SKILLS[D.BONDS[id]].name}</b> <span class="muted">${D.SKILLS[D.BONDS[id]].desc}</span></div>` : ''}</div>`;
 }
 // ---------- Camps: make camp, then choose who to sit with (talks.js) ----------
@@ -122,9 +123,10 @@ function campSheet(healed) {
   if (!leadHere() || !window.TALKS) { return; }
   const others = S.roster.filter(id => id !== 'hero' && TALKS[id]);
   const row = id => {
-    const inParty = S.party.includes(id), nt = E.nextTalk(S, id), done = (S.talked || {})[id], lv = E.trustLevel(S, id);
+    const inParty = S.party.includes(id), nt = E.nextTalk(S, id), done = (S.talked || {})[id], lv = E.trustLevel(S, id) + (E.bond(S, id) ? ' · ' + BOND_WORD[E.bond(S, id)] : '');
     let state, btn = '';
-    if (!inParty) state = nt && !nt.locked ? '<span style="color:var(--gold)">Has something to say. Bring them along to hear it.</span>' : 'Not with you.';
+    if (E.refuses(S, id)) state = '<span style="color:var(--bad)">Won\'t sit with him. Make it right from the keep.</span>';
+    else if (!inParty) state = nt && !nt.locked ? '<span style="color:var(--gold)">Has something to say. Bring them along to hear it.</span>' : 'Not with you.';
     else if (done) state = 'You\'ve talked tonight. Rest at the keep and they\'ll talk again.';
     else if (!nt) state = 'Nothing new to say for now.';
     else if (nt.locked) state = 'Not ready to talk about more yet. ' + talkHint(id, nt.talk.need);
@@ -138,6 +140,7 @@ function campSheet(healed) {
     <button class="big" data-a="closeOv">Break camp</button></div>`, 'center');
   void o;
 }
+const BOND_WORD = { kin: 'Family', love: 'Together', rival: 'Rivals' };
 function talkHint(id, n) {
   if (!n) return '';
   if (n.area && !(S.areas[n.area] && S.areas[n.area].cleared)) return `(Later in the story.)`;
@@ -150,7 +153,7 @@ ACT.campTalk = id => {
   S.talked = S.talked || {}; S.talked[id] = true;
   const key = 'talk_' + t.id;
   t.choices.forEach((c, i) => { dynScenes[key + '_r' + i] = (c.reply || []).concat(c.note ? [['', '\u2726 ' + c.note]] : []); });
-  STX.CHOICES[key] = { lines: t.lines, prompt: t.prompt, choices: t.choices.map((c, i) => Object.assign({}, c, { scene: key + '_r' + i })) };
+  STX.CHOICES[key] = { lines: t.lines, prompt: t.prompt, choices: t.choices.map((c, i) => Object.assign({}, c, { scene: key + '_r' + i, bondHero: id })) };
   save();
   scene(key, () => { render(); campSheet(null); });
 };
@@ -164,7 +167,14 @@ function leadCampTalk() {
   E.addTrust(S, { [id]: 8 });
   scene('leadcamp_' + id, render);
 }
+// Anyone pushed too far stops fighting beside him until he makes it right.
+function checkRefusals() {
+  if (!S || !leadHere()) return;
+  const out = E.enforceRefusals(S);
+  for (const id of out) setTimeout(() => toast(`<b>${heroName(id)} won't fight beside ${esc(leadName())} any more.</b> Make it right from the keep.`, 4200), 1800);
+}
 function trustToast(delta) {
+  setTimeout(checkRefusals, 50);
   const parts = Object.keys(delta).filter(id => S.roster.includes(id) && delta[id]).map(id => `${heroName(id)} ${delta[id] > 0 ? 'trusts you more' : 'trusts you less'}`);
   for (const id in delta) if (D.BONDS[id] && delta[id] > 0 && E.trust(S, id) >= E.BOND_TRUST && E.trust(S, id) - delta[id] < E.BOND_TRUST)
     parts.push(`Bond art with ${heroName(id)}: <b>${D.SKILLS[D.BONDS[id]].name}</b>`);
@@ -369,7 +379,8 @@ function vn(lines, then, choice) {
 // Choices that only open once something is true (see story_lead.js).
 const choiceMet = need => need === 'isolde_bound' ? leadHere() && S.roster.includes('isolde') && E.trust(S, 'isolde') >= E.BOUND_TRUST
   : need === 'hearths' ? leadHere() && S.roster.filter(id => id !== 'hero' && E.trust(S, id) >= E.BOND_TRUST).length >= 4
-  : need === 'fate_kept' ? !!S.flags.fate_kept : true;
+  : need === 'fate_kept' ? !!S.flags.fate_kept
+  : need.startsWith('love:') ? E.canLove(S, need.slice(5)) : true;
 function choiceScene(key, then) {
   const ch = STX.CHOICES[key], add = leadHere() && window.LEAD_ADD && LEAD_ADD[key];
   const lines = (add ? (add.before || []).concat(ch.lines, add.after || []) : ch.lines).filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]);
@@ -381,6 +392,14 @@ function choiceScene(key, then) {
     if (c.trust) { E.addTrust(S, c.trust); trustToast(c.trust); }
     if (c.spark) { S.spark = S.spark || {}; for (const k in c.spark) S.spark[k] = (S.spark[k] || 0) + c.spark[k]; }
     if (c.tone) { S.manner = S.manner || {}; S.manner[c.tone] = (S.manner[c.tone] || 0) + 1; }
+    // someone he's with notices him flirting with someone else
+    const pt = E.partner(S);
+    if (pt && c.spark && Object.keys(c.spark).some(k => k !== pt && c.spark[k] > 0)) { E.addTrust(S, { [pt]: -6 }); setTimeout(() => toast(`${heroName(pt)} noticed. She's not pleased.`, 2800), 1400); }
+    if (c.bond && c.bondHero) {
+      const hurt = E.setBond(S, c.bondHero, c.bond);
+      const word = { kin: 'family', love: 'together', rival: 'rivals' }[c.bond];
+      setTimeout(() => toast(`${heroName(c.bondHero)} and ${esc(leadName())}: <b>${word}</b>.${hurt.length ? ' ' + hurt.map(heroName).join(' and ') + (hurt.length > 1 ? ' are' : ' is') + ' hurt by it.' : ''}`, 3600), 600);
+    }
     save();
     const after = () => { save(); if (c.scene) scene(c.scene, then); else if (then) then(); };
     if (c.act) STORY_ACTS[c.act](after, then); else after();
@@ -497,6 +516,32 @@ function duelCheck() {
   else if (L.hp <= L.maxHp * 0.3 || L.hp <= 0) { ctx_duelWon = false; L.hp = Math.max(1, L.hp); B.over = true; B.won = false; banner(leadName() + ' is broken'); }
 }
 // Side quests offered by heroes who trust him enough.
+// Making it right with someone who won't fight beside him: a fight together where they're from, then a talk.
+function mendCard() {
+  if (!leadHere() || !window.MEND) return '';
+  const list = S.roster.filter(id => E.refuses(S, id) && MEND[id]);
+  if (!list.length) return '';
+  return `<div class="card defend alert"><b class="serif" style="font-size:1.05rem;color:var(--bad)">Someone won't fight beside you</b>
+    ${list.map(id => `<div class="spread" style="margin-top:8px"><div class="grow"><b>${heroName(id)}</b><div class="small muted">${['isolde', 'bram'].includes(id) ? 'The story can\'t go on without them. ' : ''}Go and find them, fight beside them once, and talk.</div></div>
+      <button class="sm gold" data-a="mend" data-v="${id}">Make it right</button></div>`).join('')}</div>`;
+}
+ACT.mend = id => {
+  const q = window.LEAD_QUESTS && LEAD_QUESTS[id], area = q ? q.area : 'thornwood', foes = q ? q.foes : ['wolf', 'wolf', 'wolf'];
+  S.mending = id;
+  if (!S.party.includes(id)) { const i = S.party.length < 3 ? S.party.length : S.party.length - 1; S.party[i] = id; }
+  dynScenes['mend_in_' + id] = [['', `${heroName(id)} has gone off alone to ${E.area(area).name}. ${esc(leadName())} goes after them, and finds them in trouble.`]];
+  dynScenes['mend_out_' + id] = MEND[id];
+  sceneBgOverride = (window.ART_BG || {})[area];
+  scene('mend_in_' + id, () => {
+    sceneBgOverride = null;
+    const L = Math.round(S.party.reduce((n, p) => n + S.heroes[p].lvl, 0) / S.party.length);
+    startBattle(foes.map(t => ({ t, lvl: L })), { area, story: true, onWin: () => {
+      E.mend(S, id); save();
+      sceneBgOverride = (window.ART_BG || {})[area];
+      scene('mend_out_' + id, () => { sceneBgOverride = null; go('keep'); toast(`${heroName(id)} will fight beside him again.`, 3000); });
+    } });
+  });
+};
 function leadQuestCard() {
   if (!leadHere() || !window.LEAD_QUESTS) return '';
   const gone = S.flags.gone || [];
@@ -539,12 +584,12 @@ SCREENS.keep = () => {
   const bench = S.roster.filter(id => !S.party.includes(id));
   const raid = S.flags.raid ? `<div class="card defend ${S.siege.best ? '' : 'alert'}"><div class="spread"><b class="serif" style="font-size:1.1rem">${S.siege.best ? 'Defend Emberwake' : 'The Hollow are coming!'}</b>
       <span class="pill on">${S.siege.best >= RUN.MAX_NIGHT ? 'All nights held' : 'Night ' + (S.siege.best + 1)}</span></div>
-      <div class="small muted" style="margin-top:4px">${S.siege.best ? `${S.siege.best} night${S.siege.best > 1 ? 's' : ''} held. Each new night pays well the first time.` : 'Rook told them where you are. Man the walls before they arrive.'}</div>
+      <div class="small muted" style="margin-top:4px">${S.siege.best ? `${S.siege.best} night${S.siege.best > 1 ? 's' : ''} held. Each new night pays well the first time.` : 'Rook told them where you are. Meet them on the road before they reach the gate.'}</div>
       <button class="big ${S.siege.best ? 'gold' : 'primary'}" data-a="defend">Take the road</button></div>` : '';
   const attack = S.areas.barrows && S.areas.barrows.cleared && !S.flags.raid_done ? `<div class="card defend alert"><b class="serif" style="font-size:1.1rem;color:var(--bad)">Emberwake is under attack!</b>
       <div class="small muted" style="margin-top:4px">Morvane's Hand is in the yard. Rest, gear up, then drive them out.</div><button class="primary big" data-a="raid">Drive them out</button></div>` : '';
   return `<div class="topbar"><h1>Emberwake Keep</h1><span class="goldtxt">${S.gold} g</span></div>
-    ${keepArt()}${c3Card()}${leadQuestCard()}${attack}${warCard()}${raid}
+    ${keepArt()}${c3Card()}${mendCard()}${leadQuestCard()}${attack}${warCard()}${raid}
     <p class="muted">${S.buildings.yard || S.buildings.kennels ? 'The keep is waking up. ' + [S.buildings.yard ? 'A training yard' : '', S.buildings.kennels ? 'kennels' : ''].filter(Boolean).join(' and ') + ' where there was rubble.' : 'A ruined keep on the hill. Half a roof, a cold forge and some bedrolls.'}</p>
     <div class="card"><div class="small muted">Next</div>${objective()}</div>
     ${bountyCard()}
@@ -1298,7 +1343,7 @@ function boot(obj) {
   if (!S.opts) S.opts = { speed: 1 };
   // first-version war saves: named squads become companies. Never let a failed upgrade stop the game loading.
   if (S.war && WAR) { try { WAR.upgrade(S); } catch (e) { console.error(e); } }
-  E.clampParty(S); applyLead(); save();
+  E.clampParty(S); if (S.roster.includes('hero')) E.enforceRefusals(S); applyLead(); save();
 }
 ACT.continue = () => {
   const old = load();
@@ -1392,10 +1437,11 @@ ACT.learn = v => {
 ACT.slot = v => { view.slot = v || null; render(); };
 ACT.equip = v => { E.equip(S, view.hero, view.slot, v === 'none' ? null : +v); view.slot = null; render(); };
 ACT.swapIn = v => {
+  if (E.refuses(S, v)) { toast(`${heroName(v)} won't fight beside ${esc(leadName())}. Make it right from the keep first.`, 3200); return; }
   overlay(`<div class="sheet"><h2>Bring in ${heroName(v)} for</h2>${S.party.filter(id => !D.HEROES[id].lead).map(id => `<button class="big" data-a="swapDo" data-v="${v}:${id}">${heroName(id)}</button>`).join('')}<button class="link" data-a="closeOv">Cancel</button></div>`);
 };
 ACT.swapOut = v => {
-  const bench = S.roster.filter(id => !S.party.includes(id));
+  const bench = S.roster.filter(id => !S.party.includes(id) && !E.refuses(S, id));
   overlay(`<div class="sheet"><h2>Swap ${heroName(v)} for</h2>${bench.map(id => `<button class="big" data-a="swapDo" data-v="${id}:${v}">${heroName(id)}</button>`).join('')}<button class="link" data-a="closeOv">Cancel</button></div>`);
 };
 ACT.swapDo = v => {
@@ -1706,6 +1752,8 @@ ACT.apex = () => {
 };
 ACT.boss = () => {
   const id = view.id, a = E.area(id);
+  const need = ['isolde', 'bram'].find(h => E.refuses(S, h));
+  if (need && leadHere()) { areaMsg(`You can't face what's here without ${heroName(need)}, and ${heroName(need)} won't fight beside ${esc(leadName())}. Make it right from the keep first.`); return; }
   const specs = E.bossSpecs(a, S);
   if (id === 'tower' && S.flags.warden_secret) specs[0].hpx = 0.82;
   const el = a.c2 ? learnedEl() : null;

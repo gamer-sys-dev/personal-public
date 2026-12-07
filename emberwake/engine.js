@@ -36,8 +36,36 @@ E.TRUST_START = { bram: 25, wren: -30, isolde: 10, hesk: 0, dace: 5, aldric: -10
 E.trust = (S, id) => (S.trust && S.trust[id] != null) ? S.trust[id] : (E.TRUST_START[id] || 0);
 E.addTrust = function (S, delta) {
   S.trust = S.trust || {};
-  for (const id in delta) S.trust[id] = Math.max(-100, Math.min(100, E.trust(S, id) + delta[id]));
+  // people who love Bram give the man Bram calls brother the benefit of the doubt
+  const warm = E.bond(S, 'bram') === 'kin' ? 1.2 : 1;
+  for (const id in delta) S.trust[id] = Math.max(-100, Math.min(100, E.trust(S, id) + (delta[id] > 0 && id !== 'bram' ? Math.round(delta[id] * warm) : delta[id])));
 };
+// Bonds (phase two): what a relationship becomes at Trusting. kin takes a killing blow for him once a fight,
+// love (one only) makes them both stronger side by side, rival sharpens them both. S.bonds[id] = kind.
+E.bond = (S, id) => (S.bonds || {})[id] || null;
+E.partner = S => Object.keys(S.bonds || {}).find(id => S.bonds[id] === 'love') || null;
+E.ROMANCE = ['isolde', 'wren', 'hesk', 'morwen'];
+E.SPARK_LOVE = 5;
+E.canLove = (S, id) => E.ROMANCE.includes(id) && ((S.spark || {})[id] || 0) >= E.SPARK_LOVE && (!E.partner(S) || E.partner(S) === id);
+// Sets a bond. Choosing love hurts anyone else who'd hoped; returns who.
+E.setBond = function (S, id, kind) {
+  S.bonds = S.bonds || {}; S.bonds[id] = kind;
+  const hurt = [];
+  if (kind === 'love') for (const o of E.ROMANCE) if (o !== id && S.roster.includes(o) && ((S.spark || {})[o] || 0) >= 3) { E.addTrust(S, { [o]: -12 }); hurt.push(o); }
+  return hurt;
+};
+// Below this, a hero won't fight beside him until he makes it right (E.mend).
+E.REFUSE = -50;
+E.refuses = (S, id) => id !== 'hero' && S.roster.includes(id) && E.trust(S, id) <= E.REFUSE && S.mending !== id;
+// Takes anyone who refuses out of the party and fills the gap from the bench. Returns who left.
+E.enforceRefusals = function (S) {
+  const out = S.party.filter(id => E.refuses(S, id));
+  if (!out.length) return out;
+  S.party = S.party.filter(id => !out.includes(id));
+  for (const id of S.roster) if (S.party.length < 3 && !S.party.includes(id) && !E.refuses(S, id) && !(S.flags.gone || []).includes(id)) S.party.push(id);
+  return out;
+};
+E.mend = function (S, id) { S.trust[id] = Math.max(E.trust(S, id), 10); S.mended = S.mended || {}; S.mended[id] = (S.mended[id] || 0) + 1; S.mending = null; };
 E.BOND_TRUST = 60;
 // Camp talks (talks.js): the next unheard talk for a hero, if it's open. They wait for trust and the story, and never expire.
 E.talkNeedMet = (S, n) => {
@@ -62,6 +90,8 @@ E.TRUST_LEVELS = [[-40, 'Hostile'], [0, 'Wary'], [30, 'Neutral'], [60, 'Trusting
 // Each level starts at its number: below -40 Hostile, -40 Wary, 30 Neutral, 60 Trusting, 85 Loyal, 100 Bound.
 E.trustLevel = (S, id) => { const t = E.trust(S, id); return t >= 100 ? 'Bound' : t >= 85 ? 'Loyal' : t >= 60 ? 'Trusting' : t >= 30 ? 'Neutral' : t >= -40 ? 'Wary' : 'Hostile'; };
 E.trustBonus = (S, id) => { const t = E.trust(S, id); return t >= 85 ? 0.12 : t >= 60 ? 0.08 : t >= 30 ? 0.04 : 0; };
+// Bond effects when both are fighting: love +8% strength and magic for both, rival +8 critical for both.
+E.bondWith = (S, id) => { const lead = S.party && S.party.includes('hero'); if (!lead) return null; if (id === 'hero') return null; return S.party.includes(id) ? E.bond(S, id) : null; };
 // Fighting side by side wears suspicion down, slowly, up to a point. The rest has to be earned.
 E.battleTrust = function (S) {
   if (!S.party.includes('hero')) return;
@@ -213,6 +243,12 @@ E.heroStats = function (S, id) {
   if (def.lead) for (const p of S.party || []) if (D.BONDS[p] && E.trust(S, p) >= E.BOND_TRUST) skills.push(D.BONDS[p]);
   // Fighting beside him: heroes who trust him hit harder
   else if (S.party && S.party.includes('hero') && S.party.includes(id)) { const b = E.trustBonus(S, id); if (b) { st.str *= 1 + b; st.mag *= 1 + b; } }
+  // Bonds in the party: love and rivalry work both ways
+  if (S.party && S.party.includes('hero') && S.party.includes(id)) {
+    const kinds = def.lead ? S.party.filter(p => p !== 'hero').map(p => E.bond(S, p)) : [E.bond(S, id)];
+    if (kinds.includes('love')) { st.str *= 1.08; st.mag *= 1.08; }
+    if (kinds.includes('rival')) st.crit += 8;
+  }
   // War: forts held raise every hero's stats
   const wm = E.warMods ? E.warMods(S) : null;
   if (wm && wm.stat) for (const k of D.STATS) if (k !== 'crit') st[k] *= 1 + wm.stat;
@@ -1034,6 +1070,12 @@ class Battle {
   }
   hit(a, t, sk, mult, ev, noCounter) {
     if (t.hp <= 0) return;
+    // a sworn brother or sister throws themselves in front of a blow that would kill him, once a fight
+    if (t.id === 'hero' && a.side === 'e' && !this.kinUsed && this.S.bonds) {
+      const est = this.calc(a, t, sk, mult).n;
+      const kin = est >= t.hp && this.alive(this.heroes).find(h => h !== t && !h.isCreature && !h.isCompany && this.S.bonds[h.id] === 'kin');
+      if (kin) { this.kinUsed = true; ev.push({ t: 'say', text: kin.name + ' throws themselves in front of the blow!' }); t = kin; }
+    }
     // A black mirror sends magic back at whoever cast it.
     if (t.mirror && sk.type === 'mag' && a.side === 'h') {
       const r = this.calc(a, a, sk, mult), n = Math.max(1, Math.round(r.n * 0.6));

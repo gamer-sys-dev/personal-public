@@ -671,4 +671,133 @@ root.TALKS = {
 };
 // Who the lead can be: his manner across all talks, counted by tone.
 root.TONE_NAMES = { warm: 'warm', blunt: 'blunt', crude: 'foul-mouthed', charm: 'charming', awkward: 'awkward', cold: 'guarded' };
+// ---------------- Bond moments: at Trusting, after a hero's five talks, the bond becomes something. ----------------
+// bond: kin (they'd take a killing blow for him), love (one only; others who cared notice), rival (respect through friction).
+// need 'love:id' greys the romance choice out unless the spark is there and he isn't with someone else.
+const BOND_MOMENTS = {
+  bram: { id: 'bram_bond', title: 'Ashby steel',
+    lines: [
+      ['', 'Bram has been at the forge half the night. He comes back to the fire with something wrapped in sacking.'],
+      ['bram', 'Da taught me you only make one of these for someone. A blade with the Ashby mark on it. It means you\'re ours. Family.'],
+      ['bram', 'Or I can melt it down for horseshoes and we never mention it. Your call.'],
+    ],
+    prompt: 'What does {name} say?',
+    choices: [
+      { label: 'Take the blade. "Brothers, then. Whatever comes."', tone: 'warm', bond: 'kin', trust: { bram: 10, isolde: 3, wren: 3 },
+        reply: [['bram', 'Whatever comes.'], ['', 'They grip forearms over the fire. It feels like an oath, because it is one.']],
+        note: 'Brothers in arms. Bram will take a killing blow meant for {name}, once a fight. People who love Bram warm to {name} faster now.' },
+      { label: '"Melt it down. I\'ll earn mine the hard way. Bet I outfight you at the tower."', tone: 'blunt', bond: 'rival', trust: { bram: 6 },
+        reply: [['bram', 'Ha! You\'re on. Loser buys the ale for a year.'], ['hero', 'There\'s no ale.'], ['bram', 'Then we\'ll have to win the war first, won\'t we.']],
+        note: 'Rivals, the friendly kind. Side by side they both hit harder and more often find the gap.' },
+    ] },
+  wren: { id: 'wren_bond', title: 'What this is',
+    lines: [
+      ['wren', 'Right. I\'m going to say something and you\'re not allowed to laugh.'],
+      ['wren', 'I don\'t know what this is. You and me. I\'ve spent so long waiting for you to be the bastard I thought you were that I didn\'t notice when I stopped.'],
+      ['wren', 'So. What is it?'],
+    ],
+    prompt: 'What does {name} tell her?',
+    choices: [
+      { label: 'Kiss her.', tone: 'charm', bond: 'love', need: 'love:wren', locked: 'There isn\'t that spark between them. Or {name} is with someone else.', trust: { wren: 12 },
+        reply: [['wren', '...Right.'], ['wren', 'Right. Good. That\'s settled, then.'], ['', 'She kisses him back, harder, and then thumps him in the arm for good measure.']],
+        note: 'Wren and {name} are together. Fighting side by side, they\'re stronger. Anyone else who hoped for him will feel it.' },
+      { label: '"You\'re my mate, Wren. The best I\'ve got. That\'s what it is."', tone: 'warm', bond: 'kin', trust: { wren: 8 },
+        reply: [['wren', 'Mate.'], ['wren', 'Yeah. Alright. I can do mate.'], ['', 'If she\'s disappointed, she hides it well.']],
+        note: 'Wren is family now. She\'ll take a killing blow meant for him, once a fight.' },
+      { label: '"It\'s a contest. And I\'m winning."', tone: 'blunt', bond: 'rival', trust: { wren: 6 },
+        reply: [['wren', 'In your dreams, branded boy.'], ['', 'She\'s grinning. They both are.']],
+        note: 'Rivals. Side by side they both hit harder and find the gaps more often.' },
+    ] },
+  isolde: { id: 'iso_bond', title: 'Two lights',
+    lines: [
+      ['', 'Isolde holds the stone out in her open palm. It\'s warm. For the first time since the night of the cart, it\'s properly warm.'],
+      ['isolde', 'It does this when you\'re near. Only when you\'re near.'],
+      ['isolde', 'I keep telling myself that\'s all it is. The stone. Not me.'],
+    ],
+    prompt: 'What does {name} say?',
+    choices: [
+      { label: 'Close her hand over the stone, and hold it. "It\'s not just the stone."', tone: 'charm', bond: 'love', need: 'love:isolde', locked: 'There isn\'t that spark between them. Or {name} is with someone else.', trust: { isolde: 12 },
+        reply: [['isolde', 'No.'], ['isolde', 'No, it isn\'t, is it.'], ['', 'The stone and the brand burn together, steady and quiet, like a hearth.']],
+        note: 'Isolde and {name} are together. Fighting side by side, they\'re stronger. This will matter more than either of them knows.' },
+      { label: '"Whatever it is, we face it together. You\'re my family now."', tone: 'warm', bond: 'kin', trust: { isolde: 8, bram: 2 },
+        reply: [['isolde', 'Family.'], ['isolde', 'I\'d like that. I think I need that more.']],
+        note: 'Isolde is family. She\'ll take a killing blow meant for him, once a fight.' },
+      { label: '"Then let\'s find out whose fire\'s stronger."', tone: 'blunt', bond: 'rival', trust: { isolde: 5 },
+        reply: [['isolde', 'Mine. Obviously.'], ['hero', 'We\'ll see.']],
+        note: 'Rivals in the fire. Side by side they both hit harder and find the gaps more often.' },
+    ] },
+  hesk: { id: 'hesk_bond', title: 'The pack',
+    lines: [
+      ['hesk', 'The cub\'s full grown. She\'d die for you. You know that?'],
+      ['hesk', 'I\'ve been wondering what I\'d do. If it came to it.'],
+    ],
+    prompt: 'What does {name} say?',
+    choices: [
+      { label: 'Take her hand. "Then don\'t wonder. Stay with me."', tone: 'charm', bond: 'love', need: 'love:hesk', locked: 'There isn\'t that spark between them. Or {name} is with someone else.', trust: { hesk: 12 },
+        reply: [['hesk', '...'], ['hesk', 'I don\'t do this. I haven\'t done this in ten years.'], ['', 'She doesn\'t let go of his hand.']],
+        note: 'Hesk and {name} are together. Fighting side by side, they\'re stronger. Others who hoped will notice.' },
+      { label: '"Same as her. That\'s what pack does."', tone: 'warm', bond: 'kin', trust: { hesk: 8 },
+        reply: [['hesk', 'That\'s what pack does.']],
+        note: 'Pack. Hesk will take a killing blow meant for him, once a fight.' },
+      { label: '"You\'d run. You\'re too clever to die for anyone."', tone: 'blunt', bond: 'rival', trust: { hesk: 5 },
+        reply: [['hesk', 'Hm. Prove you\'re worth staying for, then.']],
+        note: 'Rivals. Side by side they both hit harder and find the gaps more often.' },
+    ] },
+  dace: { id: 'dace_bond', title: 'Partners',
+    lines: [
+      ['dace', 'I\'ve been thinking. After all this. If we live. You and me, a cart, a different town every month.'],
+      ['dace', 'Best thieves in the north. What d\'you say?'],
+    ],
+    prompt: 'What does {name} say?',
+    choices: [
+      { label: '"Partners. For life, you daft sod."', tone: 'warm', bond: 'kin', trust: { dace: 10 },
+        reply: [['dace', 'For life. Bloody hell. Who\'d have thought.']],
+        note: 'Brothers in crime. Dace will take a killing blow meant for {name}, once a fight.' },
+      { label: '"Second best. I\'m the best."', tone: 'charm', bond: 'rival', trust: { dace: 7 },
+        reply: [['dace', 'Oh, it\'s ON.']],
+        note: 'Rivals. Side by side they both hit harder and find the gaps more often.' },
+    ] },
+  aldric: { id: 'ald_bond', title: 'Knighted',
+    lines: [
+      ['', 'Aldric draws his sword. In the firelight the blade is clearer than his hand.'],
+      ['aldric', 'I have no king left to ask. I will have to presume. Kneel, if you would.'],
+    ],
+    prompt: 'What does {name} do?',
+    choices: [
+      { label: 'Kneel.', tone: 'warm', bond: 'kin', trust: { aldric: 12 },
+        reply: [['aldric', 'Rise, then. Brother of the order. The last one, and the first.']],
+        note: 'Sworn brothers. Aldric will take a killing blow meant for {name}, once a fight.' },
+      { label: '"I don\'t kneel. Not since the gaol. Fight me for it instead."', tone: 'blunt', bond: 'rival', trust: { aldric: 7 },
+        reply: [['aldric', 'Ha. Then we will spar at dawn, and you will kneel after.'], ['hero', 'We\'ll see.']],
+        note: 'Rivals. Side by side they both hit harder and find the gaps more often.' },
+    ] },
+  morwen: { id: 'mor_bond', title: 'The witch\'s price',
+    lines: [
+      ['morwen', 'I said I\'d collect. A kiss, a secret or a year. Time to choose.'],
+      ['morwen', 'Choose carefully. Witches remember.'],
+    ],
+    prompt: 'What does {name} give her?',
+    choices: [
+      { label: 'The kiss.', tone: 'charm', bond: 'love', need: 'love:morwen', locked: 'There isn\'t that spark between them. Or {name} is with someone else.', trust: { morwen: 12 },
+        reply: [['morwen', 'Well.'], ['morwen', 'That\'s me paid. With interest.']],
+        note: 'Morwen and {name} are together. Fighting side by side, they\'re stronger. Others who hoped will notice.' },
+      { label: 'A secret: the one about his mother he\'s never said.', tone: 'warm', bond: 'kin', trust: { morwen: 9 },
+        reply: [['', 'He tells her. She listens without a word, and then puts her forehead to his.'], ['morwen', 'Kept. I\'ll keep it forever.']],
+        note: 'Bound by a secret. Morwen will take a killing blow meant for him, once a fight.' },
+      { label: '"A year? Take two. I\'ve got plenty." He grins.', tone: 'blunt', bond: 'rival', trust: { morwen: 5 },
+        reply: [['morwen', 'Cheeky. I\'ll take none, and you\'ll owe me forever.']],
+        note: 'Rivals of a sort. Side by side they both hit harder and find the gaps more often.' },
+    ] },
+};
+for (const id in BOND_MOMENTS) root.TALKS[id].push(Object.assign({ need: { trust: 60 }, bondMoment: true }, BOND_MOMENTS[id]));
+// Making it right with someone who won't fight beside him any more. A fight together, then this.
+root.MEND = {
+  bram: [['bram', 'I said things. So did you.'], ['hero', 'I did. I\'m sorry.'], ['bram', 'Yeah. Me too. Come here, you idiot.']],
+  wren: [['wren', 'You came after me. After what I said.'], ['hero', 'Told you. Every time.'], ['wren', '...Don\'t make me cry in front of Dace.']],
+  isolde: [['isolde', 'I needed you to come. I didn\'t know how to ask.'], ['hero', 'You don\'t have to ask. Not me.']],
+  hesk: [['hesk', 'The cub missed you.'], ['hero', 'Just the cub?'], ['hesk', 'Don\'t push it.']],
+  dace: [['dace', 'Thought I\'d walked out on you for good.'], ['hero', 'You came back.'], ['dace', 'Turns out you\'re the only honest man I know. Annoying.']],
+  aldric: [['aldric', 'I spoke in anger. That is not the order\'s way.'], ['hero', 'Neither was mine.'], ['aldric', 'Then we stand together again.']],
+  morwen: [['morwen', 'I cursed you, you know. Only a little one.'], ['hero', 'I noticed. Lift it?'], ['morwen', 'Already did. Missed you.']],
+};
 })(this);

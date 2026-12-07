@@ -354,3 +354,13 @@ Player: hadn't noticed any camps; the lead never seemed to talk to anyone; wants
 - Fix: E.trustLevel named one band too high (33 showed Trusting). Now each level starts at its number: -40 Wary, 30 Neutral, 60 Trusting, 85 Loyal, 100 Bound.
 - Answer buttons in conversations use the text font, not the heading capitals.
 - Tested (scratchpad camptest.js): save past Fenmire, walk to the Thornwood camp, sheet lists Bram and Wren ready and Isolde on the bench, talk plays, trust and manner saved, Bram then shows talked tonight. No errors.
+
+## Relationships, phase two: bonds, romance, jealousy, walking out (7 December 2026)
+
+Player: phase one talks are great, keep going.
+- Bond moments (talks.js BOND_MOMENTS, a sixth talk per hero, need trust 60, after the five): the relationship becomes kin, love or rival (choice c.bond, applied to c.bondHero by choiceScene via E.setBond; S.bonds[id]). Bram, Dace and Aldric: kin or rival. Isolde, Wren, Hesk, Morwen: love, kin or rival; love needs need 'love:id' (E.canLove: spark 5+ and not with someone else), shown greyed with the reason otherwise.
+- Effects: kin takes a killing blow meant for him once a fight (Battle.hit redirects to the kin hero, 'throws themselves in front of the blow'); kin with Bram makes every other hero's trust gains 20% bigger (E.addTrust). Love: him and the partner +8% strength and magic when both fight (heroStats). Rival: +8 critical for both. Shown on the hero's Stats card and the camp list (Family, Together, Rivals).
+- Jealousy: choosing love costs -12 trust with any other romance hero whose spark is 3+ (toast names them). Once he's with someone, any choice with spark for another costs the partner -6 ('noticed. She's not pleased').
+- Walking out: at trust -50 or below (E.REFUSE) a hero won't fight beside him: E.enforceRefusals benches them (boot, and after any trust change via checkRefusals), Line-up won't take them, camps say they won't sit with him. Keep card 'Someone won't fight beside you' with Make it right (ACT.mend): a short scene, a fight at their quest area with them forced in (S.mending), then MEND lines (talks.js); E.mend sets trust to at least 10. Story-critical (Isolde, Bram): boss fights are blocked until mended. Permanent leaving stays only at the authored story moments.
+- Tested (scratchpad bondtest.js): Wren's bond moment offered all three, love taken, Isolde (spark 4) lost 12; Bram at -60 left the party on load, keep card shown, mend fight won, trust back to 10. Engine checks: kin saved him 200 of 200 killing blows; love +8% shown at level 30 (81 to 88); rival +8 crit.
+- Phase three still to do: the language pass over the older story script.
