@@ -117,6 +117,44 @@ function trustLine(id) {
     <div class="muted" style="margin-top:3px">${b ? `Fights ${Math.round(b * 100)}% harder beside him.` : 'Trust grows through what you choose, the fights you share and what you say at camp.'}</div>
     ${D.BONDS[id] ? `<div style="margin-top:3px">${t >= E.BOND_TRUST ? '<b style="color:var(--gold)">Bond art:</b>' : '<span class="muted">At Trusting:</span>'} <b>${D.SKILLS[D.BONDS[id]].name}</b> <span class="muted">${D.SKILLS[D.BONDS[id]].desc}</span></div>` : ''}</div>`;
 }
+// ---------- Camps: make camp, then choose who to sit with (talks.js) ----------
+function campSheet(healed) {
+  if (!leadHere() || !window.TALKS) { return; }
+  const others = S.roster.filter(id => id !== 'hero' && TALKS[id]);
+  const row = id => {
+    const inParty = S.party.includes(id), nt = E.nextTalk(S, id), done = (S.talked || {})[id], lv = E.trustLevel(S, id);
+    let state, btn = '';
+    if (!inParty) state = nt && !nt.locked ? '<span style="color:var(--gold)">Has something to say. Bring them along to hear it.</span>' : 'Not with you.';
+    else if (done) state = 'You\'ve talked tonight. Rest at the keep and they\'ll talk again.';
+    else if (!nt) state = 'Nothing new to say for now.';
+    else if (nt.locked) state = 'Not ready to talk about more yet. ' + talkHint(id, nt.talk.need);
+    else { state = '<b style="color:var(--gold)">Wants to talk.</b> ' + esc(nt.title || ''); btn = `<button class="sm gold" data-a="campTalk" data-v="${id}">Sit with ${esc(heroName(id))}</button>`; }
+    return `<div class="camprow ${inParty ? '' : 'away'}">${img(D.HEROES[id].sprite, 3)}<div class="grow"><div class="spread"><b>${esc(heroName(id))}</b><span class="small muted">${lv}</span></div><div class="small muted">${state}</div></div>${btn}</div>`;
+  };
+  const o = overlay(`<div class="sheet camp"><h2>Make camp</h2>
+    ${healed === null ? '' : `<p class="small ${healed ? '' : 'muted'}">${healed ? 'You stop for a while by the fire. <span class="up">Everyone recovers 35% HP and MP.</span>' : 'You\'ve already rested here. Rest at the keep and the fire will help again.'}</p>`}
+    <p class="small muted">Sit with one person at a time. What you say changes how they see ${esc(leadName())}, and sometimes how the others do.</p>
+    <div class="camplist">${others.map(row).join('') || '<p class="muted">Nobody else here yet.</p>'}</div>
+    <button class="big" data-a="closeOv">Break camp</button></div>`, 'center');
+  void o;
+}
+function talkHint(id, n) {
+  if (!n) return '';
+  if (n.area && !(S.areas[n.area] && S.areas[n.area].cleared)) return `(Later in the story.)`;
+  if (n.trust != null && E.trust(S, id) < n.trust) return `(They need to trust ${esc(leadName())} more first.)`;
+  return '';
+}
+ACT.campTalk = id => {
+  const t = E.nextTalk(S, id); if (!t || t.locked) return;
+  closeOverlay();
+  S.talked = S.talked || {}; S.talked[id] = true;
+  const key = 'talk_' + t.id;
+  t.choices.forEach((c, i) => { dynScenes[key + '_r' + i] = (c.reply || []).concat(c.note ? [['', '\u2726 ' + c.note]] : []); });
+  STX.CHOICES[key] = { lines: t.lines, prompt: t.prompt, choices: t.choices.map((c, i) => Object.assign({}, c, { scene: key + '_r' + i })) };
+  save();
+  scene(key, () => { render(); campSheet(null); });
+};
+ACT.campOpen = () => campSheet(null);
 // At a camp with nothing else to say, someone who's come round to him says so.
 function leadCampTalk() {
   if (!leadHere() || !window.LEAD_CAMP) return;
@@ -211,7 +249,11 @@ function sceneLines(key) {
 const leadHere = () => !!(S && S.roster && S.roster.includes('hero'));
 // {name} in any story text becomes whatever the player called him at the gate.
 const leadName = () => (S && S.heroName) || 'The prisoner';
-const nameIn = t => String(t).replace(/\{name\}/g, leadName());
+const nameIn = t => tame(String(t).replace(/\{name\}/g, leadName()));
+// Strong language is on by default; Settings can soften it everywhere without touching the script.
+const SOFTER = [[/\bfucking\b/gi, 'bloody'], [/\bfuckers\b/gi, 'bastards'], [/\bfucker\b/gi, 'bastard'], [/\bfuck's sake\b/gi, 'pity\'s sake'], [/\bfuck off\b/gi, 'clear off'], [/\bfucked\b/gi, 'done for'], [/\bfuck\b/gi, 'damn'],
+  [/\bshit\b/gi, 'muck'], [/\bpiss off\b/gi, 'clear off'], [/\bbastards\b/gi, 'swine'], [/\bbastard\b/gi, 'swine']];
+const tame = t => S && S.opts && S.opts.mild ? SOFTER.reduce((x, [re, w]) => x.replace(re, m => m[0] === m[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w), t) : t;
 // Keeps the lead's name and look in step with the save (D.HEROES.hero is read everywhere by name).
 function applyLead() {
   if (!S) return;
@@ -337,6 +379,8 @@ function choiceScene(key, then) {
     closeOverlay();
     Object.assign(S.flags, c.flags || {});
     if (c.trust) { E.addTrust(S, c.trust); trustToast(c.trust); }
+    if (c.spark) { S.spark = S.spark || {}; for (const k in c.spark) S.spark[k] = (S.spark[k] || 0) + c.spark[k]; }
+    if (c.tone) { S.manner = S.manner || {}; S.manner[c.tone] = (S.manner[c.tone] || 0) + 1; }
     save();
     const after = () => { save(); if (c.scene) scene(c.scene, then); else if (then) then(); };
     if (c.act) STORY_ACTS[c.act](after, then); else after();
@@ -631,14 +675,18 @@ function mapSVG(id) {
     const visited = st.visited[n.id];
     const col = blocked ? '#3a3a48' : NODE_COL[n.t];
     const dim = (done && n.t !== 'den' && n.t !== 'camp' && n.t !== 'gather' && n.t !== 'quest') || (n.t === 'gather' && st.used[n.id]);
-    nodes += `<g transform="translate(${X(n.x)} ${Y(n.y)})" data-a="node" data-v="${n.id}" style="cursor:pointer">
+    const campGlow = n.t === 'camp' && !blocked ? `<circle r="11" fill="url(#campglow)"><animate attributeName="r" values="10;12.5;10" dur="2.4s" repeatCount="indefinite"/></circle>` : '';
+    const campTalk = n.t === 'camp' && leadHere() && window.TALKS && S.party.some(p => E.canTalk(S, p));
+    nodes += `<g transform="translate(${X(n.x)} ${Y(n.y)})" data-a="node" data-v="${n.id}" style="cursor:pointer">${campGlow}
       ${here ? '<circle r="7.6" fill="none" stroke="#ffd76a" stroke-width="1.2"><animate attributeName="r" values="7;8.2;7" dur="1.6s" repeatCount="indefinite"/></circle>' : ''}
       <circle r="9" fill="transparent"/>
       <circle r="5.4" fill="${col}" stroke="${visited ? '#00000088' : '#ffffff55'}" stroke-width=".6" opacity="${dim ? .45 : 1}"/>
       <g opacity="${dim ? .5 : 1}">${blocked ? ICON.lock : ICON[n.t] || ''}</g>
-      ${!visited && !blocked ? '<circle cx="4" cy="-4" r="1.3" fill="#ffd76a"/>' : ''}</g>`;
+      ${!visited && !blocked ? '<circle cx="4" cy="-4" r="1.3" fill="#ffd76a"/>' : ''}
+      ${n.t === 'camp' && !blocked ? `<text y="9.6" text-anchor="middle" font-size="3" fill="#ffd9a0" style="font-family:Cinzel,serif;paint-order:stroke;stroke:#000;stroke-width:.6">Camp</text>` : ''}
+      ${campTalk ? '<g transform="translate(5 -5)"><circle r="2.4" fill="#d4a630" stroke="#000" stroke-width=".4"/><text y="1.1" text-anchor="middle" font-size="3" fill="#000" font-weight="700">!</text></g>' : ''}</g>`;
   }
-  return `<svg class="mapsvg" viewBox="0 0 100 ${Y(7) + 8}">${lines}${nodes}</svg>`;
+  return `<svg class="mapsvg" viewBox="0 0 100 ${Y(7) + 8}"><defs><radialGradient id="campglow"><stop offset="0" stop-color="#ffb04a" stop-opacity=".75"/><stop offset="1" stop-color="#ff7a20" stop-opacity="0"/></radialGradient></defs>${lines}${nodes}</svg>`;
 }
 
 SCREENS.area = () => {
@@ -656,6 +704,7 @@ SCREENS.area = () => {
       ${why ? `<div class="small" style="color:var(--bad);margin-top:4px">${why}</div>` : ''}
       <button class="big gold" data-a="hunt" ${allKo || why ? 'disabled' : ''}>Hunt for a beast to tame</button></div>`);
   }
+  if (n.t === 'camp' && leadHere() && window.TALKS) { const w = S.party.filter(p => E.canTalk(S, p)).length; acts.push(`<button class="big ${w ? 'gold' : ''}" data-a="campOpen">Sit by the fire${w ? ` · ${w} want${w > 1 ? '' : 's'} to talk` : ''}</button>`); }
   if (n.t === 'quest') acts.push('<button class="big gold" data-a="talk">Talk</button>');
   if (n.t === 'event' && !st.done[n.id]) acts.push('<button class="big gold" data-a="eventGo">Look closer</button>');
   acts.push(`<button class="big" data-a="train" ${allKo ? 'disabled' : ''}>Look for a fight</button>`);
@@ -1036,6 +1085,7 @@ SCREENS.settings = () => `<div class="topbar"><h1>Settings</h1><button class="sm
       `<button class="sm ${CINE.turnPrefs()[k] === v ? 'gold' : ''}" data-a="turnPref" data-v="${k}:${v ? 1 : 0}">${l}</button>`).join('')}</div></div>`).join('')}
     <p class="muted small">Android turns the screen for you (the game goes full screen the first time). On an iPhone, turn the phone yourself.</p></div>
   ${leadHere() ? '<div class="card"><h2>Story</h2><button class="big" data-a="rewatch">Watch the opening again</button></div>' : ''}
+  <div class="card"><h2>Language</h2><div class="spread"><span class="small">Strong language in conversations</span><button class="sm ${S.opts.mild ? '' : 'gold'}" data-a="mildOpt">${S.opts.mild ? 'Softened' : 'On'}</button></div><p class="muted small">Some of them swear. Softened swaps the worst words for milder ones everywhere.</p></div>
   <div class="card"><h2>Battle speed</h2><div class="row">
     <button class="${S.opts.speed !== 2 ? 'gold' : ''}" data-a="speed" data-v="1">Normal</button>
     <button class="${S.opts.speed === 2 ? 'gold' : ''}" data-a="speed" data-v="2">Fast</button></div>
@@ -1484,6 +1534,7 @@ ACT.turnPref = v => { const [k, on] = v.split(':'); CINE.setTurnPref(k, on === '
 ACT.bTurn = async () => { const on = !CINE.turnPrefs().battle; CINE.setTurnPref('battle', on); const ok = await CINE.applyOrient(); drawCmd();
   toast(ok ? `Battles ${on ? 'sideways' : 'upright'} from now on. Change it here or in Settings.` : 'Your phone won\'t let the game turn the screen. Turn the phone yourself.', 3000); };
 ACT.speed = v => { S.opts.speed = +v; render(); };
+ACT.mildOpt = () => { S.opts.mild = !S.opts.mild; save(); render(); };
 ACT.shakeOpt = () => { S.opts.shake = S.opts.shake === false; render(); };
 
 // Save files
@@ -1578,8 +1629,8 @@ function arrive() {
       const msg = a.healed ? 'You make camp for a while. <span class="up">Everyone recovers 35% HP and MP.</span>' : 'You\'ve already rested here. Rest at the keep and it will help again.';
       areaMsg(msg);
       if (a.healed && leadHere()) { const d = {}; for (const id of S.party) if (id !== 'hero' && E.trust(S, id) < 70) d[id] = 2; E.addTrust(S, d); }
-      if (a.talk) scene(a.talk, render);
-      else if (a.healed) leadCampTalk();
+      if (a.talk) scene(a.talk, () => { render(); campSheet(a.healed); });
+      else campSheet(a.healed);
       return;
     }
     case 'event': runEvent(); return;

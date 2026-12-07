@@ -39,9 +39,28 @@ E.addTrust = function (S, delta) {
   for (const id in delta) S.trust[id] = Math.max(-100, Math.min(100, E.trust(S, id) + delta[id]));
 };
 E.BOND_TRUST = 60;
+// Camp talks (talks.js): the next unheard talk for a hero, if it's open. They wait for trust and the story, and never expire.
+E.talkNeedMet = (S, n) => {
+  if (!n) return true;
+  if (n.trust != null && E.trust(S, n._id) < n.trust) return false;
+  if (n.area && !(S.areas[n.area] && S.areas[n.area].cleared)) return false;
+  if (n.flag && !S.flags[n.flag]) return false;
+  if (n.noflag && S.flags[n.noflag]) return false;
+  if (n.has && !S.roster.includes(n.has)) return false;
+  return true;
+};
+E.nextTalk = (S, id) => {
+  const T = (typeof TALKS !== 'undefined' ? TALKS : (root.TALKS || {}))[id];
+  if (!T) return null;
+  const t = T.find(x => !(S.flags.seen || {})['talk_' + x.id]);
+  if (!t) return null;
+  return E.talkNeedMet(S, Object.assign({ _id: id }, t.need)) ? t : { locked: true, talk: t };
+};
+E.canTalk = (S, id) => { const t = E.nextTalk(S, id); return !!(t && !t.locked) && !(S.talked || {})[id]; };
 E.BOUND_TRUST = 85;
 E.TRUST_LEVELS = [[-40, 'Hostile'], [0, 'Wary'], [30, 'Neutral'], [60, 'Trusting'], [85, 'Loyal'], [999, 'Bound']];
-E.trustLevel = (S, id) => { const t = E.trust(S, id); return E.TRUST_LEVELS.find(([lim]) => t < lim)[1]; };
+// Each level starts at its number: below -40 Hostile, -40 Wary, 30 Neutral, 60 Trusting, 85 Loyal, 100 Bound.
+E.trustLevel = (S, id) => { const t = E.trust(S, id); return t >= 100 ? 'Bound' : t >= 85 ? 'Loyal' : t >= 60 ? 'Trusting' : t >= 30 ? 'Neutral' : t >= -40 ? 'Wary' : 'Hostile'; };
 E.trustBonus = (S, id) => { const t = E.trust(S, id); return t >= 85 ? 0.12 : t >= 60 ? 0.08 : t >= 30 ? 0.04 : 0; };
 // Fighting side by side wears suspicion down, slowly, up to a point. The rest has to be earned.
 E.battleTrust = function (S) {
@@ -324,7 +343,7 @@ E.restParty = function (S) {
   }
   for (const c of S.creatures) c.hp = E.creatureStats(c).maxHp;
   for (const id in S.maps) S.maps[id].used = {};
-  S.spar = {};
+  S.spar = {}; S.talked = {};
   S.hunt = null; S.apexDown = {};
 };
 // Heals everyone without touching foraging spots or sparring (used by the arena healers).
