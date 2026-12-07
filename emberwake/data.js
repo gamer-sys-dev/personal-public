@@ -760,7 +760,7 @@ const STORY = {
     ['isolde', 'They were looking for me.'],
     ['isolde', 'My master gave me a stone before the end. It\'s always warm. Every spell I\'ve cast since has come out wrong. Bigger.'],
     ['bram', 'Then we get stronger than they are. Starting with whatever\'s killing the sheep in Thornwood. We need food, and we need to know we can fight.'],
-    ['wren', 'Three nobodies against an army. I like those odds less every time I count.'],
+    ['wren', 'Three nobodies against an army. Fuck me. I like those odds less every time I count.'],
   ],
   thornwood_in: [
     ['wren', 'Tracks everywhere. Wolves mostly. And something heavier.'],
@@ -774,12 +774,12 @@ const STORY = {
   thornwood_out: [
     ['', 'Bram pulls a black arrow out of Old Tusk\'s hide. The shaft is cold to the touch, colder than the night.'],
     ['bram', 'Hollow make. Someone shot him and drove him at the farms.'],
-    ['wren', 'So they\'re herding things at us. Lovely.'],
+    ['wren', 'So they\'re herding things at us. Bloody lovely.'],
     ['isolde', 'The tracks came from the Mill Road. If the Hollow are using it, the bandits there will know.'],
   ],
   millroad_in: [
     ['', 'The road is quiet in the wrong way. Carts lie on their sides with their loads gone.'],
-    ['wren', 'Bandits. They\'ll have heard Ashby went down and come for the pickings.'],
+    ['wren', 'Bandits. They\'ll have heard Ashby went down and come to pick the bones. Bastards.'],
   ],
   millroad_boss: [
     ['', 'A red coated man sits on an overturned cart, a trader tied up at his feet.'],
@@ -823,7 +823,7 @@ const STORY = {
   ],
   tower_in: [
     ['', 'The tower doors stand open. Nothing inside makes a sound, not even your footsteps.'],
-    ['wren', 'I hate this. For the record.'],
+    ['wren', 'I hate this. For the bloody record.'],
   ],
   tower_boss: [
     ['', 'At the top of the tower a tall figure in black iron turns from the window.'],

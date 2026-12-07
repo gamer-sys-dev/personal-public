@@ -364,3 +364,8 @@ Player: phase one talks are great, keep going.
 - Walking out: at trust -50 or below (E.REFUSE) a hero won't fight beside him: E.enforceRefusals benches them (boot, and after any trust change via checkRefusals), Line-up won't take them, camps say they won't sit with him. Keep card 'Someone won't fight beside you' with Make it right (ACT.mend): a short scene, a fight at their quest area with them forced in (S.mending), then MEND lines (talks.js); E.mend sets trust to at least 10. Story-critical (Isolde, Bram): boss fights are blocked until mended. Permanent leaving stays only at the authored story moments.
 - Tested (scratchpad bondtest.js): Wren's bond moment offered all three, love taken, Isolde (spark 4) lost 12; Bram at -60 left the party on load, keep card shown, mend fight won, trust back to 10. Engine checks: kin saved him 200 of 200 killing blows; love +8% shown at level 30 (81 to 88); rival +8 crit.
 - Phase three still to do: the language pass over the older story script.
+
+## Relationships, phase three: language pass (7 December 2026)
+
+- 17 lines toughened in the older script, by voice and only where the moment earns it: Wren (arriving at the keep, Old Tusk's arrow, the bandits, the Rook reveal "shut your fucking mouth", the fen mud, the graveyard, snow at midsummer), Dace (his rescue, "that red-coated bastard"), the lead (didn't ask for any of this shit, "it's fucking nothing" about the brand, to Hale "you bastard", "every bloody thing", the Hush's price), Bram once at his angriest (taking "that fucking tower" apart after the raid). Aldric untouched. New talks (talks.js) were written in the new voice from the start.
+- Softened setting also handles "thank fuck" (thank God) and "fuck me" (God help me).

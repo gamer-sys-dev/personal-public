@@ -588,10 +588,10 @@ const STORY2 = {
   hesk_after: [['', 'The hut is quiet. Hesk has left a note on the door for anyone passing: GONE TO WAR. FEED NOTHING.']],
   dace_join: [
     ['', 'Inside the stockade a wiry young man is chained to a post. He looks at the bodies, then at you.'],
-    ['dace', 'Well, that\'s my afternoon looking up. Key\'s on the big one. No, the other big one.'],
+    ['dace', 'Well, thank fuck for that. Key\'s on the big one. No, the other big one.'],
     ['dace', 'Name\'s Dace. I took Rook\'s strongbox key and his best knives, and he took offence. Get me out and the key\'s yours. So am I, for a while.'],
     ['wren', 'Can we trust him?'],
-    ['dace', 'Course not. But I can open any lock in the north, and I hate Rook more than you do.'],
+    ['dace', 'Course not. But I can open any lock in the north, and I hate that red-coated bastard more than you do.'],
     ['', 'Dace joins the party. He can steal from enemies and pick locks. There are locked places back in Thornwood and along this road.'],
   ],
   surge1: [
@@ -669,7 +669,7 @@ const STORY3 = {
 const STORY4 = {
   camp_barrows: [
     ['isolde', 'The stone has been quiet since the Shade spoke. Like it\'s listening.'],
-    ['wren', 'Can you not say things like that in a graveyard?'],
+    ['wren', 'Can you not say shit like that in a graveyard?'],
     ['bram', 'My grandad said the barrow kings were good kings. Fair. Hard, but fair.'],
     ['isolde', 'Then whatever woke them must be very cruel.'],
   ],
@@ -706,7 +706,7 @@ const STORY4 = {
     ['aldric', 'Then forgive me, sire.'],
   ],
   camp_fen: [
-    ['wren', 'I have mud in places mud should never be.'],
+    ['wren', 'I have mud up my arse. Actual mud. Up my actual arse.'],
     ['bram', 'You said that in Thornwood.'],
     ['wren', 'And it was true then too. It\'s just more true now.'],
     ['isolde', 'The tower\'s close. I can feel it, like a draught on the back of my neck.'],

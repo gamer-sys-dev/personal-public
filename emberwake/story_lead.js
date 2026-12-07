@@ -13,7 +13,7 @@ Object.assign(X.STORY5, {
     ['hero', 'Hollow. On the road. Behind me. I think. I don\'t know any more.'],
     ['isolde', 'How far behind?'],
     ['hero', 'Two days. I stopped counting.'],
-    ['wren', 'Two days with them on his heels, and he walks straight up to our door. Lovely. Thank you.'],
+    ['wren', 'Two days with them on his heels, and he walks straight up to our door. Bloody marvellous. Thank you.'],
     ['', 'Isolde has gone very still. One hand is closed tight round something in her pocket, as if it has started to burn.'],
     ['bram', 'Have you got a name?'],
   ],
@@ -46,7 +46,7 @@ Object.assign(X.STORY5, {
     ['bram', 'Something\'s been killing the sheep in Thornwood. We need food, and we need to know we can fight. You\'re coming with us, {name}.'],
     ['wren', 'He can barely stand.'],
     ['bram', 'Then he\'ll learn to stand on the way.'],
-    ['hero', 'I didn\'t ask for any of this.'],
+    ['hero', 'I didn\'t ask for any of this shit.'],
     ['bram', 'Nobody here did. Get your chain.'],
   ],
 });
@@ -72,7 +72,7 @@ Object.assign(X.CHOICES, {
 root.LEAD_ADD = {
   thornwood_in: { after: [
     ['hero', 'I can walk. I don\'t need carrying.'],
-    ['wren', 'Nobody offered. Stay behind Bram and try not to bleed on anything.'],
+    ['wren', 'Nobody offered. Stay behind Bram and try not to bleed on anything, for Christ\'s sake.'],
   ] },
   thornwood_boss: { after: [
     ['hero', 'That thing could go through a wall.'],
@@ -87,7 +87,7 @@ root.LEAD_ADD = {
   surge1: { after: [
     ['', 'For {name} it isn\'t warm. It goes through his wrist like a hot nail, and for a moment the brand shows red through the iron.'],
     ['isolde', 'You felt it too. More than us. Didn\'t you?'],
-    ['hero', 'I said it\'s nothing.'],
+    ['hero', 'I said it\'s fucking nothing.'],
   ] },
   camp_thorn: { after: [
     ['', '{name} was lying awake. He heard every word.'],
@@ -161,7 +161,7 @@ root.LEAD_ADD = {
     ['warden', 'You. The last wick. The only one it took.'],
     ['', 'He sounds almost proud.'],
     ['warden', 'It was supposed to go into you and stay there, boy. That was the whole point of you.'],
-    ['hero', 'You did this to me.'],
+    ['hero', 'You did this to me, you bastard.'],
     ['warden', 'I did it to save her. Ask her what the stone has been doing to her. Ask her why it went cold the night you burned.'],
   ] },
   hale_redeemed: { after: [
@@ -375,7 +375,7 @@ root.LEAD_QUESTS = {
     intro: [
       ['dace', 'Some of Rook\'s lot did time in Kingsbridge. Same gaol as you. Same months.'],
       ['dace', 'One of them\'s camped on the Mill Road. Says he remembers the day they branded you. Says it\'ll cost you.'],
-      ['hero', 'Everything costs me.'],
+      ['hero', 'Everything costs me. Every bloody thing.'],
       ['dace', 'Not this. I\'ll pay. In knives.'],
     ],
     after: [

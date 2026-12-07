@@ -261,7 +261,7 @@ const leadHere = () => !!(S && S.roster && S.roster.includes('hero'));
 const leadName = () => (S && S.heroName) || 'The prisoner';
 const nameIn = t => tame(String(t).replace(/\{name\}/g, leadName()));
 // Strong language is on by default; Settings can soften it everywhere without touching the script.
-const SOFTER = [[/\bfucking\b/gi, 'bloody'], [/\bfuckers\b/gi, 'bastards'], [/\bfucker\b/gi, 'bastard'], [/\bfuck's sake\b/gi, 'pity\'s sake'], [/\bfuck off\b/gi, 'clear off'], [/\bfucked\b/gi, 'done for'], [/\bfuck\b/gi, 'damn'],
+const SOFTER = [[/\bthank fuck\b/gi, 'thank God'], [/\bfuck me\b/gi, 'God help me'], [/\bfucking\b/gi, 'bloody'], [/\bfuckers\b/gi, 'bastards'], [/\bfucker\b/gi, 'bastard'], [/\bfuck's sake\b/gi, 'pity\'s sake'], [/\bfuck off\b/gi, 'clear off'], [/\bfucked\b/gi, 'done for'], [/\bfuck\b/gi, 'damn'],
   [/\bshit\b/gi, 'muck'], [/\bpiss off\b/gi, 'clear off'], [/\bbastards\b/gi, 'swine'], [/\bbastard\b/gi, 'swine']];
 const tame = t => S && S.opts && S.opts.mild ? SOFTER.reduce((x, [re, w]) => x.replace(re, m => m[0] === m[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w), t) : t;
 // Keeps the lead's name and look in step with the save (D.HEROES.hero is read everywhere by name).

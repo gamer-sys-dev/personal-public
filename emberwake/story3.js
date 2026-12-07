@@ -21,7 +21,7 @@ Object.assign(X.STORY5, {
     ['sable', 'Told you I\'d come when it mattered. It\'s spreading, {name}. Not just in me. The lakes up north froze in a night, with the boats still on them.', 'flag:sable_spared'],
     ['', 'A carter comes up the hill road at a walk, his horse steaming. The lakes in the north froze in a single night, he says, with the boats still on them and the fishermen still in the boats.', '!flag:sable_spared'],
     ['', '"They\'re not dead," he says. "That\'s the thing. Their eyes follow you."', '!flag:sable_spared'],
-    ['wren', 'Lovely. We kill the cold king and the cold comes anyway.', 'has:wren'],
+    ['wren', 'Oh, for fuck\'s sake. We kill the cold king and the cold comes anyway.', 'has:wren'],
     ['morwen', 'The fen froze last night too. The eels are standing in the ice like nails.', 'has:morwen'],
     ['bram', 'Then we go north. Again.'],
   ],
@@ -160,7 +160,7 @@ Object.assign(X.STORY5, {
   gift_reclaimed: [
     ['hush', 'And I will have back what I lent.'],
     ['', 'The years come back all at once, and they bring interest. {name} staggers, grey at the temples, thirty-five again in the space of a breath, and the brand roars white and red.'],
-    ['hero', 'Should have listened to her. Nothing gives anything away.'],
+    ['hero', 'Shit. Should have listened to her. Nothing gives anything away.'],
   ],
   still_heart_out: [
     ['', 'The Hush comes apart the way ice does in spring: all at once, after a long time of nothing happening.'],
