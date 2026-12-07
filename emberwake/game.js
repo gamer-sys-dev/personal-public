@@ -128,8 +128,11 @@ function campSheet(healed) {
     if (E.refuses(S, id)) state = '<span style="color:var(--bad)">Won\'t sit with him. Make it right from the keep.</span>';
     else if (!inParty) state = nt && !nt.locked ? '<span style="color:var(--gold)">Has something to say. Bring them along to hear it.</span>' : 'Not with you.';
     else if (done) state = 'You\'ve talked tonight. Rest at the keep and they\'ll talk again.';
-    else if (!nt) state = 'Nothing new to say for now.';
-    else if (nt.locked) state = 'Not ready to talk about more yet. ' + talkHint(id, nt.talk.need);
+    else if (!nt || nt.locked) {
+      state = !nt ? 'Nothing new to say for now.' : 'Not ready to talk about more yet. ' + talkHint(id, nt.talk.need);
+      // there's always something to do together: time spent builds trust a little, once a rest
+      if (E.trust(S, id) < 85) btn = `<button class="sm" data-a="campTime" data-v="${id}">Spend time</button>`;
+    }
     else { state = '<b style="color:var(--gold)">Wants to talk.</b> ' + esc(nt.title || ''); btn = `<button class="sm gold" data-a="campTalk" data-v="${id}">Sit with ${esc(heroName(id))}</button>`; }
     return `<div class="camprow ${inParty ? '' : 'away'}">${img(D.HEROES[id].sprite, 3)}<div class="grow"><div class="spread"><b>${esc(heroName(id))}</b><span class="small muted">${lv}</span></div><div class="small muted">${state}</div></div>${btn}</div>`;
   };
@@ -144,7 +147,7 @@ const BOND_WORD = { kin: 'Family', love: 'Together', rival: 'Rivals' };
 function talkHint(id, n) {
   if (!n) return '';
   if (n.area && !(S.areas[n.area] && S.areas[n.area].cleared)) return `(Later in the story.)`;
-  if (n.trust != null && E.trust(S, id) < n.trust) return `(They need to trust ${esc(leadName())} more first.)`;
+  if (n.trust != null && E.trust(S, id) < n.trust) return `(Needs trust ${n.trust}, now ${E.trust(S, id)}. Spend time together, fight side by side, rest at camps.)`;
   return '';
 }
 ACT.campTalk = id => {
@@ -158,6 +161,24 @@ ACT.campTalk = id => {
   scene(key, () => { render(); campSheet(null); });
 };
 ACT.campOpen = () => campSheet(null);
+// Quiet time together: a line, and a little trust. Counts as that hero's talk for this rest.
+const TIME_TOGETHER = {
+  bram: ['Bram shows {name} how to fold a blade edge properly. {name} gets it wrong nine times. The tenth is nearly right.', 'They mend boots by the fire and say almost nothing. It\'s good.'],
+  wren: ['Wren teaches {name} to whistle like a curlew. He sounds like a kettle. She laughs until she cries.', 'They split a stolen apple and argue about whose half was bigger.'],
+  isolde: ['Isolde reads to him from her herb book. He falls asleep. She doesn\'t seem to mind.', 'They sit with the stone and the brand side by side and watch the fire. Neither of them shakes.'],
+  hesk: ['Hesk shows {name} where the hares run. He scares every one of them off. She nearly smiles.', 'They brush the wolf together. The wolf is in heaven.'],
+  dace: ['Dace teaches {name} to palm a coin. Then steals it back. Then teaches him again.', 'They play knucklebones for buttons. Dace cheats. So does {name}. It\'s a draw.'],
+  aldric: ['Aldric drills {name} in the old guard positions until his arms shake.', 'Aldric tells him about a king who could sing. {name} asks for the song. Aldric remembers half of it.'],
+  morwen: ['Morwen teaches {name} the names of fen plants. Half of them are poisons. She seems pleased about that.', 'She reads his palm and refuses to say what she saw. She keeps hold of his hand a while anyway.'],
+};
+ACT.campTime = id => {
+  S.talked = S.talked || {}; S.talked[id] = true;
+  const pool = TIME_TOGETHER[id] || ['They sit together a while.'], line = pool[Math.floor(Math.random() * pool.length)];
+  E.addTrust(S, { [id]: 4 }); save();
+  dynScenes['time_' + id] = [['', line], ['', '\u2726 ' + heroName(id) + ' trusts him a little more.']];
+  closeOverlay();
+  scene('time_' + id, () => { render(); campSheet(null); });
+};
 // At a camp with nothing else to say, someone who's come round to him says so.
 function leadCampTalk() {
   if (!leadHere() || !window.LEAD_CAMP) return;

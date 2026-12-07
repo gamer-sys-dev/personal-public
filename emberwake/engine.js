@@ -96,7 +96,7 @@ E.bondWith = (S, id) => { const lead = S.party && S.party.includes('hero'); if (
 E.battleTrust = function (S) {
   if (!S.party.includes('hero')) return;
   S.trust = S.trust || {};
-  for (const id of S.party) if (id !== 'hero' && E.trust(S, id) < 45) S.trust[id] = E.trust(S, id) + 1;
+  for (const id of S.party) if (id !== 'hero' && E.trust(S, id) < 55) S.trust[id] = E.trust(S, id) + 1;
 };
 E.stageUp = function (S) {
   if ((S.heroStage || 1) >= 4) return false;
