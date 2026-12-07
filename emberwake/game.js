@@ -267,7 +267,7 @@ function lineOk(l) {
   if (l[0] && gone.includes(l[0])) return false;
   if (!c) return true;
   const neg = c[0] === '!', [kind, val] = (neg ? c.slice(1) : c).split(':');
-  const v = kind === 'has' ? S.roster.includes(val) : !!S.flags[val];
+  const v = kind === 'has' ? S.roster.includes(val) : kind === 'love' ? E.bond(S, val) === 'love' : kind === 'kin' ? E.bond(S, val) === 'kin' : !!S.flags[val];
   return neg ? !v : v;
 }
 const dynScenes = {};

@@ -75,14 +75,22 @@ E.talkNeedMet = (S, n) => {
   if (n.flag && !S.flags[n.flag]) return false;
   if (n.noflag && S.flags[n.noflag]) return false;
   if (n.has && !S.roster.includes(n.has)) return false;
+  if (n.war && !(S.war && S.war.on)) return false;
   return true;
 };
 E.nextTalk = (S, id) => {
   const T = (typeof TALKS !== 'undefined' ? TALKS : (root.TALKS || {}))[id];
   if (!T) return null;
-  const t = T.find(x => !(S.flags.seen || {})['talk_' + x.id]);
-  if (!t) return null;
-  return E.talkNeedMet(S, Object.assign({ _id: id }, t.need)) ? t : { locked: true, talk: t };
+  // in order; a bond moment that isn't ready yet doesn't hold up the talks after it
+  let first = null;
+  for (const t of T) {
+    if ((S.flags.seen || {})['talk_' + t.id]) continue;
+    const ok = E.talkNeedMet(S, Object.assign({ _id: id }, t.need));
+    if (ok) return t;
+    if (!first) first = t;
+    if (!t.bondMoment) break;
+  }
+  return first ? { locked: true, talk: first } : null;
 };
 E.canTalk = (S, id) => { const t = E.nextTalk(S, id); return !!(t && !t.locked) && !(S.talked || {})[id]; };
 E.BOUND_TRUST = 85;
