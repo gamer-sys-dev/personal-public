@@ -123,7 +123,7 @@ function campSheet(healed) {
   if (!leadHere() || !window.TALKS) { return; }
   const others = S.roster.filter(id => id !== 'hero' && TALKS[id]);
   const row = id => {
-    const inParty = S.party.includes(id), nt = E.nextTalk(S, id), done = (S.talked || {})[id], lv = E.trustLevel(S, id) + (E.bond(S, id) ? ' · ' + BOND_WORD[E.bond(S, id)] : '');
+    const inParty = S.party.includes(id), nt = E.nextTalk(S, id), done = (S.talked || {})[id], lv = E.trustLevel(S, id) + ' ' + E.trust(S, id) + (E.bond(S, id) ? ' · ' + BOND_WORD[E.bond(S, id)] : '');
     let state, btn = '';
     if (E.refuses(S, id)) state = '<span style="color:var(--bad)">Won\'t sit with him. Make it right from the keep.</span>';
     else if (!inParty) state = nt && !nt.locked ? '<span style="color:var(--gold)">Has something to say. Bring them along to hear it.</span>' : 'Not with you.';
@@ -162,20 +162,82 @@ ACT.campTalk = id => {
 };
 ACT.campOpen = () => campSheet(null);
 // Quiet time together: a line, and a little trust. Counts as that hero's talk for this rest.
+// Eight per hero, played in order (S.timeIx), lightest first, so it never repeats until all eight are done.
 const TIME_TOGETHER = {
-  bram: ['Bram shows {name} how to fold a blade edge properly. {name} gets it wrong nine times. The tenth is nearly right.', 'They mend boots by the fire and say almost nothing. It\'s good.'],
-  wren: ['Wren teaches {name} to whistle like a curlew. He sounds like a kettle. She laughs until she cries.', 'They split a stolen apple and argue about whose half was bigger.'],
-  isolde: ['Isolde reads to him from her herb book. He falls asleep. She doesn\'t seem to mind.', 'They sit with the stone and the brand side by side and watch the fire. Neither of them shakes.'],
-  hesk: ['Hesk shows {name} where the hares run. He scares every one of them off. She nearly smiles.', 'They brush the wolf together. The wolf is in heaven.'],
-  dace: ['Dace teaches {name} to palm a coin. Then steals it back. Then teaches him again.', 'They play knucklebones for buttons. Dace cheats. So does {name}. It\'s a draw.'],
-  aldric: ['Aldric drills {name} in the old guard positions until his arms shake.', 'Aldric tells him about a king who could sing. {name} asks for the song. Aldric remembers half of it.'],
-  morwen: ['Morwen teaches {name} the names of fen plants. Half of them are poisons. She seems pleased about that.', 'She reads his palm and refuses to say what she saw. She keeps hold of his hand a while anyway.'],
+  bram: ['Bram shows {name} how to fold a blade edge properly. {name} gets it wrong nine times. The tenth is nearly right.',
+    'They mend boots by the fire and say almost nothing. It\'s good.',
+    'Bram arm-wrestles him for the last of the bread. Bram wins. Bram gives him half anyway.',
+    'Bram tells the story of the time he set his own eyebrows alight at the forge. Twice. Same week.',
+    'They walk the edge of camp checking the watch. Bram points out every star his da named. Most of the names are rude.',
+    'Bram asks what {name} remembers of before the gaol. {name} tells him about a river. Bram just listens.',
+    'Bram falls asleep sitting up against {name}\'s shoulder. {name} doesn\'t move for an hour.',
+    '"Brothers don\'t need to say it," Bram says, out of nowhere. Then he says it anyway.'],
+  wren: ['Wren teaches {name} to whistle like a curlew. He sounds like a kettle. She laughs until she cries.',
+    'They split a stolen apple and argue about whose half was bigger.',
+    'Wren lets him try her bow. He nearly shoots Bram. She calls it the best shot he\'s ever made.',
+    'They lie on their backs and Wren names the birds by their calls in the dark. She\'s wrong about the owl. He doesn\'t tell her.',
+    'Wren fletches arrows and talks about her sister for the first time. Just a little. Then she changes the subject.',
+    'She steals his cloak while he\'s asleep. When he wakes she\'s wearing it and dares him to take it back.',
+    'Wren asks him what he\'ll do when it\'s over. She listens properly to the answer, which she never does.',
+    'They keep the late watch together. Wren doesn\'t talk once. She sits close enough that their shoulders touch.'],
+  isolde: ['Isolde reads to him from her herb book. He falls asleep. She doesn\'t seem to mind.',
+    'They sit with the stone and the brand side by side and watch the fire. Neither of them shakes.',
+    'Isolde tries to teach him his letters with a stick in the dirt. He writes his name. She makes him do it again, neater.',
+    'She dresses a cut on his hand and scolds him the whole time. Her hands are very careful.',
+    'They make tea from something she picked. It\'s horrible. They drink all of it out of politeness to each other.',
+    'Isolde tells him about the first time she made a flame. She set her master\'s sleeve on fire. She laughs about it, then stops.',
+    'She asks what the brand feels like on a quiet night. He tries to explain. She doesn\'t interrupt once.',
+    'They watch the fire burn down to coals. Isolde says it\'s her favourite part, when it stops needing anything.'],
+  hesk: ['Hesk shows {name} where the hares run. He scares every one of them off. She nearly smiles.',
+    'They feed the kennel hounds together. The hounds are in heaven.',
+    'Hesk teaches him to walk without snapping twigs. By the end he snaps fewer. She says he walks like a cow.',
+    'They sit downwind of a deer and watch it graze until dark. Neither of them says a word.',
+    'Hesk carves him a bone whistle. It doesn\'t work. She says that\'s the point; it\'s for luck, not dogs.',
+    'She tells him about the Lodge in winter, the old hunters and the snow up to the shutters. She sounds homesick.',
+    'Hesk asks to smell the brand. He lets her. She says it smells like a forge, and like him, and nothing to be afraid of.',
+    'They sleep out under the trees instead of by the fire. Hesk says it\'s warmer. It isn\'t. Neither of them minds.'],
+  dace: ['Dace teaches {name} to palm a coin. Then steals it back. Then teaches him again.',
+    'They play knucklebones for buttons. Dace cheats. So does {name}. It\'s a draw.',
+    'Dace shows him how to pick a lock with a fish bone. It takes an hour and works once. They celebrate like it\'s a coronation.',
+    'They invent a fake noble family between them, with feuds and scandals. By midnight it has a family tree.',
+    'Dace tells him about his mam\'s pie stall. He does her voice. It\'s very loud.',
+    'Dace admits he can\'t read. {name} admits he can barely. They agree it\'s nobody else\'s business.',
+    'Dace gives him back a ring he lifted off him three weeks ago. {name} hadn\'t noticed it was gone. Dace is horrified.',
+    'They share the last of Dace\'s good tobacco. Dace says he never shares it. Then he does again the next night.'],
+  aldric: ['Aldric drills {name} in the old guard positions until his arms shake.',
+    'Aldric tells him about a king who could sing. {name} asks for the song. Aldric remembers half of it.',
+    'Aldric polishes his armour and explains every dent. Each one has a name and a date.',
+    'He teaches {name} how a knight kneels, and why. {name} gets cramp. Aldric pretends not to notice.',
+    'Aldric asks what bread tastes like now. {name} describes it as well as he can. Aldric closes his eyes to listen.',
+    'They walk the camp at dawn. Aldric names the old roads under the new ones, four hundred years deep.',
+    'Aldric admits he is afraid of fading mid-sentence. {name} says he\'ll finish it for him. Aldric holds him to that.',
+    'Aldric says the old order had a word for a friend you\'d die beside. He teaches it to {name}. It\'s a short word.'],
+  morwen: ['Morwen teaches {name} the names of fen plants. Half of them are poisons. She seems pleased about that.',
+    'She reads his palm and refuses to say what she saw. She keeps hold of his hand a while anyway.',
+    'Morwen makes him taste a potion. He\'s sick in a bush. She writes something down.',
+    'They catch frogs in the shallows. Morwen talks to each one before she lets it go.',
+    'She tells him the curse she\'s proudest of. It involved a bailiff and a goat. He laughs until his ribs hurt.',
+    'Morwen braids a charm of reeds into his hair while he pretends to sleep. He leaves it there for days.',
+    'She admits she was lonely in the fen. Then denies saying it. Then says it again, more quietly.',
+    'They watch the marsh lights from the bank. Morwen says they\'re just gas. She still makes a wish on one.'],
 };
 ACT.campTime = id => {
   S.talked = S.talked || {}; S.talked[id] = true;
-  const pool = TIME_TOGETHER[id] || ['They sit together a while.'], line = pool[Math.floor(Math.random() * pool.length)];
+  S.timeIx = S.timeIx || {};
+  const pool = TIME_TOGETHER[id] || ['They sit together a while.'], i = S.timeIx[id] || 0, line = pool[i % pool.length];
+  S.timeIx[id] = i + 1;
+  const before = E.trust(S, id), lvBefore = E.trustLevel(S, id);
   E.addTrust(S, { [id]: 4 }); save();
-  dynScenes['time_' + id] = [['', line], ['', '\u2726 ' + heroName(id) + ' trusts him a little more.']];
+  const after = E.trust(S, id), lvAfter = E.trustLevel(S, id), nm = heroName(id);
+  let next = '';
+  const nt = E.nextTalk(S, id);
+  if (nt && nt.locked) {
+    const n = nt.talk.need || {};
+    if (n.area && !(S.areas[n.area] && S.areas[n.area].cleared)) next = ` ${nm}'s next talk comes later in the story.`;
+    else if (n.trust != null && after < n.trust) next = ` ${nm}'s next talk needs ${n.trust} (${n.trust - after} to go).`;
+  } else if (nt && !nt.locked) next = ` ${nm} has something to say now.`;
+  if (!next && D.BONDS[id] && after < E.BOND_TRUST) next = ` Their bond art opens at ${E.BOND_TRUST}.`;
+  dynScenes['time_' + id] = [['', line], ['', '✦ Trust with ' + nm + ': ' + before + ' to ' + after + (lvAfter !== lvBefore ? ' (now ' + lvAfter + ')' : '') + '.' + next]];
   closeOverlay();
   scene('time_' + id, () => { render(); campSheet(null); });
 };
