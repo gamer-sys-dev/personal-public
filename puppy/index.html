@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2f6f5e">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Puppy">
+<meta name="apple-mobile-web-app-title" content="Dog training">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.svg">
-<title>Puppy tracker</title>
+<title>Dog training</title>
 <style>
   :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1b; --muted:#6b6a65; --line:#e3e1db; --accent:#2f6f5e; --good:#2f7d4f; --bad:#b4442f; --warn:#a86b12; }
   @media (prefers-color-scheme: dark) { :root { --bg:#161615; --card:#232321; --ink:#eeede9; --muted:#a3a29c; --line:#34332f; --accent:#5fb39b; --good:#5fbf86; --bad:#e07a62; --warn:#e0a84f; } }
@@ -79,7 +79,7 @@
 </style>
 </head>
 <body>
-<header id="title">Puppy tracker</header>
+<header id="title">Dog training</header>
 <div class="subnav hidden" id="subnav">
   <button data-sub="toilet">Toilet</button><button data-sub="sleep">Sleep</button><button data-sub="food">Food</button><button data-sub="training">Training</button><button data-sub="behaviour">Behaviour</button>
 </div>
@@ -91,6 +91,14 @@
     <p class="hello" id="tdHello"></p>
     <div class="muted" id="tdAge"></div>
     <div id="tdWalk"></div>
+  </div>
+  <div class="card hidden" id="tdSetup">
+    <h2>Tell us about your dog</h2>
+    <p class="muted">Works for a new puppy or a dog of any age. Everything stays on your phone.</p>
+    <label for="obName">Name</label><input id="obName">
+    <label for="obDob">Date of birth (a rough date is fine)</label><input id="obDob" type="date">
+    <div class="row" style="margin-top:10px"><button class="primary" id="obSave" style="flex:1">Save</button></div>
+    <p class="muted">Breed, weight and food can go in later, under More, Health and Log anything.</p>
   </div>
   <div id="tdDue"></div>
   <div id="tdGoals"></div>
@@ -1622,7 +1630,7 @@ function renderAnswer() {
     if (pk.src !== 'packet') { html += M(`${esc(short(f.food))} has no packet guide, so only the calorie formula is used for it.`); return; }
     const r = pk.band;
     html += P(`${esc(short(f.food))} says ${r.gA} to ${r.gB} g a day for ${r.ageA} to ${r.ageB} months, ${+r.adA === +r.adB ? r.adA : r.adA + ' to ' + r.adB} kg adult.`
-      + (pk.pa !== undefined ? ` ${Math.round(pk.pa * 100) >= 50 ? `A ${+adult.toFixed(0)} kg adult sits ${pk.pa > 0.85 ? 'near the top' : 'above the middle'} of the sizes` : `A ${+adult.toFixed(0)} kg adult sits ${pk.pa < 0.15 ? 'near the bottom' : 'below the middle'} of the sizes`}, and at ${Math.round(wk)} weeks he's ${pk.pg < 0.25 ? 'near the start' : pk.pg > 0.75 ? 'near the end' : 'part way through'} of the ages, so roughly <strong>${r5(pk.g)} g a day</strong>.` : ` That's about <strong>${r5(pk.g)} g a day</strong> for him.`));
+      + (pk.pa !== undefined ? ` ${Math.round(pk.pa * 100) >= 50 ? `A ${+adult.toFixed(0)} kg adult sits ${pk.pa > 0.85 ? 'near the top' : 'above the middle'} of the sizes` : `A ${+adult.toFixed(0)} kg adult sits ${pk.pa < 0.15 ? 'near the bottom' : 'below the middle'} of the sizes`}, and at ${Math.round(wk)} weeks he's ${pk.pg < 0.25 ? 'near the start of' : pk.pg > 0.75 ? 'near the end of' : 'part way through'} the ages, so roughly <strong>${r5(pk.g)} g a day</strong>.` : ` That's about <strong>${r5(pk.g)} g a day</strong> for him.`));
   });
   if (need) html += P(`The standard vet starting formula for his age is ${wk < 16 ? '3' : '2'} × his resting energy: about ${Math.round(need)} kcal a day. His kibble is ${Math.round(kcalG * 100)} kcal per 100 g, so that's about <strong>${r5(formulaG)} g a day</strong>. It runs high for some puppies, so treat it as the top of the range.`);
   const lo = r5(Math.min(...[packetG, formulaG].filter(Boolean))), hi = r5(Math.max(...[packetG, formulaG].filter(Boolean)));
@@ -2002,18 +2010,19 @@ function renderNight() {
 }
 
 // ---------- Behaviour ----------
-const BEH = ['Biting or mouthing', 'Jumping up', 'Chewing things', 'Barking', 'Whining or crying', 'Pulling on the lead', 'Stealing things', 'Guarding food or toys', 'Growling', 'Zoomies', 'Scared or startled'];
+const BEH = ['Biting or mouthing', 'Jumping up', 'Chewing things', 'Eating things outside', 'Barking', 'Whining or crying', 'Pulling on the lead', 'Stealing things', 'Guarding food or toys', 'Growling', 'Zoomies', 'Scared or startled'];
 const WHY = ['Not sure', 'Playing', 'Overtired', 'Overexcited', 'Being handled or groomed', 'Visitors', 'Left alone', 'On a walk', 'Around food', 'New place or noise'];
-const DID = ['Redirected to a toy or chew', 'Stopped play and stepped away', 'Calm interrupter, e.g. his name or a sound', 'Ignored it', 'Asked for a sit or another behaviour', 'Gave him a rest or nap', 'Moved him away from the trigger', 'Nothing', 'Something else (see notes)'];
+const DID = ['Got in first with a chew or scatter', 'Went still', 'Stepped out behind a gate', 'Redirected to a toy or chew', 'Stopped play and stepped away', 'Calm interrupter, e.g. his name or a sound', 'Ignored it', 'Asked for a sit or another behaviour', 'Gave him a rest or nap', 'Moved him away from the trigger', 'Nothing', 'Something else (see notes)'];
 const RES = { stopped:'Stopped straight away', calmed:'Calmed down after a bit', same:'No change', worse:'Got worse' };
 const TIPS = {
-  'Biting or mouthing': "Normal for puppies and usually eases once adult teeth are in, around 6 months. It spikes when they're overtired, and puppies need 18 to 20 hours' sleep a day. Swap hands for a toy, and if he keeps going, calmly end the game for a moment.",
+  'Biting or mouthing': "Normal for puppies and usually eases once adult teeth are in, around 6 months. Get in first: give him a chew or a scatter of kibble before the times he usually bites (tired, wound up, feet moving). If he bites, go still, then calmly step out behind a gate for 10 to 30 seconds, with no toy or treat. Reward calm only after a calm spell, so biting never leads to the good stuff.",
   'Jumping up': "Turn away when he jumps and give attention once all four paws are on the floor. Ask visitors to do the same so it's consistent.",
-  'Chewing things': "Chewing peaks while teething, roughly 3 to 6 months. Keep safe chews to hand, tidy away what you'd mind losing and swap rather than chase.",
+  'Chewing things': "Chewing peaks while teething, roughly 3 to 6 months. Tidy away what you'd mind losing and keep safe chews where he spends time, so the right thing is always easiest. If he has something he shouldn't, don't chase: walk away, call him, scatter some kibble and quietly pick the item up.",
+  'Eating things outside': "Usually exploring and boredom, and it turns into a game if you chase. Toilet trips on a lead, business first then play. Walk away and call him rather than approaching, and give him more sniffing and foraging each day. Stones can cause a blockage, so tell the vet if he swallows them.",
   'Barking': "Work out what sets it off first. Reward quiet, and don't shout back, which can sound like joining in.",
   'Whining or crying': "Check the basics (toilet, water, too hot or cold). Build up time alone slowly, starting with a few seconds.",
   'Pulling on the lead': "Stop when the lead goes tight and move on when it's slack. Reward him for being by your side.",
-  'Stealing things': "Teach drop and swap for something better. Chasing turns it into a game he'll want to repeat.",
+  'Stealing things': "Don't chase, which turns it into a game. Walk away and call him, then scatter some kibble and quietly pick the item up. Teach drop in practice sessions, and tidy away what he likes to steal.",
   'Guarding food or toys': "Don't take things off him by force, which can make it worse. Swap for something better, and drop a tasty bit in his bowl as you walk past so people near his bowl mean good things.",
   'Growling': "Growling is a warning, so don't tell him off for it or he may skip the warning next time. Give him space and work out the trigger.",
   'Zoomies': "Normal, often in the evening or after a bath. Just make sure he's somewhere safe to run.",
@@ -2354,7 +2363,7 @@ function ageTips(tab) {
     else if (mo < 18) out.push('Between about 6 and 18 months many dogs go through adolescence. Recall and focus can wobble. It passes, so keep rewarding the basics.');
   }
   if (tab === 'behaviour') {
-    if (mo < 4) out.push('Mouthing and nipping are normal at this age and often worse when he\'s tired. Swap hands for a toy and build in naps.');
+    if (mo < 4) out.push('Mouthing and nipping are normal at this age and often worse when he\'s tired. Get in first with a chew before he\'s tired or wound up, and build in naps.');
     if (mo >= 3 && mo < 7) out.push('Teething: adult teeth usually come through between about 4 and 6 months, so chewing peaks. Keep safe chews to hand.');
     else if (mo < 3) { const n = untilMonths(3); out.push(`Teething usually starts from around 3 to 4 months. He's 3 months ${inDays(n)}, so expect more chewing from then.`); }
     if (mo >= 6 && mo < 18) out.push('Some dogs go through a second fearful spell during adolescence. If he suddenly worries about things he was fine with, go back to easy distances and reward calm.');
@@ -2399,9 +2408,12 @@ function renderAge() {
 // Each goal has one question, two or three big buttons that write to the normal logs, a progress line and a tip.
 // Gaps never count against him: progress uses the days that were logged.
 const GOALS = {
+  biting:  { icon:'🦷', name:'Stop biting or nipping', hint:'Hands, feet or clothes' },
+  chewing: { icon:'🧦', name:'Stop chewing things', hint:'Furniture, shoes, anything not his' },
+  toilet:  { icon:'🚽', name:'Toilet training', hint:'Accidents, and learning his signals' },
+  scavenge:{ icon:'🌿', name:'Stop eating things outside', hint:'Grass, stones, running off with them' },
+  settle:  { icon:'🛋️', name:'Settle and switch off', hint:'Calm at home, not always on the go' },
   sleep:   { icon:'🌙', name:'Sleep through the night', hint:'Bed, trips out, dry or not' },
-  biting:  { icon:'🦷', name:'Stop biting or mouthing', hint:'Hands, feet or clothes' },
-  toilet:  { icon:'🚽', name:'Toilet training', hint:'Outside or accident, one tap' },
   tummy:   { icon:'💩', name:'Settle his tummy', hint:'Poo scores against his food' },
   recall:  { icon:'📣', name:'Come when called', hint:'Recall practice and wins' },
   alone:   { icon:'🏠', name:'Settle when left alone', hint:'Calm, some crying or upset' },
@@ -2412,12 +2424,59 @@ const GOALS = {
 };
 // Three answer buttons for the simpler goals, logged to S.goalLogs as good, ok or bad
 const ANSWERS = {
+  chewing: ['Caught him with something he shouldn\'t have. What happened?', 'Left it or dropped it', 'Swapped calmly', 'Ran off with it'],
+  scavenge:['Out in the garden or on a walk. How was he with grass, stones and things?', 'Left things alone', 'Picked up, then dropped', 'Ate it or ran off'],
+  settle:  ['Did he settle and switch off today?', 'Settled on his own', 'Settled with help', "Couldn't settle"],
   recall:  ['Practised recall today. How did he do?', 'Came first time', 'Came eventually', "Didn't come"],
   alone:   ['Left him on his own. How was he?', 'Settled', 'Some crying', 'Upset'],
   lead:    ['How was the walk?', 'Walked nicely', 'Some pulling', 'Pulled a lot'],
   jumping: ['Someone came in. What happened?', 'Four paws down', 'Jumped, then settled', 'Kept jumping'],
   other:   ['How did it go today?', 'Good', 'Getting there', 'Not today']
 };
+// What's going on and the plan for each goal, shown under the card. Reward-based, and avoids rewarding the unwanted behaviour.
+const PLANS = {
+  biting: ["Puppies explore with their mouths, and biting spikes when they're tired, wound up or teething. The aim is that biting never pays off, while calm does.",
+    ['Get in first: before the times he usually bites (tired, excited, feet moving, people arriving) give him a chew, a frozen Kong or a scatter of kibble.',
+     'If he bites, go still. If he keeps going, calmly step out behind a gate for 10 to 30 seconds. No toy, no treat, no talking.',
+     "Don't hand him a toy straight after a bite. It can teach him that biting starts a game.",
+     'Reward calm when it is not straight after a bite: four paws on the floor, sitting, settling. Wait for a calm spell first.',
+     'Plenty of sleep (puppies need 18 to 20 hours) and daily sniffing and chewing mean less biting.',
+     'Everyone at home does it the same way. If it\'s upsetting someone, they step out behind a gate. A behaviourist can help if it isn\'t easing.']],
+  chewing: ["Chewing is a need, especially while teething (about 3 to 6 months). The aim is to make the right things easy and the wrong things unavailable.",
+    ['Puppy proof: tidy away shoes, cables and anything you\'d mind losing. Use gates or a pen when you can\'t watch.',
+     'Keep two or three safe chews where he spends time, and swap them round so they stay interesting.',
+     "If he has something he shouldn't, don't chase. Walk away, call him, scatter some kibble and quietly pick the item up.",
+     'Praise and reward him quietly when he chooses his own chew.',
+     'Teach drop and leave it in short practice sessions, not in the moment.']],
+  toilet: ["At this age many puppies give few clear signals, so a timetable does most of the work while you learn his signs.",
+    ['Take him out straight after waking, 5 to 15 minutes after eating, after play, and every hour or two when awake.',
+     'Toilet trips on a lead, even in the garden. Stand in one spot, keep it boring, and give him 3 to 5 minutes.',
+     'When he goes, praise and give a bit of kibble within a couple of seconds. Then let him play.',
+     "If nothing happens, back inside to his pen or crate for 10 minutes, then try again.",
+     'Indoors, watch him or keep him in his pen. Accidents happen when he can wander off unseen.',
+     "Never tell him off for accidents. Clean with an enzyme cleaner (biological washing liquid works).",
+     'Log what he did just before going (sniffing, circling, the door) to learn his signals.']],
+  scavenge: ["Grass and stones are free entertainment and a way of exploring. If someone chases him for them, it becomes a game.",
+    ['Toilet trips on a lead, business first, then play.',
+     "Don't approach when he has something. Walk away and call him happily. When he comes, scatter kibble and quietly pick up what he dropped.",
+     "Don't throw a toy to get him off it. He can learn that grabbing things gets a toy.",
+     'Give him more daily sniffing and foraging: scatter feed in the garden, a snuffle mat, frozen Kongs.',
+     'Clear stones from where he does his business. Tell the vet if he swallows stones or things regularly.']],
+  settle: ["Puppies don't know how to switch off yet. Calm is a skill you can reward.",
+    ['Give him a settle spot (bed or mat) and drop a bit of kibble between his paws whenever he lies there calmly.',
+     'Build in naps: an hour or two awake is plenty at his age.',
+     'Chews and licking (a Kong or lick mat) help dogs calm themselves.',
+     'Keep games calmer in the evening.']],
+  sleep: ['Nights get longer as he grows. Stretch them slowly.', ['Keep night trips dull: lead on, garden, straight back to bed.', 'After 3 dry nights in a row, try the last trip 15 minutes later.', 'If he has an accident, go back to the earlier time for a week.']],
+  tummy: ['Most tummy upsets settle with a steady routine.', ['Change one thing at a time.', 'Switch foods over 7 to 10 days.', 'Ring the vet if soft poos last more than a day or two, or with sickness or tiredness.']],
+  recall: ['Recall is easiest to start young, while he naturally follows you.', ['Call once, happily, then reward big when he comes.', 'Never call him for something he won\'t like.', 'Practise in the house and garden first, then on a long line.']],
+  alone: ['Build time alone in tiny steps.', ['Start with seconds, with a chew or Kong.', 'Come back before he gets upset.', 'Keep leaving and coming back low key.']],
+  lead: ['Pulling works for dogs, so make it stop working.', ['Stop when the lead goes tight, move on when it\'s slack.', 'Reward him for being by your side.', 'Keep walks short and sniffy at his age.']],
+  social: ['Calm, positive meetings matter most while he\'s young.', ['Let him watch from a distance and come closer if he wants.', 'Reward calm.', 'Go back to anything that scared him later, from further away.']],
+  jumping: ['Jumping up is how puppies say hello. Teach a calmer hello instead.', ['Scatter kibble on the floor as people come in, and reward four paws down or sitting.', 'Ask everyone to say hello only when he\'s calm.', 'Turn away if he jumps, without telling him off.']],
+  other: ['Small steps, and reward what you want to see more of.', ['Work out when it happens.', 'Make the right thing easy and the wrong thing hard.', 'Reward the right thing straight away.']]
+};
+const planHTML = type => { const pl = PLANS[type]; return pl ? `<details style="margin-top:6px"><summary class="muted">What's going on and the plan</summary><p class="muted" style="margin:6px 0">${pl[0]}</p><ol style="padding-left:20px;margin:0">${pl[1].map(x => `<li style="display:list-item;border:none;padding:4px 0;font-size:.9rem">${x}</li>`).join('')}</ol></details>` : ''; };
 const activeGoals = () => S.goals.filter(g => !g.ended);
 const goalName = g => g.type === 'other' && g.label ? g.label : GOALS[g.type].name;
 let picking = false, pickSel = [];
@@ -2460,22 +2519,48 @@ function sleepCard(g) {
 function bitingCard(g) {
   const now = Date.now(), b = S.behaviours.filter(x => x.what === 'Biting or mouthing'), wk = b.filter(x => x.t >= now - WEEK), pw = b.filter(x => x.t >= now - 2 * WEEK && x.t < now - WEEK);
   const pill = !wk.length && !pw.length ? 'Nothing logged yet' : pw.length ? (wk.length < pw.length ? `Down ${Math.round(100 * (pw.length - wk.length) / pw.length)}% this week` : wk.length > pw.length ? `${wk.length} this week, up from ${pw.length}` : `${wk.length} this week, same as last`) : `${wk.length} this week`;
-  const aw = wk.map(x => awakeAt(x.t)).filter(x => x !== null), toyOk = wk.filter(x => x.did.startsWith('Redirected')), leaveOk = wk.filter(x => x.did.startsWith('Stopped play'));
-  const rate = xs => xs.length ? Math.round(100 * xs.filter(x => x.result === 'stopped' || x.result === 'calmed').length / xs.length) : null;
-  let tip = 'Freeze, swap for a tug toy, and leave the room for 30 seconds if he keeps going.';
+  const aw = wk.map(x => awakeAt(x.t)).filter(x => x !== null);
+  const whys = wk.filter(x => x.why && x.why !== 'Not sure').map(x => x.why), top = whys.sort((a, b2) => whys.filter(v => v === b2).length - whys.filter(v => v === a).length)[0];
+  const hours = wk.map(x => new Date(x.t).getHours()), peak = hours.length >= 4 ? [...Array(24).keys()].map(h => [h, hours.filter(x => x >= h && x < h + 2).length]).sort((a, b2) => b2[1] - a[1])[0] : null;
+  let tip = 'Get in first with a chew or a scatter of kibble before he usually bites. If he bites, go still, then step out behind a gate for 10 to 30 seconds. No toy or treat straight after.';
   if (aw.length >= 3 && avg(aw) > 60 * 60000) tip += ` Most bites this week came after about ${dur(avg(aw))} awake, so watch for nap time.`;
-  if (toyOk.length >= 3) tip += ` The toy has worked ${rate(toyOk)}% of the time this week.`;
+  if (peak && peak[1] >= 3) tip += ` He bites most between ${String(peak[0]).padStart(2, '0')}:00 and ${String(peak[0] + 2).padStart(2, '0')}:00, so plan a chew or a nap just before.`;
+  if (top) tip += ` It happens most when ${top.toLowerCase()}.`;
   const done = (now - g.started > WEEK) && !wk.length && pw.length <= 2 && b.length > 0;
   return { pill, done: done && 'No biting logged in the last week.', tip,
     body: `<div class="muted" style="margin-top:6px">He went for us just now. What happened?</div>
-      <div class="gbtns"><button class="good" data-gact="bite-toy">Toy worked</button><button data-gact="bite-leave">Had to leave</button><button class="bad" data-gact="bite-no">Didn't stop</button></div>` };
+      <div class="gbtns"><button class="good" data-gact="bite-still">Stopped when we went still</button><button data-gact="bite-leave">Stopped after we stepped out</button><button class="bad" data-gact="bite-no">Kept going</button></div>
+      <div class="muted" style="margin-top:8px">What was going on? (optional, for the last bite)</div>
+      <div class="row" style="margin-top:4px">${['Overtired', 'Overexcited', 'Playing', 'Being handled or groomed', 'Visitors'].map(w => `<button class="small" data-bitewhy="${w}">${w}</button>`).join('')}</div>` };
+}
+// Signals before he goes, logged with a tap after each toilet trip, so his own cues show up over time
+const CUES = ['Sniffing the floor', 'Circling', 'Went to the door', 'Whining', 'Left play suddenly', 'Just eaten', 'Just woken', 'Nothing I noticed'];
+let pendingCue = null;
+function toiletInsights() {
+  const from = Date.now() - 14 * DAY, xs = S.toilet.filter(x => x.t >= from && !x.night), withCue = xs.filter(x => x.cue && x.cue.length), out = [];
+  const count = list => { const c = {}; list.forEach(x => x.cue.filter(q => q !== 'Nothing I noticed').forEach(q => { c[q] = (c[q] || 0) + 1; })); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
+  const all = count(withCue), acc = count(withCue.filter(x => x.where === 'inside'));
+  if (all.length) out.push(`His most common signs before going: ${all.slice(0, 3).map(([q, n]) => `${q.toLowerCase()} (${n})`).join(', ')}.`);
+  if (acc.length) out.push(`Before accidents: ${acc.slice(0, 2).map(([q, n]) => `${q.toLowerCase()} (${n})`).join(', ')}.`);
+  // How long after a usual meal he poos
+  const meals = S.meals.map(m => mins(m.time)).sort((a, b) => a - b);
+  if (meals.length) {
+    const gaps = xs.filter(x => x.kind === 'poo').map(x => { const d = new Date(x.t), m = d.getHours() * 60 + d.getMinutes(), before = meals.filter(t => t <= m).pop(); return before === undefined ? null : m - before; }).filter(g2 => g2 !== null && g2 <= 120).sort((a, b) => a - b);
+    if (gaps.length >= 3) out.push(`He usually poos about ${gaps[Math.floor(gaps.length / 2)]} minutes after a meal, so that's when to have him outside.`);
+  }
+  const accHours = xs.filter(x => x.where === 'inside').map(x => new Date(x.t).getHours());
+  if (accHours.length >= 3) { const h = [...Array(24).keys()].map(k => [k, accHours.filter(x => x >= k && x < k + 2).length]).sort((a, b) => b[1] - a[1])[0]; if (h[1] >= 2) out.push(`Accidents happen most between ${String(h[0]).padStart(2, '0')}:00 and ${String(h[0] + 2).padStart(2, '0')}:00. Take him out just before.`); }
+  return out;
 }
 function toiletCard(g) {
-  const now = Date.now(), wk = rate(now - WEEK, now + 1), inside = S.toilet.filter(x => x.t >= now - WEEK && x.where === 'inside' && !x.night).length, n = S.toilet.filter(x => x.t >= now - WEEK).length;
-  const tips = ageTips('toilet');
-  return { pill: wk ? `${wk.pct}% outside this week` : 'Nothing logged yet', done: n >= 10 && wk && wk.pct === 100 && 'No accidents indoors in the last week.', tip: tips[0] || 'Go out after sleep, food and play, and praise him straight away.',
+  const now = Date.now(), wk = rate(now - WEEK, now + 1), n = S.toilet.filter(x => x.t >= now - WEEK).length;
+  const ins = toiletInsights(), tips = ageTips('toilet');
+  const cueEntry = pendingCue && S.toilet.find(y => y.t === pendingCue);
+  return { pill: wk ? `${wk.pct}% outside this week` : 'Nothing logged yet', done: n >= 10 && wk && wk.pct === 100 && 'No accidents indoors in the last week.',
+    tip: ins.length ? ins.join(' ') : (tips[0] || 'Go out after sleep, food and play, and praise him straight away.') + ' Tap what he did before going each time, and his signals will show up here.',
     body: `<div class="gbtns"><button class="good" data-gact="t-wee">Wee outside</button><button class="good" data-gact="t-poo">Poo outside</button><button class="bad" data-gact="t-acc">Accident</button></div>
-      <div class="next hidden" id="tdScore"><strong>How was it?</strong> <span class="muted">1 hard, 2 firm, 3 soft, 4 very soft, 5 runny</span><div class="row" style="margin-top:6px">${[1, 2, 3, 4, 5].map(k => `<button data-tdscore="${k}">${k}</button>`).join('')}<button data-tdscore="0">Skip</button></div></div>` };
+      <div class="next${pendingPoo ? '' : ' hidden'}" id="tdScore"><strong>How was it?</strong> <span class="muted">1 hard, 2 firm, 3 soft, 4 very soft, 5 runny</span><div class="row" style="margin-top:6px">${[1, 2, 3, 4, 5].map(k => `<button data-tdscore="${k}">${k}</button>`).join('')}<button data-tdscore="0">Skip</button></div></div>
+      ${cueEntry ? `<div class="next"><strong>What did he do just before?</strong> <span class="muted">Tap any that apply</span><div class="row" style="margin-top:6px">${CUES.map(q => `<button class="small${(cueEntry.cue || []).includes(q) ? ' primary' : ''}" data-cue="${q}">${q}</button>`).join('')}<button class="small" data-cuedone="1">Done</button></div></div>` : ''}` };
 }
 function tummyCard(g) {
   const ds = foodDays(10).filter(r => r.score), last5 = ds.slice(0, 5), a = avg(last5.map(r => r.score));
@@ -2494,10 +2579,11 @@ function answerCard(g) {
   const q = ANSWERS[g.type], xs = S.goalLogs.filter(x => x.goal === g.id), wk = xs.filter(x => x.t >= Date.now() - WEEK), good = wk.filter(x => x.r === 'good').length;
   const last5 = xs.slice(0, 5);
   return { pill: wk.length ? `${good} of ${wk.length} good this week` : 'Nothing logged yet', done: last5.length === 5 && last5.every(x => x.r === 'good') && 'The last five were all good.',
-    tip: { recall: 'Call once, happily, and make coming back the best thing ever. Never call him for something he won\'t like.', alone: 'Build up slowly from a few seconds, and leave something to chew. Come back before he gets upset.', lead: 'Stop when the lead goes tight and move on when it\'s slack. Keep walks short at his age.', jumping: 'Turn away when he jumps and give attention once all four paws are down. Ask visitors to do the same.', other: 'Small steps, and reward what you want to see more of.' }[g.type],
+    tip: { chewing: 'Make the right thing easy: tidy away what he likes to steal and keep chews where he spends time. Don\'t chase.', scavenge: 'Toilet trips on a lead today, business first, then play. Walk away and call him if he grabs something.', settle: 'Drop a bit of kibble between his paws whenever he lies down calmly.', recall: 'Call once, happily, and make coming back the best thing ever. Never call him for something he won\'t like.', alone: 'Build up slowly from a few seconds, and leave something to chew. Come back before he gets upset.', lead: 'Stop when the lead goes tight and move on when it\'s slack. Keep walks short at his age.', jumping: 'Turn away when he jumps and give attention once all four paws are down. Ask visitors to do the same.', other: 'Small steps, and reward what you want to see more of.' }[g.type],
     body: `<div class="muted" style="margin-top:6px">${q[0]}</div><div class="gbtns"><button class="good" data-glog="${g.id}|good">${q[1]}</button><button data-glog="${g.id}|ok">${q[2]}</button><button class="bad" data-glog="${g.id}|bad">${q[3]}</button></div>` };
 }
 const CARD = { sleep: sleepCard, biting: bitingCard, toilet: toiletCard, tummy: tummyCard, social: socialCard };
+// The biting card logs behaviours. Chewing, eating things outside and settling use the simple answer card.
 // Walks for his age: the common UK rule of about 5 minutes of lead walking per month of age, up to twice a day, until he's grown
 function walkGuide() {
   if (!S.dob) return null;
@@ -2518,8 +2604,11 @@ function walkGuide() {
   ].filter(Boolean);
   return { head, notes };
 }
+$('obSave').onclick = () => { S.name = $('obName').value.trim() || S.name; S.dob = $('obDob').value || S.dob; save(); };
 function renderToday() {
-  const h = new Date().getHours(), name = S.name || 'your puppy';
+  const h = new Date().getHours(), name = S.name || 'your dog';
+  $('tdSetup').classList.toggle('hidden', !!(S.name && S.dob));
+  if (!$('obName').value) $('obName').value = S.name; if (!$('obDob').value) $('obDob').value = S.dob;
   $('tdHello').textContent = `${h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening'}. What are we working on with ${name}?`;
   $('tdAge').innerHTML = S.dob ? (ageLine() || '').replace(/^.*? is /, 'He is ') : '<button class="linkbtn" data-go="more">Add his date of birth</button>';
   const wg = walkGuide(), wopen = $('tdWalkMore') && $('tdWalkMore').open;
@@ -2542,12 +2631,12 @@ function renderToday() {
     const c = (CARD[g.type] || answerCard)(g), showDone = c.done && !(g.snooze && Date.now() - g.snooze < WEEK);
     return `<div class="card${showDone ? ' gdone' : ''}"><div class="goal-head"><h2 style="margin:0">${GOALS[g.type].icon} ${esc(goalName(g))}</h2><span class="pill">${esc(c.pill)}</span></div>`
       + (showDone ? `<div class="tip" style="margin-top:10px"><strong>Looks done.</strong> ${c.done} Stop tracking this?<div class="gbtns"><button class="primary" data-gend="${g.id}">Stop tracking</button><button data-gsnooze="${g.id}">Keep going</button></div></div>` : '')
-      + c.body + `<div class="tip"><b>Today:</b> ${c.tip}</div>`
+      + c.body + `<div class="tip"><b>Today:</b> ${c.tip}</div>` + planHTML(g.type)
       + `<button class="linkbtn muted" data-gend="${g.id}" style="font-weight:400;font-size:.82rem">Stop this goal</button></div>`;
   }).join('');
   // Suggestions for his age, only while there's room for another goal
   const sug = []; const w = S.dob ? ageWeeks(Date.now()) : null, have = gs.map(g => g.type);
-  if (w !== null) { if (w < 16) sug.push('social'); if (w < 26) sug.push('recall'); if (w < 20) sug.push('biting'); if (w < 30) sug.push('toilet'); }
+  if (w !== null) { if (w < 16) sug.push('social'); if (w < 26) sug.push('biting', 'chewing', 'toilet'); if (w < 52) sug.push('recall', 'settle'); else sug.push('lead', 'recall', 'settle'); }
   const sugg = sug.filter(k => !have.includes(k)).slice(0, 2);
   $('tdFoot').innerHTML = (gs.length ? '<p class="muted" style="text-align:center">Missed a few days? That\'s fine. Just pick up from today.</p>' : '')
     + (gs.length && gs.length < 3 && !picking ? `<div class="card"><strong>Add a goal</strong>${sugg.length ? `<div class="muted">Suggested for his age: ${sugg.map(k => GOALS[k].name.toLowerCase()).join(', ')}.</div>` : ''}<div class="gbtns">${sugg.map(k => `<button data-addgoal="${k}">+ ${GOALS[k].name}</button>`).join('')}<button data-gpick="1">Choose…</button></div></div>` : '')
@@ -2562,15 +2651,18 @@ document.addEventListener('click', e => {
   if (d.gpick) { picking = true; pickSel = []; renderToday(); $('tdPicker').scrollIntoView({ behavior: 'smooth' }); }
   if (d.addgoal) { addGoal(d.addgoal); save(); }
   if (d.gend) { const g = S.goals.find(x => x.id === d.gend); if (g && confirm(`Stop tracking "${goalName(g)}"? Everything logged stays.`)) { g.ended = Date.now(); save(); } }
+  if (d.bitewhy) { const x = S.behaviours.find(y => y.what === 'Biting or mouthing'); if (x && Date.now() - x.t < 30 * 60000) { x.why = d.bitewhy; save(); toast('Noted: ' + d.bitewhy.toLowerCase()); } else toast('Log the bite first'); }
+  if (d.cue) { const x = S.toilet.find(y => y.t === pendingCue); if (x) { x.cue = x.cue || []; const i = x.cue.indexOf(d.cue); if (i >= 0) x.cue.splice(i, 1); else x.cue.push(d.cue); save(); } }
+  if (d.cuedone) { pendingCue = null; renderToday(); }
   if (d.gsnooze) { const g = S.goals.find(x => x.id === d.gsnooze); if (g) { g.snooze = Date.now(); save(); } }
   if (d.glog) { const [id, r] = d.glog.split('|'); addTimed(S.goalLogs, { t: Date.now(), goal: id, r }); save(); toast('Logged'); }
   if (d.tdscore !== undefined) { const x = S.toilet.find(y => y.t === pendingPoo && y.kind === 'poo'); if (x && +d.tdscore) x.score = +d.tdscore; pendingPoo = null; save(); }
   const a = d.gact; if (!a) return;
   if (a === 'night') todayNight(false); else if (a === 'through') todayNight(true); else if (a === 'acc') { if (confirm('Log an accident last night?')) todayAccident(); }
-  else if (a === 'bite-toy') logBite('Redirected to a toy or chew', 'stopped'); else if (a === 'bite-leave') logBite('Stopped play and stepped away', 'calmed'); else if (a === 'bite-no') logBite('Nothing', 'same');
+  else if (a === 'bite-still') logBite('Went still', 'stopped'); else if (a === 'bite-leave') logBite('Stepped out behind a gate', 'calmed'); else if (a === 'bite-no') logBite('Stepped out behind a gate', 'same');
   else if (a === 't-wee' || a === 't-poo' || a === 't-acc') {
     const tt = Date.now(), kind = a === 't-poo' ? 'poo' : 'wee'; addTimed(S.toilet, { t: tt, where: a === 't-acc' ? 'inside' : 'garden', kind });
-    pendingPoo = a === 't-poo' ? tt : null; save(); toast('Logged'); if (a === 't-poo') $('tdScore').classList.remove('hidden');
+    pendingPoo = a === 't-poo' ? tt : null; pendingCue = tt; save(); toast('Logged');
   }
   else if (a.startsWith('poo-')) { addTimed(S.toilet, { t: Date.now(), where: 'garden', kind: 'poo', score: +a.slice(4) }); save(); toast('Logged poo ' + a.slice(4)); }
 });
@@ -2583,7 +2675,7 @@ $('tdStart').onclick = () => {
 $('tdCancel').onclick = () => { picking = false; pickSel = []; renderToday(); };
 
 function render() {
-  $('title').textContent = S.name ? S.name + "'s tracker" : 'Puppy tracker';
+  $('title').textContent = S.name ? S.name + "'s training" : 'Dog training';
   document.title = $('title').textContent;
   $('pupName').value = S.name; $('pupDob').value = S.dob;
   $('pupBreed').value = BREEDS.includes(S.breed) || TYPES.includes(S.breed) ? '' : S.breed;

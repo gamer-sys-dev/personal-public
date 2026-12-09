@@ -1,6 +1,6 @@
-# Puppy tracker
+# Dog training (puppy folder)
 
-Helps with whatever you're working on with your puppy. It opens on Today, built around one to three goals, and keeps the detailed logs one tap away.
+A dog training app for a puppy or a dog of any age, built around behaviours. It opens on Today with one to three goals, and keeps the detailed logs (toilet, sleep, food, health) one tap away. The folder, localStorage key and data shape stay as they were, so existing users keep everything.
 
 - Everything the user enters is saved in localStorage on the phone. The only thing that ever leaves the phone is live sync, if the user turns it on, and that goes to their own Firebase project. The repo never holds config, keys or data.
 - Schedules are typical UK timings and are labelled as such. The vet's plan always wins and the user can edit or add items.
@@ -98,6 +98,14 @@ Helps with whatever you're working on with your puppy. It opens on Today, built 
 ## Walks guide (23 November 2026)
 
 - Today shows a walks line under his age: about 5 minutes of lead walking per month of age, up to twice a day (the common UK rule, labelled as a rough guide), until he's grown (growth() from expected adult weight). Notes underneath: check with the vet before walking on the ground if the puppy course isn't marked done and he's under 16 weeks, garden play doesn't count, no long runs, lots of stairs or car jumping while growing, sniffing over distance under 6 months, and for sighthounds: short bursts then sleep, lead or long line unless fully fenced, and a coat in the cold. Guidance only, no tracking.
+
+## Behaviour first (9 December 2026)
+
+- Shown as "Dog training" (header, manifest, root index link). A setup card on Today asks for name and date of birth when either is missing.
+- Goals now lead with behaviours: biting or nipping, chewing things, toilet training, eating things outside (scavenge), settle and switch off, then sleep, tummy, recall, alone, lead, socialising, jumping, other. Each card has a "What's going on and the plan" section (PLANS): reward-based, and careful not to reward the unwanted behaviour.
+- Biting advice changed on a vet's point: no toy or treat straight after a bite, as it can build a bite then reward chain. Get in first with a chew or scatter, go still, step out behind a gate for 10 to 30 seconds, and reward calm only after a calm spell. The biting card buttons are "Stopped when we went still", "Stopped after we stepped out" and "Kept going", with optional what-was-going-on chips. Its tip picks up awake time, the busiest 2 hour window and the most common trigger.
+- Toilet card: after each wee, poo or accident, optional chips for what he did just before (CUES), stored as cue on the toilet entry. The tip then shows his most common signs, signs before accidents, how many minutes after a usual meal he tends to poo, and when accidents cluster.
+- Chewing, eating things outside and settle use the three answer card (goalLogs).
 
 ## Ideas for later
 
