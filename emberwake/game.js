@@ -106,13 +106,23 @@ function overlay(html, cls) {
 }
 function closeOverlay() { const o = document.getElementById('ov'); if (o) o.remove(); }
 
+// Companions' ages, set so every romance option is plainly an adult. About a year passes per chapter.
+const HERO_AGE = { bram: 26, wren: 24, isolde: 23, hesk: 44, dace: 25 };
+const HERO_AGE_TEXT = { aldric: 'four hundred and thirty, give or take', morwen: 'she won\'t say' };
+function ageLine(id) {
+  if (HERO_AGE_TEXT[id]) return `<p class="small"><span class="muted">Age</span> <b>${HERO_AGE_TEXT[id]}</b></p>`;
+  if (HERO_AGE[id] == null) return '';
+  const later = S.flags.chapter2_done ? 2 : E.ch1Done(S) ? 1 : 0;
+  return `<p class="small"><span class="muted">Age</span> <b>${HERO_AGE[id] + later}</b></p>`;
+}
 function trustLine(id) {
-  if (!S.roster.includes('hero')) return '';
+  if (!D.HEROES[id].lead && !S.roster.includes('hero')) return ageLine(id);
   if (D.HEROES[id].lead && S.flags.hush_gift) return `<p class="small"><span class="muted">Age</span> <b>18</b> <span class="muted">(the Hush gave the years back. The brand is white at the edges)</span></p>`;
   if (D.HEROES[id].lead) return `<p class="small"><span class="muted">Age</span> <b>${E.STAGE_AGE[(S.heroStage || 1) - 1]}</b>${(S.heroStage || 1) > 1 ? ' <span class="muted">(the brand has taken years from him)</span>' : ''}</p>`;
   const t = E.trust(S, id), b = E.trustBonus(S, id), lv = E.trustLevel(S, id);
+  const age = ageLine(id);
   const col = t < -40 ? 'var(--bad)' : t < 0 ? '#d8a070' : t < 30 ? 'var(--muted)' : 'var(--gold)';
-  return `<div class="small" style="margin:4px 0 8px"><div class="spread"><span>Trust in ${esc(leadName())}</span><b style="color:${col}">${lv}</b></div>
+  return age + `<div class="small" style="margin:4px 0 8px"><div class="spread"><span>Trust in ${esc(leadName())}</span><b style="color:${col}">${lv}</b></div>
     <div class="bar" style="margin-top:3px"><i style="width:${(t + 100) / 2}%;background:${col}"></i></div>
     <div class="muted" style="margin-top:3px">${b ? `Fights ${Math.round(b * 100)}% harder beside him.` : 'Trust grows through what you choose, the fights you share and what you say at camp.'}</div>
     ${E.bond(S, id) ? `<div style="margin-top:3px"><b style="color:var(--gold)">${BOND_WORD[E.bond(S, id)]}:</b> <span class="muted">${{ kin: 'takes a killing blow meant for him, once a fight.', love: 'both 8% stronger when they fight side by side.', rival: 'both +8 critical when they fight side by side.' }[E.bond(S, id)]}</span></div>` : ''}${E.refuses(S, id) ? '<div style="margin-top:3px;color:var(--bad)">Won\'t fight beside him. Make it right from the keep.</div>' : ''}

@@ -62,7 +62,7 @@ const C2 = {
     { id: 'bram_c2d', need: { area: 'drowned_temple', trust: 45 }, title: 'Watch her',
       lines: [
         ['bram', 'Isolde won\'t eat. She sits with that stone and counts on her fingers. I asked what she was counting. She said "people".'],
-        ['bram', 'I\'ve known her since she was six. I don\'t know how to help her with this one. You might. You\'re the only other one it burns.'],
+        ['bram', 'I\'ve known her since she was six. Eighteen years. I don\'t know how to help her with this one. You might. You\'re the only other one it burns.'],
       ],
       prompt: 'What does {name} say?',
       choices: [
