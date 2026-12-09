@@ -1,6 +1,6 @@
 {
-  "name": "Puppy tracker",
-  "short_name": "Puppy",
+  "name": "Dog training",
+  "short_name": "Dog training",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
