@@ -202,7 +202,12 @@ function playMemory(m, done) {
   memMark(m.id);
   const play = m.night && S && S.opts && S.opts.mild && m.soft ? memById(m.soft) : m;
   const rel = S ? E.bond(S, m.hero) : null;
-  const shots = play.shots(rel || (m.bonds[0])).map(sh => Object.assign({}, sh, { text: (S && S.opts && S.opts.mild && sh.soft ? sh.soft : sh.text || []).map(nameIn) }));
+  // Pick the voice for each shot; a shot with lines only in the other voice is left out (scenes.js).
+  const mild = !!(S && S.opts && S.opts.mild);
+  const shots = play.shots(rel || (m.bonds[0])).map(sh => {
+    const mine = (mild && sh.soft ? sh.soft : sh.text) || [], other = (mild ? sh.text : sh.soft) || [];
+    return mine.length || !other.length ? Object.assign({}, sh, { text: mine.map(nameIn) }) : null;
+  }).filter(Boolean);
   shots[0] = Object.assign({ title: play.title, sub: heroName(m.hero), titleSize: 1.6 }, shots[0]);
   cine(shots).then(() => { if (done) done(); });
 }

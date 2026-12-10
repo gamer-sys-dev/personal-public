@@ -82,9 +82,11 @@ function ambient(on) {
 document.addEventListener('visibilitychange', () => { if (document.hidden && emb) { emb.stop(); emb.el.remove(); emb = null; root.__embersWanted = true; } else if (!document.hidden && root.__embersWanted) { root.__embersWanted = false; ambient(true); } });
 
 // ---------- cinematic player ----------
+// How long a line stays up: an easy reading pace, slower than the eye can manage, so it feels spoken.
+function readMs(t) { const n = String(t).replace(/<[^>]+>/g, '').length; return Math.max(3600, Math.min(15000, 1900 + n * 62)); }
 // shot: { bg, from:[scale,x%,y%], to:[scale,x%,y%], dur, fx:[...], fxo:{}, tint, figs:[{src,x,b,h,flip,dark,enter,glow,delay}],
 //         text:[lines] | string, gap (ms between lines), textAt, title, sub, boss, shake, flash, bars,
-//         video (muted clip over bg), glow:[{x,y,r,c,t}] (pulsing light in % of the picture), flicker:[x%,y%] (firelight) }
+//         video (muted clip over bg), vrate (its speed, under 1 is slower), stack (old style: all lines at once), glow:[{x,y,r,c,t}] (pulsing light in % of the picture), flicker:[x%,y%] (firelight) }
 function play(shots, done, opts) {
   opts = opts || {};
   const el = document.createElement('div'); el.id = 'cine';
@@ -118,7 +120,7 @@ function play(shots, done, opts) {
     applyOrient();
     el.classList.add('out'); setTimeout(() => { fx.stop(); el.remove(); }, 600);
   };
-  const allShown = () => [...txt.querySelectorAll('span')].every(s => s.classList.contains('on'));
+  const allShown = () => [...txt.querySelectorAll(':scope > span')].every(s => s.classList.contains('on'));
   const next = () => {
     clearTimeout(timer); lineTimers.forEach(clearTimeout); lineTimers = [];
     i++;
@@ -126,7 +128,13 @@ function play(shots, done, opts) {
     const s = shots[i];
     // new layer: painting with a slow camera move, figures, colour wash
     const L = document.createElement('div'); L.className = 'layer'; L.style.opacity = 0; L.style.transition = 'opacity 1.1s';
-    const from = s.from || [1.1, 0, 0], to = s.to || [1.2, 0, 0], dur = s.dur || Math.max(4500, (Array.isArray(s.text) ? s.text.join(' ') : s.text || '').length * 60 + 2600);
+    // Lines are spoken one at a time, like subtitles, each held long enough to read at an easy pace.
+    // The shot lasts as long as its lines need (or s.dur if longer). s.stack keeps the old all-at-once style.
+    const lines = s.text ? (Array.isArray(s.text) ? s.text : [s.text]) : [];
+    const spoken = !s.stack && lines.length > 0, t0 = s.textAt || 900;
+    const reads = lines.map(readMs), need = spoken ? t0 + reads.reduce((a, b) => a + b, 0) + 700 : 0;
+    const from = s.from || [1.1, 0, 0], to = s.to || [1.2, 0, 0];
+    const dur = Math.max(s.dur || 0, need, s.dur ? 0 : 4500, s.stack ? (lines.join(' ').length * 60 + 2600) : 0);
     if (s.bg) {
       const wideSrc = window.innerWidth > window.innerHeight && root.ART_WIDE && root.ART_WIDE[s.bg];
       const im = document.createElement('img'); im.className = 'cbg'; im.src = wideSrc || s.bg; im.alt = '';
@@ -163,6 +171,7 @@ function play(shots, done, opts) {
         vfit(); const oldRefit = refit; refit = () => { oldRefit(); vfit(); };
         v.addEventListener('playing', () => { v.style.opacity = 1; });
         v.src = s.video; L.appendChild(v);
+        if (s.vrate) { v.playbackRate = v.defaultPlaybackRate = s.vrate; v.addEventListener('loadedmetadata', () => { v.playbackRate = s.vrate; }); }
         const p = v.play(); if (p && p.catch) p.catch(() => {});
       }
       // pulsing light on a part of the painting (the stone, the brand, a fire), placed in % of the picture
@@ -211,16 +220,35 @@ function play(shots, done, opts) {
     ttl.innerHTML = s.title ? `<div class="t"${s.titleSize ? ` style="font-size:${s.titleSize}rem"` : ''}>${s.title}</div>${s.sub ? `<div class="s">${s.sub}</div>` : ''}<div class="rule"></div>` : '';
     if (s.title && s.titleDelay) { ttl.style.visibility = 'hidden'; lineTimers.push(setTimeout(() => { ttl.style.visibility = ''; ttl.innerHTML = ttl.innerHTML; }, s.titleDelay)); } else ttl.style.visibility = '';
     // lines fade in one after another
-    const lines = s.text ? (Array.isArray(s.text) ? s.text : [s.text]) : [];
-    txt.innerHTML = lines.map(t => `<span>${t}</span>`).join('<br>');
-    [...txt.querySelectorAll('span')].forEach((sp, k) => lineTimers.push(setTimeout(() => sp.classList.add('on'), (s.textAt || 700) + k * (s.gap || 1500))));
+    txt.className = 'ctext' + (spoken ? ' spoken' : '');
+    if (spoken) {
+      txt.innerHTML = lines.map(t => { const m = /^<b>([^<]+):<\/b>\s*([\s\S]*)$/.exec(t);
+        return m ? `<div class="ln sp"><em class="who">${m[1]}</em><span>${m[2]}</span></div>` : `<div class="ln nar"><span>${t}</span></div>`; }).join('');
+      say = { els: [...txt.querySelectorAll('.ln')], reads, k: -1 };
+      sayFrom(0, t0);
+    } else {
+      say = null;
+      txt.innerHTML = lines.map(t => `<span>${t}</span>`).join('<br>');
+      [...txt.querySelectorAll('span')].forEach((sp, k) => lineTimers.push(setTimeout(() => sp.classList.add('on'), (s.textAt || 700) + k * (s.gap || 1500))));
+    }
     if (s.flash) lineTimers.push(setTimeout(() => { fl.style.background = s.flash; fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }, s.flashAt || 0));
     if (s.shake) lineTimers.push(setTimeout(() => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }, s.shakeAt || s.flashAt || 0));
     if (s.lightning) for (let k = 0; k < 3; k++) lineTimers.push(setTimeout(() => { fl.style.background = '#cfe0ff'; fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }, 900 + k * 2100 + Math.random() * 600));
-    timer = setTimeout(next, dur);
+    if (!spoken) timer = setTimeout(next, dur);
+  };
+  // Spoken lines: show line k, then each after it on its own reading time, then move to the next shot.
+  let say = null;
+  const showLine = k => { if (!say) return; say.k = k; say.els.forEach((e, j) => e.classList.toggle('on', j === k)); };
+  const sayFrom = (k, delay) => {
+    lineTimers.forEach(clearTimeout); lineTimers = []; clearTimeout(timer);
+    let t = delay;
+    for (let j = k; j < say.els.length; j++) { const jj = j; lineTimers.push(setTimeout(() => showLine(jj), t)); t += say.reads[j]; }
+    timer = setTimeout(next, t + 400);
   };
   el.addEventListener('click', e => {
     if (e.target.closest('.cskip')) { end(); return; }
+    // spoken: a tap moves on a line (or to the next shot after the last one)
+    if (say) { if (say.k < say.els.length - 1) sayFrom(say.k + 1, 0); else next(); return; }
     if (!allShown()) { txt.querySelectorAll('span').forEach(sp => sp.classList.add('on')); lineTimers.forEach(clearTimeout); return; }
     next();
   });
