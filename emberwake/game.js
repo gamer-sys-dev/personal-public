@@ -202,7 +202,7 @@ function playMemory(m, done) {
   memMark(m.id);
   const play = m.night && S && S.opts && S.opts.mild && m.soft ? memById(m.soft) : m;
   const rel = S ? E.bond(S, m.hero) : null;
-  const shots = play.shots(rel || (m.bonds[0])).map(sh => Object.assign({}, sh, { text: sh.text && sh.text.map(nameIn) }));
+  const shots = play.shots(rel || (m.bonds[0])).map(sh => Object.assign({}, sh, { text: (S && S.opts && S.opts.mild && sh.soft ? sh.soft : sh.text || []).map(nameIn) }));
   shots[0] = Object.assign({ title: play.title, sub: heroName(m.hero), titleSize: 1.6 }, shots[0]);
   cine(shots).then(() => { if (done) done(); });
 }
