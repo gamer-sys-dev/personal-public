@@ -280,8 +280,10 @@ const TIME_TOGETHER = {
 ACT.campTime = id => {
   S.talked = S.talked || {}; S.talked[id] = true;
   S.timeIx = S.timeIx || {};
-  const pool = TIME_TOGETHER[id] || ['They sit together a while.'], i = S.timeIx[id] || 0, line = pool[i % pool.length];
-  S.timeIx[id] = i + 1;
+  // Once they're together, their own moments in the two voices (TIME_LOVE in talks.js) take over.
+  const love = E.bond(S, id) === 'love' && window.TIME_LOVE && TIME_LOVE[id], key = love ? id + '_love' : id;
+  const pool = love || TIME_TOGETHER[id] || ['They sit together a while.'], i = S.timeIx[key] || 0, line = pool[i % pool.length];
+  S.timeIx[key] = i + 1;
   const before = E.trust(S, id), lvBefore = E.trustLevel(S, id);
   E.addTrust(S, { [id]: 4 }); save();
   const after = E.trust(S, id), lvAfter = E.trustLevel(S, id), nm = heroName(id);
@@ -293,7 +295,7 @@ ACT.campTime = id => {
     else if (n.trust != null && after < n.trust) next = ` ${nm}'s next talk needs ${n.trust} (${n.trust - after} to go).`;
   } else if (nt && !nt.locked) next = ` ${nm} has something to say now.`;
   if (!next && D.BONDS[id] && after < E.BOND_TRUST) next = ` Their bond art opens at ${E.BOND_TRUST}.`;
-  dynScenes['time_' + id] = [['', line], ['', '✦ Trust with ' + nm + ': ' + before + ' to ' + after + (lvAfter !== lvBefore ? ' (now ' + lvAfter + ')' : '') + '.' + next]];
+  dynScenes['time_' + id] = (Array.isArray(line) ? line : [['', line]]).concat([['', '✦ Trust with ' + nm + ': ' + before + ' to ' + after + (lvAfter !== lvBefore ? ' (now ' + lvAfter + ')' : '') + '.' + next]]);
   closeOverlay();
   scene('time_' + id, () => { render(); campSheet(null); });
 };
@@ -539,14 +541,25 @@ function choiceScene(key, then) {
     if (c.tone) { S.manner = S.manner || {}; S.manner[c.tone] = (S.manner[c.tone] || 0) + 1; }
     // someone he's with notices him flirting with someone else
     const pt = E.partner(S);
-    if (pt && c.spark && Object.keys(c.spark).some(k => k !== pt && c.spark[k] > 0)) { E.addTrust(S, { [pt]: -6 }); setTimeout(() => toast(`${heroName(pt)} noticed. She's not pleased.`, 2800), 1400); }
+    // (a short exchange with her afterwards, JEALOUSY in talks.js, taken in turn; a toast if there's none)
+    let jealous = null;
+    if (pt && c.spark && Object.keys(c.spark).some(k => k !== pt && c.spark[k] > 0)) {
+      E.addTrust(S, { [pt]: -6 });
+      const js = window.JEALOUSY && JEALOUSY[pt], gone = S.flags.gone || [];
+      if (js && S.roster.includes(pt) && !gone.includes(pt)) {
+        S.jealIx = S.jealIx || {}; const n = S.jealIx[pt] || 0; S.jealIx[pt] = n + 1;
+        dynScenes['jealous_' + pt] = js[n % js.length].concat([['', `✦ ${heroName(pt)} noticed. Trust with her falls by 6.`]]);
+        jealous = 'jealous_' + pt;
+      } else setTimeout(() => toast(`${heroName(pt)} noticed. She's not pleased.`, 2800), 1400);
+    }
     if (c.bond && c.bondHero) {
       const hurt = E.setBond(S, c.bondHero, c.bond);
       const word = { kin: 'family', love: 'together', rival: 'rivals' }[c.bond];
       setTimeout(() => toast(`${heroName(c.bondHero)} and ${esc(leadName())}: <b>${word}</b>.${hurt.length ? ' ' + hurt.map(heroName).join(' and ') + (hurt.length > 1 ? ' are' : ' is') + ' hurt by it.' : ''}`, 3600), 600);
     }
     save();
-    const after = () => { save(); if (c.scene) scene(c.scene, then); else if (then) then(); };
+    const fin = jealous ? () => scene(jealous, then) : then;
+    const after = () => { save(); if (c.scene) scene(c.scene, fin); else if (fin) fin(); };
     if (c.act) STORY_ACTS[c.act](after, then); else after();
   };
   vn(lines, then, { prompt: ch.prompt, choices: ch.choices });
