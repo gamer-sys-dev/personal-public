@@ -388,7 +388,13 @@ function sceneLines(key) {
   let L = dynScenes[key] || STX.STORY5[key] || D.STORY[key] || W.STORY2[key] || W.STORY3[key] || W.STORY4[key] || [];
   const add = leadHere() && window.LEAD_ADD && LEAD_ADD[key];
   if (add && L.length) L = (add.before || []).concat(L, add.after || []);
-  return L.filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]);
+  return voiced(L.filter(lineOk));
+}
+// A line can carry a Softened version as its fourth item (talks.js): slower and gentler, not just cleaner words.
+// An empty Softened version drops the line when Softened is on.
+function voiced(L) {
+  const mild = S && S.opts && S.opts.mild;
+  return L.filter(l => !(mild && l[3] === '')).map(l => [l[0], nameIn(mild && l[3] != null ? l[3] : l[1]), l[2]]);
 }
 const leadHere = () => !!(S && S.roster && S.roster.includes('hero'));
 // {name} in any story text becomes whatever the player called him at the gate.
@@ -517,7 +523,7 @@ const choiceMet = need => need === 'isolde_bound' ? leadHere() && S.roster.inclu
   : need.startsWith('love:') ? E.canLove(S, need.slice(5)) : true;
 function choiceScene(key, then) {
   const ch = STX.CHOICES[key], add = leadHere() && window.LEAD_ADD && LEAD_ADD[key];
-  const lines = (add ? (add.before || []).concat(ch.lines, add.after || []) : ch.lines).filter(lineOk).map(l => [l[0], nameIn(l[1]), l[2]]);
+  const lines = voiced((add ? (add.before || []).concat(ch.lines, add.after || []) : ch.lines).filter(lineOk));
   S.flags.seen[key] = true; save();
   ACT.storyPick = k => {
     const c = ch.choices[+k];
