@@ -381,3 +381,14 @@ Player: phase one talks are great, keep going.
 
 - Gemini's video tool refused a romance clip as possibly showing minors (the old art prompts said Wren "about nineteen", Isolde "about eighteen"). Ages are now set in game so every romance option is plainly adult: HERO_AGE in game.js (Bram 26, Wren 24, Isolde 23, Hesk 44, Dace 25; Aldric and Morwen as text), +1 after chapter one and +2 after chapter two, shown on each hero's Stats card (ageLine). Bram's chapter two talk says he's known Isolde "eighteen years". Every art prompt for Wren and Isolde now says mid-twenties; their off-duty sheets are being redone older, and their battle portraits should be redone to match later.
 - Relationship scenes in progress: off-duty looks and ten 16:9 stills for the lead, Bram, Wren and Isolde (scratchpad scenes/); the four romance stills are being redone from the older off-duty sheets. To build: scene player on CINE, Memories gallery, night scenes only with strong language on (Softened shows scene_*_soft instead).
+
+## Relationship scenes and Memories (10 December 2026)
+
+- scenes.js (SCENES): painted 16:9 stills (art/scene_*.webp, 1920 wide) and two short films (art/video_*.mp4, h264, no sound, faststart) for the lead with Bram, Wren and Isolde. when 'bond' plays straight after that hero's bond moment talk (ACT.campTalk); when 'loyal' is offered at camp at trust 85 as a gold "A moment" button (memReady in game.js). Bonds on older saves unlock their scenes the same way.
+- Bram: The Forge (bond), First Light (Loyal). Wren: The Rafters (family or rivals), By the Fire (love, film), The Tent (love and Loyal, night). Isolde: The Stone (family or rivals), The Lake (love, film), The Window (love and Loyal, night).
+- Night scenes play only with strong language on; Softened plays a gentler stand-in (wren_soft, isolde_soft). Romance is capped at suggestive: the scene fades to black in the words. Gemini refused a video for the night scenes, so they stay stills; don't push past that.
+- CINE.play shots now take video (muted inline clip over the still, fades in when it plays, holds its last frame, the still stays if it fails), glow [{x, y, r, c, t}] (pulsing light placed in % of the picture, follows the camera move), flicker [x, y] (firelight), gap and textAt (line timing). sw.js never caches or intercepts .mp4 (range requests).
+- Memories (title screen once any scene is seen, and the keep): seen scenes replay, locked ones show a dark blur and a hint. Seen ids are kept in the save (S.flags.seen.mem_*) and on the phone (localStorage emberwake-mem) so they survive a new game. Settings, Testing: unlock every scene (emberwake-memall).
+- Bram's forge film exists on the player's side; add it as video: 'art/video_bram_forge.mp4' on the first shot of bram_forge when it arrives.
+- Later: redo Wren's and Isolde's battle portraits to look mid-twenties; the prompt pack doc still says nineteen and eighteen.
+

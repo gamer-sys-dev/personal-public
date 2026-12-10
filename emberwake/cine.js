@@ -83,7 +83,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && emb
 
 // ---------- cinematic player ----------
 // shot: { bg, from:[scale,x%,y%], to:[scale,x%,y%], dur, fx:[...], fxo:{}, tint, figs:[{src,x,b,h,flip,dark,enter,glow,delay}],
-//         text:[lines] | string, title, sub, boss, shake, flash, bars }
+//         text:[lines] | string, gap (ms between lines), textAt, title, sub, boss, shake, flash, bars,
+//         video (muted clip over bg), glow:[{x,y,r,c,t}] (pulsing light in % of the picture), flicker:[x%,y%] (firelight) }
 function play(shots, done, opts) {
   opts = opts || {};
   const el = document.createElement('div'); el.id = 'cine';
@@ -152,6 +153,36 @@ function play(shots, done, opts) {
       refit = fit;
       im.style.transform = tf(from); L.appendChild(im);
       if (im.complete && im.naturalWidth) start(); else { im.onload = start; im.onerror = start; }
+      // A short film over the painting: muted, inline, fades in once it plays, holds its last frame.
+      // If it won't load or play, the painting underneath simply stays.
+      if (s.video) {
+        const v = document.createElement('video'); v.className = 'cvid';
+        v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto';
+        const vfit = () => { v.style.objectFit = window.innerWidth / window.innerHeight < 16 / 9 / 1.6 ? 'contain' : 'cover'; };
+        v.style.objectPosition = s.vpos || '50% 30%';
+        vfit(); const oldRefit = refit; refit = () => { oldRefit(); vfit(); };
+        v.addEventListener('playing', () => { v.style.opacity = 1; });
+        v.src = s.video; L.appendChild(v);
+        const p = v.play(); if (p && p.catch) p.catch(() => {});
+      }
+      // pulsing light on a part of the painting (the stone, the brand, a fire), placed in % of the picture
+      if (s.glow) {
+        const gl = s.glow.map(g => { const d = document.createElement('div'); d.className = 'cglow';
+          const c = g.c || '255,140,50', r = g.r || 8;
+          d.style.background = `radial-gradient(circle, rgba(${c},.6) 0%, rgba(${c},.22) 38%, rgba(${c},0) 70%)`;
+          d.style.animationDuration = (g.t || 2.6) + 's'; d.style.animationDelay = (-Math.random() * 2) + 's';
+          d._g = g; d._r = r; L.appendChild(d); return d; });
+        const track = () => {
+          if (finished || L._gone) return;
+          const a = im.getBoundingClientRect(), b = L.getBoundingClientRect();
+          if (a.width) for (const d of gl) { const sz = a.width * d._r / 100;
+            d.style.left = (a.left - b.left + a.width * d._g.x / 100) + 'px'; d.style.top = (a.top - b.top + a.height * d._g.y / 100) + 'px';
+            d.style.width = d.style.height = sz + 'px'; }
+          if (!finished && !L._gone) requestAnimationFrame(track);
+        };
+        requestAnimationFrame(track);
+      }
+      if (s.flicker) { const f = document.createElement('div'); f.className = 'cflick'; f.style.setProperty('--fx', (s.flicker[0] || 50) + '%'); f.style.setProperty('--fy', (s.flicker[1] || 70) + '%'); L.appendChild(f); }
     }
     for (const f of s.figs || []) {
       const fi = document.createElement('img'); fi.className = 'fig'; fi.src = f.src; fi.alt = '';
@@ -171,7 +202,7 @@ function play(shots, done, opts) {
     L.appendChild(sh);
     stage.appendChild(L);
     requestAnimationFrame(() => { L.style.opacity = 1; });
-    if (cur) { const old = cur; old.style.opacity = 0; setTimeout(() => old.remove(), 1200); }
+    if (cur) { const old = cur; old._gone = true; old.style.opacity = 0; setTimeout(() => old.remove(), 1200); }
     cur = L;
     fx.set(s.fx || [], s.fxo || {});
     el.querySelector('.bars').style.display = s.bars === false ? 'none' : '';
@@ -182,7 +213,7 @@ function play(shots, done, opts) {
     // lines fade in one after another
     const lines = s.text ? (Array.isArray(s.text) ? s.text : [s.text]) : [];
     txt.innerHTML = lines.map(t => `<span>${t}</span>`).join('<br>');
-    [...txt.querySelectorAll('span')].forEach((sp, k) => lineTimers.push(setTimeout(() => sp.classList.add('on'), 700 + k * 1500)));
+    [...txt.querySelectorAll('span')].forEach((sp, k) => lineTimers.push(setTimeout(() => sp.classList.add('on'), (s.textAt || 700) + k * (s.gap || 1500))));
     if (s.flash) lineTimers.push(setTimeout(() => { fl.style.background = s.flash; fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }, s.flashAt || 0));
     if (s.shake) lineTimers.push(setTimeout(() => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }, s.shakeAt || s.flashAt || 0));
     if (s.lightning) for (let k = 0; k < 3; k++) lineTimers.push(setTimeout(() => { fl.style.background = '#cfe0ff'; fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }, 900 + k * 2100 + Math.random() * 600));

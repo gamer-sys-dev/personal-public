@@ -144,7 +144,8 @@ function campSheet(healed) {
       if (E.trust(S, id) < 85) btn = `<button class="sm" data-a="campTime" data-v="${id}">Spend time</button>`;
     }
     else { state = '<b style="color:var(--gold)">Wants to talk.</b> ' + esc(nt.title || ''); btn = `<button class="sm gold" data-a="campTalk" data-v="${id}">Sit with ${esc(heroName(id))}</button>`; }
-    return `<div class="camprow ${inParty ? '' : 'away'}">${img(D.HEROES[id].sprite, 3)}<div class="grow"><div class="spread"><b>${esc(heroName(id))}</b><span class="small muted">${lv}</span></div><div class="small muted">${state}</div></div>${btn}</div>`;
+    const mo = inParty && !E.refuses(S, id) && memReady(id).length ? `<button class="sm gold" data-a="campMoment" data-v="${id}">&#10022; A moment</button>` : '';
+    return `<div class="camprow ${inParty ? '' : 'away'}">${img(D.HEROES[id].sprite, 3)}<div class="grow"><div class="spread"><b>${esc(heroName(id))}</b><span class="small muted">${lv}</span></div><div class="small muted">${state}</div></div><div class="col">${mo}${btn}</div></div>`;
   };
   const o = overlay(`<div class="sheet camp"><h2>Make camp</h2>
     ${healed === null ? '' : `<p class="small ${healed ? '' : 'muted'}">${healed ? 'You stop for a while by the fire. <span class="up">Everyone recovers 35% HP and MP.</span>' : 'You\'ve already rested here. Rest at the keep and the fire will help again.'}</p>`}
@@ -168,9 +169,49 @@ ACT.campTalk = id => {
   t.choices.forEach((c, i) => { dynScenes[key + '_r' + i] = (c.reply || []).concat(c.note ? [['', '\u2726 ' + c.note]] : []); });
   STX.CHOICES[key] = { lines: t.lines, prompt: t.prompt, choices: t.choices.map((c, i) => Object.assign({}, c, { scene: key + '_r' + i, bondHero: id })) };
   save();
-  scene(key, () => { render(); campSheet(null); });
+  scene(key, () => {
+    const sc = t.bondMoment && memReady(id)[0];
+    if (sc) playMemory(sc, () => { render(); campSheet(null); });
+    else { render(); campSheet(null); }
+  });
 };
 ACT.campOpen = () => campSheet(null);
+// ---------- Relationship scenes (scenes.js) and Memories ----------
+// A scene unlocks when its bond forms (when 'bond') or the bond reaches Loyal (when 'loyal'). Seen scenes are kept
+// in the save and on the phone (emberwake-mem), so Memories on the title screen still has them after a new game.
+const MEM_KEY = 'emberwake-mem', MEMALL_KEY = 'emberwake-memall';
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+function memSeenList() { try { return JSON.parse(lsGet(MEM_KEY) || '[]'); } catch (e) { return []; } }
+function memSeen(id) { return memSeenList().includes(id) || !!(S && S.flags && S.flags.seen && S.flags.seen['mem_' + id]); }
+function memAll() { return lsGet(MEMALL_KEY) === '1'; }
+function memMark(id) {
+  const l = memSeenList(); if (!l.includes(id)) { l.push(id); lsSet(MEM_KEY, JSON.stringify(l)); }
+  if (S && S.flags) { S.flags.seen = S.flags.seen || {}; S.flags.seen['mem_' + id] = true; save(); }
+}
+const memList = () => (window.SCENES || []).filter(m => !m.standIn);
+const memById = id => (window.SCENES || []).find(m => m.id === id);
+// scenes this hero has earned in this save and not yet played here
+function memReady(id) {
+  if (!S || !leadHere() || !window.SCENES) return [];
+  const b = E.bond(S, id); if (!b) return [];
+  return memList().filter(m => m.hero === id && m.bonds.includes(b) && !(S.flags.seen || {})['mem_' + m.id] && (m.when === 'bond' || E.trust(S, id) >= E.BOUND_TRUST));
+}
+// night scenes play only with strong language on; Softened plays the gentler stand-in
+function playMemory(m, done) {
+  memMark(m.id);
+  const play = m.night && S && S.opts && S.opts.mild && m.soft ? memById(m.soft) : m;
+  const rel = S ? E.bond(S, m.hero) : null;
+  const shots = play.shots(rel || (m.bonds[0])).map(sh => Object.assign({}, sh, { text: sh.text && sh.text.map(nameIn) }));
+  shots[0] = Object.assign({ title: play.title, sub: heroName(m.hero), titleSize: 1.6 }, shots[0]);
+  cine(shots).then(() => { if (done) done(); });
+}
+ACT.campMoment = id => { const m = memReady(id)[0]; if (!m) return; closeOverlay(); playMemory(m, () => { render(); campSheet(null); }); };
+ACT.memories = () => { if (!S) { const o = load(); if (o) boot(o); } memBack = view.name === 'title' ? 'title' : 'keep'; go('memories'); };
+let memBack = 'keep';
+ACT.memBack = () => go(memBack);
+ACT.memPlay = id => { const m = memById(id); if (m && (memSeen(id) || memAll())) playMemory(m, () => render()); };
+ACT.memAllOpt = () => { lsSet(MEMALL_KEY, memAll() ? null : '1'); render(); };
 // Quiet time together: a line, and a little trust. Counts as that hero's talk for this rest.
 // Eight per hero, played in order (S.timeIx), lightest first, so it never repeats until all eight are done.
 const TIME_TOGETHER = {
@@ -560,6 +601,7 @@ SCREENS.title = () => {
     <div class="menu" style="max-width:320px;margin:40px auto 0">
       ${has ? '<button class="primary big" data-a="continue">Continue</button>' : ''}
       <button class="big ${has ? '' : 'primary'}" data-a="newGame">New game</button>
+      ${has && (memSeenList().length || memAll()) ? '<button class="big" data-a="memories">Memories</button>' : ''}
       <button class="link" style="margin-top:14px" data-a="importFile">Load a backup file</button>
     </div></div>`;
 };
@@ -698,6 +740,7 @@ SCREENS.keep = () => {
       <button data-a="shop">${shopName}</button>
       <button data-a="forge">Bram's forge</button>
       <button data-a="bag">Bag</button>
+      ${leadHere() && window.SCENES ? '<button data-a="memories">Memories</button>' : ''}
       <button data-a="settings">Settings</button>
     </div>`;
 };
@@ -1217,12 +1260,25 @@ SCREENS.bag = () => {
     <div class="card"><h2>Materials</h2>${Object.keys(D.MATS).map(m => `<span class="pill">${D.MATS[m].name} ${S.mats[m] || 0}</span>`).join(' ')}</div>`;
 };
 
+SCREENS.memories = () => {
+  const mild = S && S.opts && S.opts.mild, list = memList(), open = list.filter(m => memSeen(m.id) || memAll()).length;
+  const card = m => {
+    const ok = memSeen(m.id) || memAll(), th = m.night && mild && m.soft ? memById(m.soft).thumb : m.thumb;
+    return ok ? `<button class="mem" data-a="memPlay" data-v="${m.id}" style="background-image:url('${th}')"><span><b>${esc(m.title)}</b><i>${esc(heroName(m.hero))}</i></span>${m.shots().some(x => x.video) ? '<em>&#9654;</em>' : ''}</button>`
+      : `<div class="mem locked"><div class="sil" style="background-image:url('${m.thumb}')"></div><span><b>Locked</b><i>${esc(m.hint)}</i></span></div>`;
+  };
+  const heroes = [...new Set(list.map(m => m.hero))];
+  return `<div class="topbar"><h1>Memories</h1><button class="sm" data-a="memBack">Back</button></div>
+    <div class="card"><p class="small muted">Moments with the people closest to him. ${open} of ${list.length} found. Tap one to see it again.${mild ? ' Language is Softened, so the night scenes show something gentler.' : ''}</p></div>
+    ${heroes.map(h => `<div class="card"><h2>${esc(heroName(h))}</h2><div class="memgrid">${list.filter(m => m.hero === h).map(card).join('')}</div></div>`).join('')}`;
+};
 SCREENS.settings = () => `<div class="topbar"><h1>Settings</h1><button class="sm" data-a="keep">Back</button></div>
   <div class="card"><h2>Screen</h2><p class="muted small">Menus are always upright.</p>
     ${[['cine', 'Cutscenes'], ['battle', 'Battles']].map(([k, n]) => `<div class="spread" style="margin-top:8px"><b>${n}</b><div class="row">${[[true, 'Sideways'], [false, 'Upright']].map(([v, l]) =>
       `<button class="sm ${CINE.turnPrefs()[k] === v ? 'gold' : ''}" data-a="turnPref" data-v="${k}:${v ? 1 : 0}">${l}</button>`).join('')}</div></div>`).join('')}
     <p class="muted small">Android turns the screen for you (the game goes full screen the first time). On an iPhone, turn the phone yourself.</p></div>
   ${leadHere() ? '<div class="card"><h2>Story</h2><button class="big" data-a="rewatch">Watch the opening again</button></div>' : ''}
+  <div class="card"><h2>Testing</h2><div class="spread"><span class="small">Unlock every scene in Memories</span><button class="sm ${memAll() ? 'gold' : ''}" data-a="memAllOpt">${memAll() ? 'On' : 'Off'}</button></div><p class="muted small">For trying them out. Turn it off and only the ones you've reached show.</p></div>
   <div class="card"><h2>Language</h2><div class="spread"><span class="small">Strong language in conversations</span><button class="sm ${S.opts.mild ? '' : 'gold'}" data-a="mildOpt">${S.opts.mild ? 'Softened' : 'On'}</button></div><p class="muted small">Some of them swear. Softened swaps the worst words for milder ones everywhere.</p></div>
   <div class="card"><h2>Battle speed</h2><div class="row">
     <button class="${S.opts.speed !== 2 ? 'gold' : ''}" data-a="speed" data-v="1">Normal</button>
