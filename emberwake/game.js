@@ -167,7 +167,9 @@ ACT.campTalk = id => {
   S.talked = S.talked || {}; S.talked[id] = true;
   const key = 'talk_' + t.id;
   t.choices.forEach((c, i) => { dynScenes[key + '_r' + i] = (c.reply || []).concat(c.note ? [['', '\u2726 ' + c.note]] : []); });
-  STX.CHOICES[key] = { lines: t.lines, prompt: t.prompt, choices: t.choices.map((c, i) => Object.assign({}, c, { scene: key + '_r' + i, bondHero: id })) };
+  // an older talk heard late reads as something that has been waiting, not as if the chapter hadn't moved on
+  const late = S.flags.c3_on && !/_c3|_bond/.test(t.id) ? [['', `Something has been sitting with ${D.HEROES[id].name} since before the snow. Tonight it comes out.`]] : [];
+  STX.CHOICES[key] = { lines: late.concat(t.lines), prompt: t.prompt, choices: t.choices.map((c, i) => Object.assign({}, c, { scene: key + '_r' + i, bondHero: id })) };
   save();
   scene(key, () => {
     const sc = t.bondMoment && memReady(id)[0];

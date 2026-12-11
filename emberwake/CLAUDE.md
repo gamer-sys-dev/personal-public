@@ -396,3 +396,10 @@ Player: phase one talks are great, keep going.
 - Bram's forge film exists on the player's side; add it as video: 'art/video_bram_forge.mp4' on the first shot of bram_forge when it arrives.
 - Later: redo Wren's and Isolde's battle portraits to look mid-twenties. The prompt pack doc now has the right ages (10 December) and a section 9 with prompts for 14 extra close-up stills (scene_<id>_faces and so on); add each as an extra shot in scenes.js when it arrives.
 
+
+## Chapter three camp talks (11 December 2026)
+
+- talks3.js (after talks2.js): five more per hero, 35 in all. c3a once the snow falls (c3_on, trust 40), then as the Stillwater (45), the Hoarwood (50) and the Lantern College (55) are cleared, and c3e the night before the frozen sea (trust 60, need.skip 'chapter3_done': E.nextTalk skips it once the chapter has ended). Lines branch on hush_gift, sable_spared, the fate flags, love and kin; romance lines carry a Softened version.
+- Catch-up: talks run in order, so any chapter one or two talk not yet heard plays first, in chapter three, before the new ones. They aren't assumed to have happened. In chapter three an older talk opens with a narration line ("Something has been sitting with X since before the snow") so it reads as late rather than out of place (ACT.campTalk).
+- SPOILERS: they cover the Kept villagers, what each would keep (Wren's sister, Dace's mam's pies, Hesk's wolf Sock), the Hush's offer either way, the slate at the College, Hale in the register twice, Morwen finishing the slowing curse (it needs cold), Aldric's new oath, and the night before the ice (Wren's sister's green ribbon, Morwen's two charms on his boots).
+- There is no chapter four yet.

@@ -87,6 +87,8 @@ E.nextTalk = (S, id) => {
     if ((S.flags.seen || {})['talk_' + t.id]) continue;
     // a talk about someone who has left for good can never happen: skip it rather than block the rest
     if (t.need && t.need.has && (S.flags.gone || []).includes(t.need.has)) continue;
+    // a talk for a moment that has already passed (the night before a fight that's been fought) is skipped
+    if (t.need && t.need.skip && S.flags[t.need.skip]) continue;
     const ok = E.talkNeedMet(S, Object.assign({ _id: id }, t.need));
     if (ok) return t;
     if (!first) first = t;
