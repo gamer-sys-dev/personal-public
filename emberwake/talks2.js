@@ -97,7 +97,7 @@ const C2 = {
           reply: [['wren', 'You eat like a dog that\'s been told it\'s a horse.'], ['', 'But she\'s laughing, and that was the point.']],
           note: 'He made her laugh after a bad three days. She\'ll remember that.' },
       ] },
-    { id: 'wren_c2b', need: { area: 'greyfort_keep', trust: 35 }, title: 'Forty silver',
+    { id: 'wren_c2b', need: { area: 'greyfort_keep', trust: 35, skipUnless: ['wren_forgiven', 'wren_fate', 'wren_banished'], skipArea: 'millroad' }, title: 'Forty silver',
       lines: [
         ['wren', 'Do you think about it? What I did. The forty silver.'],
         ['wren', 'I do. Every time the brand flares. Every time you go grey round the edges. I think: that\'s mine. I did a bit of that.'],

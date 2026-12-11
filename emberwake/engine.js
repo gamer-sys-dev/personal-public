@@ -89,6 +89,8 @@ E.nextTalk = (S, id) => {
     if (t.need && t.need.has && (S.flags.gone || []).includes(t.need.has)) continue;
     // a talk for a moment that has already passed (the night before a fight that's been fought) is skipped
     if (t.need && t.need.skip && S.flags[t.need.skip]) continue;
+    // a talk about a story moment this save never had (an area cleared before the scene existed) is skipped, not a dead end
+    if (t.need && t.need.skipUnless) { const a = S.areas[t.need.skipArea || t.need.area]; if (a && a.cleared && ![].concat(t.need.skipUnless).some(f => S.flags[f])) continue; }
     const ok = E.talkNeedMet(S, Object.assign({ _id: id }, t.need));
     if (ok) return t;
     if (!first) first = t;
