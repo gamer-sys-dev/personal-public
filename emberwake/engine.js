@@ -72,7 +72,7 @@ E.talkNeedMet = (S, n) => {
   if (!n) return true;
   if (n.trust != null && E.trust(S, n._id) < n.trust) return false;
   if (n.area && !(S.areas[n.area] && S.areas[n.area].cleared)) return false;
-  if (n.flag && !S.flags[n.flag]) return false;
+  if (n.flag && ![].concat(n.flag).some(f => S.flags[f])) return false;  // a list means any of them
   if (n.noflag && S.flags[n.noflag]) return false;
   if (n.has && !S.roster.includes(n.has)) return false;
   if (n.war && !(S.war && S.war.on)) return false;
@@ -85,6 +85,8 @@ E.nextTalk = (S, id) => {
   let first = null;
   for (const t of T) {
     if ((S.flags.seen || {})['talk_' + t.id]) continue;
+    // a talk about someone who has left for good can never happen: skip it rather than block the rest
+    if (t.need && t.need.has && (S.flags.gone || []).includes(t.need.has)) continue;
     const ok = E.talkNeedMet(S, Object.assign({ _id: id }, t.need));
     if (ok) return t;
     if (!first) first = t;

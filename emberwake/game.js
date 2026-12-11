@@ -140,8 +140,8 @@ function campSheet(healed) {
     else if (done) state = 'You\'ve talked tonight. Rest at the keep and they\'ll talk again.';
     else if (!nt || nt.locked) {
       state = !nt ? 'Nothing new to say for now.' : 'Not ready to talk about more yet. ' + talkHint(id, nt.talk.need);
-      // there's always something to do together: time spent builds trust a little, once a rest
-      if (E.trust(S, id) < 85) btn = `<button class="sm" data-a="campTime" data-v="${id}">Spend time</button>`;
+      // there's always something to do together: time spent builds trust a little (up to 85), once a rest
+      btn = `<button class="sm" data-a="campTime" data-v="${id}">Spend time</button>`;
     }
     else { state = '<b style="color:var(--gold)">Wants to talk.</b> ' + esc(nt.title || ''); btn = `<button class="sm gold" data-a="campTalk" data-v="${id}">Sit with ${esc(heroName(id))}</button>`; }
     const mo = inParty && !E.refuses(S, id) && memReady(id).length ? `<button class="sm gold" data-a="campMoment" data-v="${id}">&#10022; A moment</button>` : '';
@@ -285,7 +285,7 @@ ACT.campTime = id => {
   const pool = love || TIME_TOGETHER[id] || ['They sit together a while.'], i = S.timeIx[key] || 0, line = pool[i % pool.length];
   S.timeIx[key] = i + 1;
   const before = E.trust(S, id), lvBefore = E.trustLevel(S, id);
-  E.addTrust(S, { [id]: 4 }); save();
+  if (before < 85) E.addTrust(S, { [id]: Math.min(4, 85 - before) }); save();
   const after = E.trust(S, id), lvAfter = E.trustLevel(S, id), nm = heroName(id);
   let next = '';
   const nt = E.nextTalk(S, id);
@@ -295,7 +295,9 @@ ACT.campTime = id => {
     else if (n.trust != null && after < n.trust) next = ` ${nm}'s next talk needs ${n.trust} (${n.trust - after} to go).`;
   } else if (nt && !nt.locked) next = ` ${nm} has something to say now.`;
   if (!next && D.BONDS[id] && after < E.BOND_TRUST) next = ` Their bond art opens at ${E.BOND_TRUST}.`;
-  dynScenes['time_' + id] = (Array.isArray(line) ? line : [['', line]]).concat([['', '✦ Trust with ' + nm + ': ' + before + ' to ' + after + (lvAfter !== lvBefore ? ' (now ' + lvAfter + ')' : '') + '.' + next]]);
+  const tl = after === before ? '✦ Trust with ' + nm + ' is ' + after + '. Time together won\'t raise it further; talks and choices still can.' + next
+    : '✦ Trust with ' + nm + ': ' + before + ' to ' + after + (lvAfter !== lvBefore ? ' (now ' + lvAfter + ')' : '') + '.' + next;
+  dynScenes['time_' + id] = (Array.isArray(line) ? line : [['', line]]).concat([['', tl]]);
   closeOverlay();
   scene('time_' + id, () => { render(); campSheet(null); });
 };

@@ -144,7 +144,7 @@ root.TALKS = {
           reply: [['wren', 'Course I am. He drank.'], ['wren', 'Stop looking at me like that. I mean it. I\'ll put an arrow in you.', null, 'Don\'t look at me like that. I don\'t know what to do with it.'], ['hero', 'Like what?'], ['wren', 'Like you\'re hungry. Pack it in.', null, 'Like I\'m worth looking at.']],
           note: 'Something passed between them, and she didn\'t like that it did.' },
       ] },
-    { id: 'wren3', need: { trust: 0, area: 'millroad', flag: 'wren_forgiven' }, title: 'What she sold',
+    { id: 'wren3', need: { trust: 0, area: 'millroad', flag: ['wren_forgiven', 'wren_fate'] }, title: 'What she sold',
       lines: [
         ['', 'Wren comes and sits by him without being asked. She\'s been working up to this for days.'],
         ['wren', 'You heard what Rook said. About me. About what I sold him.'],
