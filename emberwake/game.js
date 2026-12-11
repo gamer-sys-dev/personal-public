@@ -1193,7 +1193,7 @@ function lineupHTML() {
 // A gear name in its rarity colour, with the rarity named if it's above Common.
 function gearLabel(g) {
   const r = E.gearRarity(g), R = D.RARITY[r];
-  return `<b class="rar rar${r}" style="color:${R.col}">${esc(E.gearName(g))}</b>${r ? ` <span class="pill" style="color:${R.col};border-color:${R.col}">${R.name}</span>` : ''}`;
+  return `<b class="rar rar${r}" style="color:${R.col}">${esc(E.gearName(g))}${g.temper ? ' ' + '✦'.repeat(g.temper) : ''}</b>${r ? ` <span class="pill" style="color:${R.col};border-color:${R.col}">${R.name}</span>` : ''}`;
 }
 function gearDesc(g) {
   const d = D.GEAR[g.id];
@@ -1390,10 +1390,11 @@ SCREENS.forge = () => {
     return `<div><div class="spread"><div class="grow">${gearLabel(g)}${by ? ` <span class="pill">${heroName(by)}</span>` : ''}
       <div class="small muted">${gearDesc(g)}</div>
       ${c ? `<div class="small">Next: <span class="up">${statLine(next)}</span></div><div class="small muted">${costText(c)}</div>` : '<div class="small" style="color:var(--gold)">Fully forged</div>'}</div>
-      ${c && Object.keys(D.GEAR[g.id].stats || {}).length ? `<button class="sm gold" data-a="forgeIt" data-v="${g.uid}" ${E.canForge(S, g) ? '' : 'disabled'}>Forge</button>` : ''}</div></div>`;
+      ${c && Object.keys(D.GEAR[g.id].stats || {}).length ? `<div style="display:flex;flex-direction:column;gap:6px"><button class="sm gold" data-a="forgeSelf" data-v="${g.uid}" ${E.canForge(S, g) ? '' : 'disabled'}>⚒ Strike it</button><button class="sm" data-a="forgeIt" data-v="${g.uid}" ${E.canForge(S, g) ? '' : 'disabled'}>Bram does it</button></div>` : ''}</div></div>`;
   }).join('');
   return `<div class="topbar"><h1>Bram's forge</h1><span class="goldtxt">${S.gold} g</span></div>
-    <p class="muted">His father's tools, cleaned and hung back up. Each level adds 15% to a piece's stats, up to +5. Materials come from fights and foraging.</p>
+    <p class="muted">His father's tools, cleaned and hung back up. Each level adds 15% to a piece's stats. Materials come from fights and foraging.</p>
+    <p class="small">⚒ <b>Strike it</b> yourself: five blows while the iron cools, then the quench. Fine work hands back half the materials. A masterwork does that and tempers the piece, +5% to its stats (✦, up to three).</p>
     ${ultimateCard()}<div class="card">${mats}</div><div class="card list">${list}</div><button class="big" data-a="keep">Back</button>`;
 };
 
@@ -1439,6 +1440,10 @@ SCREENS.settings = () => `<div class="topbar"><h1>Settings</h1><button class="sm
   ${leadHere() ? '<div class="card"><h2>Story</h2><button class="big" data-a="rewatch">Watch the opening again</button></div>' : ''}
   <div class="card"><h2>Testing</h2><div class="spread"><span class="small">Unlock every scene in Memories</span><button class="sm ${memAll() ? 'gold' : ''}" data-a="memAllOpt">${memAll() ? 'On' : 'Off'}</button></div><p class="muted small">For trying them out. Turn it off and only the ones you've reached show.</p></div>
   <div class="card"><h2>Language</h2><div class="spread"><span class="small">Strong language in conversations</span><button class="sm ${S.opts.mild ? '' : 'gold'}" data-a="mildOpt">${S.opts.mild ? 'Softened' : 'On'}</button></div><p class="muted small">Some of them swear. Softened swaps the worst words for milder ones everywhere.</p></div>
+  <div class="card"><h2>Challenge</h2><div class="row">
+    <button class="${!S.opts.hard ? 'gold' : ''}" data-a="hardOpt" data-v="0">Standard</button>
+    <button class="${S.opts.hard ? 'gold' : ''}" data-a="hardOpt" data-v="1">Hard</button></div>
+    <p class="muted small">Hard: enemies a level higher, 15% more health and 8% more power, more elites, smarter targeting, camps heal less. Story, rewards and bosses' tricks stay the same. Switch any time.</p></div>
   <div class="card"><h2>Battle speed</h2><div class="row">
     <button class="${S.opts.speed !== 2 ? 'gold' : ''}" data-a="speed" data-v="1">Normal</button>
     <button class="${S.opts.speed === 2 ? 'gold' : ''}" data-a="speed" data-v="2">Fast</button></div>
@@ -1834,6 +1839,20 @@ ACT.sell = v => {
   S.gear = S.gear.filter(x => x !== g);
   render();
 };
+// The keep's own painting as it stands now, for the forge.
+function miniBg() { const A = window.ART || {}, m = /url\('([^']+)'\)/.exec(keepArt()); return m ? m[1] : (A.keep_ruined || backdropFor()); }
+ACT.forgeSelf = v => {
+  const g = E.gearOf(S, +v);
+  if (!g || !E.canForge(S, g) || !window.MINI) return;
+  const tempered = (g.temper || 0) >= E.TEMPER_MAX;
+  MINI.forge({ name: E.gearName(g), plus: g.plus, mild: !!S.opts.mild, bg: miniBg(), face: (window.ART.bram || {}).portrait,
+    reward: gr => gr === 'master' ? (tempered ? 'Already tempered three times. Half the materials back.' : `Tempered ✦ (+5% to its stats) and half the materials back.`) : gr === 'fine' ? 'Half the materials back.' : gr === 'rough' ? 'It takes. No bonus.' : 'It takes. Just. Bram pretends not to look.',
+    onDone: gr => {
+      const r = E.forgeWork(S, +v, gr);
+      if (r) { save(); toast(`Forged ${E.gearName(g)}${r.tempered ? ' <b>✦ tempered</b>' : ''}${r.back.length ? '. Back: ' + r.back.join(', ') : ''}`, 3500); if (gr === 'master') AU.sfx('level'); }
+      render();
+    } });
+};
 ACT.forgeIt = v => { if (E.forge(S, +v)) { toast('Forged ' + E.gearName(E.gearOf(S, +v))); render(); } };
 ACT.useItem = k => {
   const it = D.ITEMS[k];
@@ -1888,6 +1907,7 @@ ACT.turnPref = v => { const [k, on] = v.split(':'); CINE.setTurnPref(k, on === '
 ACT.bTurn = async () => { const on = !CINE.turnPrefs().battle; CINE.setTurnPref('battle', on); const ok = await CINE.applyOrient(); drawCmd();
   toast(ok ? `Battles ${on ? 'sideways' : 'upright'} from now on. Change it here or in Settings.` : 'Your phone won\'t let the game turn the screen. Turn the phone yourself.', 3000); };
 ACT.speed = v => { S.opts.speed = +v; render(); };
+ACT.hardOpt = v => { S.opts.hard = v === '1'; save(); render(); };
 ACT.mildOpt = () => { S.opts.mild = !S.opts.mild; save(); render(); };
 ACT.shakeOpt = () => { S.opts.shake = S.opts.shake === false; render(); };
 
@@ -1959,6 +1979,23 @@ ACT.node = nid => {
   else arrive();
 };
 function arrive() {
+  const id0 = view.id, st0 = E.mapState(S, id0), n0 = E.node(id0, st0.at);
+  // A locked strongroom: Dace picks it with you, or it jams until the next rest at the keep.
+  if (n0 && n0.t === 'treasure' && n0.need === 'lock' && !st0.done[n0.id] && window.MINI) {
+    if (st0.used[n0.id] === 'jam') { areaMsg('The lock is still jammed from last time. Rest at the keep and it will have forgotten what you did to it.'); return; }
+    MINI.lock({ name: n0.name, pins: E.lockPins(id0), picks: 3, mild: !!S.opts.mild, bg: backdropFor(), face: (window.ART.dace || {}).portrait,
+      reward: (won, clean) => won ? (clean ? 'Not a scratch on it. Dace pockets a little extra for the craftsmanship, and hands it to you.' : 'Open.') : 'Jammed solid. Rest at the keep and try again.',
+      onDone: (won, clean) => {
+        if (!won) { st0.used[n0.id] = 'jam'; save(); areaMsg('The lock jammed. Rest at the keep and try again.'); return; }
+        const r = arriveNow();
+        if (clean) { const b = 20 + 6 * E.partyLevel(S); S.gold += b; save(); toast(`Clean pick: +${b} gold`); }
+        return r;
+      } });
+    return;
+  }
+  arriveNow();
+}
+function arriveNow() {
   const id = view.id, a = E.arrive(S, id), st = E.mapState(S, id);
   switch (a.type) {
     case 'fight':
@@ -1980,7 +2017,7 @@ function arrive() {
       return;
     case 'gather': areaMsg(`Gathered <b>${a.got.join(', ')}</b>. It grows back after you rest at the keep.`); return;
     case 'camp': {
-      const msg = a.healed ? 'You make camp for a while. <span class="up">Everyone recovers 35% HP and MP.</span>' : 'You\'ve already rested here. Rest at the keep and it will help again.';
+      const msg = a.healed ? `You make camp for a while. <span class="up">Everyone recovers ${Math.round(E.CAMP_HEAL * (E.hard(S) ? 0.6 : 1) * 100)}% HP and MP.</span>` : 'You\'ve already rested here. Rest at the keep and it will help again.';
       areaMsg(msg);
       if (a.healed && leadHere()) { const d = {}; for (const id of S.party) if (id !== 'hero' && E.trust(S, id) < 70) d[id] = 2; E.addTrust(S, d); }
       if (a.talk) scene(a.talk, () => { render(); campSheet(a.healed); });
@@ -2470,7 +2507,7 @@ function startBattleNow(specs, c) {
   ctx = c;
   AU.play(c.arena ? 'arena' : (c.boss || c.story) ? 'boss' : 'battle');
   if (window.CINE) CINE.setMode('battle', true);
-  B = new E.Battle(S, specs, { boss: !!c.boss, autoItems: false, tameBonus: c.hunt ? 0.15 : 0, huntMult: c.huntMult || 1, allies: c.allies });
+  B = new E.Battle(S, specs, { boss: !!c.boss, autoItems: false, tameBonus: c.hunt ? 0.15 : 0, huntMult: c.huntMult || 1, allies: c.allies, area: c.area });
   const bgKey = (E.area(c.area) || {}).bg || c.area;
   const bg = BG[bgKey] || BG.thornwood;
   const ABG = window.ART_BG || {}, artBg = ABG[c.area] || ABG[bgKey];
@@ -2496,6 +2533,8 @@ function startBattleNow(specs, c) {
   if (c.apex) warnBanner(`${W.APEX[c.area].name}, the apex of ${E.area(c.area).name}!`);
   else if (c.ground && B.enemies.some(e => e.elite)) warnBanner(B.enemies.filter(e => e.elite).map(e => `${e.name}: ${D.ELITES[e.elite].desc}`).join(' '), false);
   else if (B.enemies.some(e => e.elite)) warnBanner(B.enemies.filter(e => e.elite).map(e => `Elite! ${e.name}: ${D.ELITES[e.elite].desc}`).join(' '), false);
+  else if (B.enemies.some(e => e.guard)) warnBanner(`⛨ ${B.enemies.find(e => e.guard).name} carries a shield for the others: they take less damage while it stands. Bring it down first.`, false);
+  else if (B.reads && !S.flags.seen.tip_reads) { S.flags.seen.tip_reads = true; warnBanner('They learn now. Use the same move twice running and they see it coming. Mix it up.', false); }
   runBattle();
 }
 function unitHTML(a) {
@@ -2594,6 +2633,7 @@ function refreshUnits() {
     const bar = u.querySelector('.hpmini i'); if (bar) bar.style.width = pct(a.hp, a.maxHp) + '%';
     u.querySelector('.sts').textContent = stsText(a);
     u.classList.toggle('elite', !!a.elite);
+    u.classList.toggle('guard', !!a.guard);
     u.classList.toggle('charging', !!a.charge);
     u.classList.toggle('marked', B.enemies.some(e => e.hp > 0 && e.charge && e.charge.target === a));
   }
@@ -2949,6 +2989,7 @@ function endBattle() {
     for (const g of res.gear) { const inst = S.gear.slice().reverse().find(x => x.id === g); if (inst) queue.push(() => { equipPrompt(inst); ACT.closeOv = () => { closeOverlay(); ACT.closeOv = () => closeOverlay(); next(); }; }); }
     if (huntOut && huntOut.gearUid) queue.push(() => { equipPrompt(E.gearOf(S, huntOut.gearUid)); ACT.closeOv = () => { closeOverlay(); ACT.closeOv = () => closeOverlay(); next(); }; });
     if (nodeOut && nodeOut.gearUid) queue.push(() => { equipPrompt(E.gearOf(S, nodeOut.gearUid)); ACT.closeOv = () => { closeOverlay(); ACT.closeOv = () => closeOverlay(); next(); }; });
+    if (area && !c.boss && !c.story && !c.arena && !c.apex && window.MINI && Math.random() < E.strongboxChance(S, area, c.ground)) queue.push(() => strongbox(area, next));
     function next() {
       ACT.closeOv = () => closeOverlay();
       const f = queue.shift();
@@ -2975,6 +3016,26 @@ function endBattle() {
       go('area', { id: area, msg: 'The fight is won.' });
     }
     next();
+  };
+}
+// A strongbox off one of the fallen: Dace picks it with you, or you leave it.
+function strongbox(area, then) {
+  const pins = E.lockPins(area);
+  overlay(`<div class="sheet" style="text-align:center"><h2>Strongbox</h2><p>One of them was carrying an iron box with a proper lock on it. ${pins} pins.</p>
+    <p class="muted small">Dace can talk you through it. Three picks. A clean pick, with none broken, pays better.</p>
+    <button class="primary big" data-a="sbPick">Pick it</button><button class="big" data-a="sbLeave">Leave it</button></div>`, 'center');
+  ACT.sbLeave = () => { closeOverlay(); then(); };
+  ACT.sbPick = () => {
+    closeOverlay();
+    MINI.lock({ name: 'Strongbox', pins, picks: 3, mild: !!S.opts.mild, bg: (window.ART_BG || {})[area] || backdropFor(), face: (window.ART.dace || {}).portrait,
+      reward: (won, clean) => won ? (clean ? 'A clean pick. The good stuff is still in one piece.' : 'Open, and only slightly dented.') : 'Jammed for good. Dace kicks it into a ditch.',
+      onDone: (won, clean) => {
+        if (!won) { then(); return; }
+        const r = E.openStrongbox(S, area, clean); save();
+        toast('Strongbox: ' + r.got.join(', '), 4000);
+        if (r.gearUid) { const inst = E.gearOf(S, r.gearUid); if (inst && E.gearRarity(inst) >= 2) { equipPrompt(inst); ACT.closeOv = () => { closeOverlay(); ACT.closeOv = () => closeOverlay(); then(); }; return; } }
+        then();
+      } });
   };
 }
 // The level up screen: every stat that went up, old and new, then what's close.
@@ -3013,6 +3074,9 @@ function evolveScreen(ev, then) {
     <button class="primary big" data-a="evoOk">Brilliant</button></div>`, 'center');
   ACT.evoOk = () => { closeOverlay(); then(); };
 }
+
+// For tests run in a headless browser: a window onto the running game.
+window.__ew = { get S() { return S; }, get B() { return B; }, startBattle, ACT, go };
 
 // ---------- Boot ----------
 go('title');

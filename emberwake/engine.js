@@ -233,6 +233,8 @@ E.gearStats = function (g) {
   for (const k in (def.stats || {})) {
     const b = def.stats[k] < 0 ? def.stats[k] : Math.round(def.stats[k] * rm);
     out[k] = b < 0 ? b : b + Math.ceil(b * 0.15 * g.plus);
+    // tempered by your own hand at the forge: +5% a time, up to three
+    if (g.temper && out[k] > 0) out[k] = Math.round(out[k] * (1 + 0.05 * g.temper));
   }
   const af = g.aff && D.AFFIXES[g.aff];
   if (af) for (const k in (af.stats || {})) out[k] = (out[k] || 0) + af.stats[k];
@@ -625,6 +627,35 @@ E.forge = function (S, uid) {
   E.clampParty(S);
   return true;
 };
+// Working the iron yourself (the forge mini game): it always takes, and good work pays.
+// Masterwork tempers the piece (+5% its stats, up to three times); fine work hands back half the materials.
+E.TEMPER_MAX = 3;
+E.forgeWork = function (S, uid, grade) {
+  const g = E.gearOf(S, uid), c = g && E.forgeCost(g);
+  if (!c || !E.forge(S, uid)) return null;
+  const out = { tempered: false, back: [] };
+  if (grade === 'master' && (g.temper || 0) < E.TEMPER_MAX) { g.temper = (g.temper || 0) + 1; out.tempered = true; for (const x of S.creatures) if (x.gear === uid) x.gearStats = E.gearStats(g); }
+  if (grade === 'master' || grade === 'fine') for (const m in (c.mats || {})) { const n = Math.floor(c.mats[m] / 2); if (n) { S.mats[m] = (S.mats[m] || 0) + n; out.back.push(n + ' ' + D.MATS[m].name); } }
+  S.forgeBest = Math.max(S.forgeBest || 0, grade === 'master' ? 3 : grade === 'fine' ? 2 : grade === 'rough' ? 1 : 0);
+  E.clampParty(S);
+  return out;
+};
+// Locks (the lockpicking mini game): more pins further in. Strongboxes turn up after fights when Dace is with you.
+E.lockPins = id => 3 + E.tierOf(id);
+E.strongboxChance = (S, id, ground) => (S.party.includes('dace') ? (ground ? 0.35 : 0.22) : 0);
+E.openStrongbox = function (S, id, clean, rng) {
+  rng = rng || Math.random;
+  const L = E.partyLevel(S), a = E.area(id), out = [];
+  const gold = Math.round((40 + 14 * L) * (clean ? 1.5 : 1));
+  S.gold += gold; out.push(gold + ' gold');
+  const m = (a && a.mat) || 'ore', n = 1 + (clean ? 1 : 0) + E.tierOf(id);
+  S.mats[m] = (S.mats[m] || 0) + n; out.push(n + ' ' + D.MATS[m].name);
+  let g = null;
+  if (rng() < (clean ? 0.6 : 0.3)) { g = E.rollLoot(S, L, clean ? 0.3 : 0.15, rng); if (g) out.push(E.gearName(g)); }
+  if (rng() < 0.25) { S.bag.hi_potion = (S.bag.hi_potion || 0) + 1; out.push('1 ' + D.ITEMS.hi_potion.name); }
+  S.picked = (S.picked || 0) + 1;
+  return { got: out, gearUid: g && g.uid };
+};
 E.sellPrice = g => Math.floor(D.GEAR[g.id].price * 0.4 * (1 + 0.3 * g.plus));
 
 // ---------- Buildings and training ----------
@@ -716,16 +747,27 @@ E.randomFight = function (S, id, n, rng) {
   const a = E.area(id), base = E.nodeLevel(S, id, n);
   const size = a.size[0] + Math.floor(rng() * (a.size[1] - a.size[0] + 1));
   const out = [];
-  for (let i = 0; i < size; i++) out.push({ t: a.pool[Math.floor(rng() * a.pool.length)], lvl: clamp(base + Math.round(rng() - 0.3), a.lvl[0], a.lvl[1] + 1) });
-  // From the Mill Road on, some fights have an elite: one enemy made tougher with a twist.
-  const idx = D.AREAS.findIndex(x => x.id === id);
-  if (idx >= 1 && rng() < (S.areas[id].cleared ? 0.2 : 0.12)) {
-    const keys = Object.keys(D.ELITES);
-    out[Math.floor(rng() * out.length)].elite = keys[Math.floor(rng() * keys.length)];
+  // Ordinary fights keep up with the party: never more than a level below it (at it from chapter two, one over on Hard).
+  const tier = E.tierOf(id), floor = E.partyLevel(S) + E.TUNE.floor[tier] + (E.hard(S) ? 1 : 0);
+  for (let i = 0; i < size; i++) out.push({ t: a.pool[Math.floor(rng() * a.pool.length)], lvl: Math.max(floor, clamp(base + Math.round(rng() - 0.3), a.lvl[0], a.lvl[1] + 1)) });
+  // From the Mill Road on, some fights have an elite: one enemy made tougher with a twist. More of them later on.
+  const idx = D.AREAS.findIndex(x => x.id === id), keys = Object.keys(D.ELITES);
+  const eChance = (S.areas[id].cleared ? 0.2 : 0.12) + E.TUNE.elite[tier] + (E.hard(S) ? 0.1 : 0);
+  if (idx >= 1 && rng() < eChance) {
+    const i = Math.floor(rng() * out.length);
+    out[i].elite = keys[Math.floor(rng() * keys.length)];
+    if (tier >= 2 && out.length > 1 && rng() < 0.3) out[(i + 1) % out.length].elite = keys[Math.floor(rng() * keys.length)];
   }
+  // From chapter two, a bigger group may bring a shield-bearer: the others take less while it stands.
+  if (tier >= 1 && out.length >= 3 && rng() < 0.3) { const j = out.findIndex(o => !o.elite); if (j >= 0) out[j].guard = true; }
   return out;
 };
 // ---------- Hunting grounds ----------
+// How far into the game a place is: 0 chapter one, 1 chapter two, 2 chapter three.
+E.tierOf = id => { const a = E.area(id); return !a ? 0 : a.c3 ? 2 : a.c2 ? 1 : 0; };
+E.hard = S => !!(S.opts && S.opts.hard);
+// Per chapter: how often foes gang up on the weakest, the lowest level an ordinary foe can be against the party, extra elite chance.
+E.TUNE = { focus: [0.2, 0.35, 0.45], floor: [-2, -1, 0], elite: [0.02, 0.06, 0.1] };
 E.huntChain = (S, id) => (S.hunt && S.hunt.area === id ? S.hunt.chain : 0);
 E.huntMult = (S, id) => Math.min(2, 1 + 0.2 * E.huntChain(S, id));
 // Always above the party, so the grounds stay a risk however far you've come.
@@ -835,11 +877,12 @@ E.arrive = function (S, id) {
       let healed = false;
       if (!st.used[n.id]) {
         st.used[n.id] = true; healed = true;
+        const k = E.CAMP_HEAL * (E.hard(S) ? 0.6 : 1);
         for (const h of S.roster) {
           const hs = E.heroStats(S, h), x = S.heroes[h];
-          if (x.hp > 0) { x.hp = Math.min(hs.maxHp, x.hp + Math.round(hs.maxHp * 0.35)); x.mp = Math.min(hs.maxMp, x.mp + Math.round(hs.maxMp * 0.35)); }
+          if (x.hp > 0) { x.hp = Math.min(hs.maxHp, x.hp + Math.round(hs.maxHp * k)); x.mp = Math.min(hs.maxMp, x.mp + Math.round(hs.maxMp * k)); }
         }
-        for (const c of S.creatures) if (c.hp > 0) c.hp = Math.min(E.creatureStats(c).maxHp, c.hp + Math.round(E.creatureStats(c).maxHp * 0.35));
+        for (const c of S.creatures) if (c.hp > 0) c.hp = Math.min(E.creatureStats(c).maxHp, c.hp + Math.round(E.creatureStats(c).maxHp * k));
       }
       const talk = (n.talks || []).find(k => !S.flags.seen[k] && (E.TALK_REQ[k] ? S.roster.includes(E.TALK_REQ[k]) : true));
       return { type: 'camp', healed, talk };
@@ -874,6 +917,7 @@ E.eventChoice = function (S, id, nid, idx) {
   if (o.xp) for (const h of S.party) if (S.heroes[h].hp > 0) E.gainXp(S, h, o.xp);
   return o.text;
 };
+E.CAMP_HEAL = 0.25;
 E.TALK_REQ = { camp_hesk: 'hesk', camp_dace: 'dace', camp_aldric: 'aldric', camp_morwen: 'morwen', camp_wren: 'wren', camp_thorn: 'wren' };
 E.pages = S => (S.flags.seen && S.flags.seen.barrows_out ? 1 : 0) + (S.flags.journal2 ? 1 : 0) + (S.flags.journal3 ? 1 : 0);
 // A hero leaving the party, for now or for good. Their gear goes back to the stores.
@@ -950,6 +994,9 @@ class Battle {
   constructor(S, specs, opts) {
     opts = opts || {};
     this.S = S; this.boss = !!opts.boss; this.rng = opts.rng || Math.random; this.opts = opts;
+    // Enemies get cannier as the game goes on: they gang up on the weak, read repeated moves, and the cold goes for healers.
+    this.tier = opts.area ? E.tierOf(opts.area) : 0; this.hard = E.hard(S) && !opts.allies;
+    this.reads = this.tier >= 1 || this.hard;
     this.heroes = S.party.map((id, i) => this.makeHero(id, i));
     const c = E.creatureOf(S, S.companion);
     if (c && c.hp > 0) this.heroes.push(this.makeCreature(c));
@@ -979,7 +1026,9 @@ class Battle {
     const tpl = D.ENEMIES[t], st = enemyStats(tpl, lvl);
     if (o.hpx) st.maxHp = Math.round(st.maxHp * o.hpx);
     if (o.pow) { st.str *= o.pow; st.mag *= o.pow; }
+    if (this.hard && !o.horde) { st.maxHp = Math.round(st.maxHp * 1.15); st.str *= 1.08; st.mag *= 1.08; }
     let name = o.name || tpl.name;
+    if (o.guard) { st.maxHp = Math.round(st.maxHp * 1.5); st.def *= 1.3; }
     const el = o.elite && D.ELITES[o.elite];
     if (el) {
       st.maxHp = Math.round(st.maxHp * 2.6); st.str *= 1.15; st.mag *= 1.15;
@@ -991,7 +1040,7 @@ class Battle {
     const a = Object.assign(st, { side: 'e', t, tpl, key: 'e' + (this.enemies.length), name, sprite: tpl.sprite, lvl,
       hp: st.maxHp, mp: 999, maxMp: 999, statuses: {}, gauge: this.rng() * 30, weak: tpl.weak || {}, flags: { immune: [] },
       isBoss: !!tpl.boss || !!o.boss, used: {}, base: name, big: !!o.hpx || !!o.boss || !!el,
-      elite: el ? o.elite : null, apex: o.apex || null, learned: o.resist || null, mech: o.mech || tpl.mech || null, plated: !!(tpl.mech && tpl.mech.plated) || o.elite === 'ironhide', turnsTaken: 0 });
+      elite: el ? o.elite : null, guard: !!o.guard, apex: o.apex || null, learned: o.resist || null, mech: o.mech || tpl.mech || null, plated: !!(tpl.mech && tpl.mech.plated) || o.elite === 'ironhide', turnsTaken: 0 });
     if (o.resist) a.weak = Object.assign({}, a.weak, { [o.resist]: 0.4 });
     if (o.horde) { a.horde = true; a.xpx = o.xpx || 1; a.maxHp = a.hp = Math.round(o.hpSet); a.str = o.strSet; a.mag = o.strSet; if (o.defSet) a.def = a.res = o.defSet; a.big = true; }
     this.enemies.push(a);
@@ -1106,6 +1155,7 @@ class Battle {
     let k = 1;
     if (t.plated) k *= 0.35;
     if (t.mech && t.mech.warded && this.alive(this.enemies).some(o => o !== t)) k *= 0.35;
+    if (!t.guard && this.alive(this.enemies).some(o => o !== t && o.guard)) k *= 0.7;
     return k;
   }
   baseDmg(a, t, sk) {
@@ -1231,6 +1281,11 @@ class Battle {
       ev.push({ t: 'warn', who: a, mark: tgt, text: w.text.replace('{t}', tgt ? tgt.name : '') });
       return ev;
     }
+    if (c.kind === 'freeze') {
+      ev.push({ t: 'say', text: a.name + ' breathes the Still over ' + c.target.name + ', the one who mends' });
+      this.addStatus(c.target, 'still', 1, ev);
+      return ev;
+    }
     if (c.kind === 'mirror') {
       a.mirror = a.mech.mirror.turns;
       ev.push({ t: 'warn', who: a, text: a.mech.mirror.text });
@@ -1273,6 +1328,12 @@ class Battle {
       if (a.treeMult && a.treeMult[c.id]) mult *= a.treeMult[c.id];
       if (after > before) ev.push({ t: 'mastery', who: a, skill: c.id, lvl: after });
     }
+    // Use the same move twice running and they see it coming: 30% less, then half. Basic attacks and support are never read.
+    if (a.side === 'h' && !a.isCompany && c.id !== 'attack' && (sk.type === 'phys' || sk.type === 'mag')) {
+      const rk = this.readMult(a, c.id);
+      if (rk < 1) { mult *= rk; ev.push({ t: 'say', text: (this.boss ? 'It' : 'They') + ' saw ' + sk.name + ' coming' + (rk < 0.6 ? ' a mile off' : '') }); }
+      a.lastMove = c.id; a.repeat = rk < 1 ? (a.repeat || 0) + 1 : 0;
+    } else if (a.side === 'h') { a.lastMove = null; a.repeat = 0; }
     if (a.isCreature) a.rec.tally[a.stance] = (a.rec.tally[a.stance] || 0) + 1;
     if (sk.type === 'summon') {
       const room = 4 - this.alive(this.enemies).length;
@@ -1307,6 +1368,7 @@ class Battle {
           const n = sk.pct ? Math.round(t.maxHp * sk.pct) : this.healAmount(a, sk, mult);
           t.hp = Math.min(t.maxHp, t.hp + n);
           ev.push({ t: 'heal', who: t, n });
+          if (a.side === 'h' && !a.isCompany) this.healer = a;
           if (sk.status) for (const s in sk.status) this.addStatus(t, s, sk.status[s], ev);
         } else if (sk.type === 'revive') {
           if (t.hp > 0) continue;
@@ -1318,6 +1380,10 @@ class Battle {
       }
     }
     if (sk.after) for (const t of this.alive(this.friends(a))) for (const s in sk.after) this.addStatus(t, s, sk.after[s], ev);
+  }
+  readMult(a, id) {
+    if (!this.reads || a.lastMove !== id) return 1;
+    return (a.repeat || 0) >= 1 ? 0.5 : 0.7;
   }
   // Wounds help, and so does the tamer being a higher level than the beast.
   tameOdds(t, a) {
@@ -1409,6 +1475,9 @@ class Battle {
     if (m.mirror && !e.mirrorUsed && e.hp / e.maxHp <= m.mirror.at) { e.mirrorUsed = true; return { kind: 'mirror' }; }
     e.turnsTaken++;
     if (m.windup && e.turnsTaken % m.windup.every === 0) return { kind: 'windup' };
+    // In the north the cold goes for whoever keeps mending the others.
+    const hl = this.healer;
+    if (this.tier >= 2 && hl && hl.hp > 0 && !hl.statuses.still && !e.isBoss && this.rng() < 0.4) { this.healer = null; return { kind: 'freeze', target: hl }; }
     for (const s of tpl.skills) {
       if (s.phase && !e.used[s.id] && e.hp / e.maxHp <= s.phase) { e.used[s.id] = true; return Object.assign(this.withTarget(e, s.id), { phase: true }); }
     }
@@ -1427,7 +1496,13 @@ class Battle {
     if (sk.target === 'enemy') {
       const hs = this.alive(this.heroes);
       const taunt = hs.filter(h => h.statuses.taunt);
+      // Smarter foes gang up on whoever is closest to falling, and later on go for the healer.
+      const focus = E.TUNE.focus[this.tier] + (this.hard ? 0.15 : 0) + (e.isBoss ? 0.1 : 0);
       if (taunt.length && this.rng() < 0.75) target = taunt[0];
+      else if (this.rng() < focus) {
+        const mender = this.tier >= 1 && hs.find(h => h.skills && h.skills.some(id => D.SKILLS[id] && D.SKILLS[id].type === 'heal'));
+        target = mender && this.rng() < 0.35 ? mender : hs.slice().sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+      }
       else target = hs[Math.floor(this.rng() * hs.length)];
     }
     return { kind: 'skill', id, target };
@@ -1487,7 +1562,7 @@ class Battle {
     for (const id of a.skills) {
       const sk = D.SKILLS[id];
       if (!(sk.type === 'phys' || sk.type === 'mag') || !can(id) || (thrifty && sk.mp)) continue;
-      const mult = E.masteryMult(S.heroes[a.id].mastery[id]);
+      const mult = E.masteryMult(S.heroes[a.id].mastery[id]) * this.readMult(a, id);
       if (sk.target === 'enemies' || sk.target === 'random') {
         const v = (sk.target === 'random' ? this.expect(a, foes[0], sk, mult) : foes.reduce((s, t) => s + this.expect(a, t, sk, mult), 0)) - (sk.mp || 0) * 1.5;
         if (v > bestV) { bestV = v; best = { kind: 'skill', id }; }

@@ -1,6 +1,6 @@
 // Caches the game so it opens without signal. Bump VERSION when files change.
-const VERSION = 'emberwake-v110';
-const FILES = ['./', 'index.html', 'audio.js', 'data.js', 'world.js', 'story.js', 'story_lead.js', 'story3.js', 'talks.js', 'talks2.js', 'talks3.js', 'relations.js', 'scenes.js', 'engine.js', 'war.js', 'sprites.js', 'art.js', 'runner.js', 'battlefx.js', 'cine.js', 'game.js', 'theme.css', 'fonts/cinzel-latin-500-normal.woff2', 'fonts/cinzel-latin-700-normal.woff2', 'fonts/cinzel-latin-900-normal.woff2', 'fonts/alegreya-latin-400-normal.woff2', 'fonts/alegreya-latin-700-normal.woff2', 'fonts/alegreya-latin-400-italic.woff2', 'manifest.json', 'icon.svg'];
+const VERSION = 'emberwake-v111';
+const FILES = ['./', 'index.html', 'audio.js', 'data.js', 'world.js', 'story.js', 'story_lead.js', 'story3.js', 'talks.js', 'talks2.js', 'talks3.js', 'relations.js', 'scenes.js', 'engine.js', 'war.js', 'sprites.js', 'art.js', 'runner.js', 'battlefx.js', 'cine.js', 'minigames.js', 'game.js', 'theme.css', 'fonts/cinzel-latin-500-normal.woff2', 'fonts/cinzel-latin-700-normal.woff2', 'fonts/cinzel-latin-900-normal.woff2', 'fonts/alegreya-latin-400-normal.woff2', 'fonts/alegreya-latin-700-normal.woff2', 'fonts/alegreya-latin-400-italic.woff2', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))));
 self.addEventListener('activate', e => e.waitUntil(

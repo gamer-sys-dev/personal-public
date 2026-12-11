@@ -425,3 +425,23 @@ Player changed his mind: romance stays but as comedy and drama, nothing remotely
 - All romance lines in talks.js, talks2.js, talks3.js and relations.js (TIME_LOVE, JEALOUSY, MEND, FLIRT, BREAKUP, WINBACK, TURN_SAY, love lines and spark replies) rewritten in the new voices.
 - The Gemini prompt pack doc still has prompts for the night stills and the films; don't use them.
 - Slapstick (11 December, v110, player: make the romance funny, almost slapstick): every romance moment now carries at least one physical gag (pratfalls, banged foreheads, the water butt, geese, ladle chases, snares, exploding potions, Bram wearing the stew), varied rather than repeated. Rejections and jealousy are brutal and slapstick. Keep new romance writing like this. Gags may name other companions: castOk in game.js skips a talk or romance line (keys matching TALKISH) that names Dace, Aldric, Hesk or Morwen if they haven't joined or have left.
+
+## Harder fights (11 December 2026, v111)
+
+Player: it's all too easy and has become samey; wants more challenge, more fun, more mini games.
+- Ordinary fights keep up with the party: an enemy is never more than E.TUNE.floor below the party's level (-2 in chapter one, -1 in chapter two, 0 in chapter three), so being over-levelled no longer makes a place trivial.
+- More elites (E.TUNE.elite adds to the old 12%/20%; chapter three can have two). From chapter two a group of three or more may bring a shield-bearer (spec guard: 1.5x HP, 1.3x defence, blue glow and ⛨ on the name): everyone else takes 30% less while it stands.
+- Smarter enemies: with chance E.TUNE.focus (0.2, 0.35, 0.45 by chapter, +0.1 bosses) they go for whoever is closest to falling, and from chapter two sometimes the healer. Battle gets opts.area (game.js passes it) and sets this.tier.
+- They read repeats (chapter two on, or Hard): the same damage move twice running does 30% less, three times half ("They saw it coming"). Attacks and support moves are never read. Auto avoids it. A one-time banner explains it.
+- In chapter three the cold goes for whoever heals: after a hero heals, ordinary enemies may freeze them in the Still for a turn (fire thaws as usual).
+- Camps heal 25% (E.CAMP_HEAL), was 35%.
+- Settings, Challenge: Standard or Hard (S.opts.hard): enemies a level higher, 15% more health, 8% more power, +10% elites, smarter targeting, camps heal 15%.
+- Bot check (scratchpad simhard.js, six fights in a row on auto with five potions and no rest): chapter three at level went from nearly always surviving to about half. Tune with E.TUNE.
+- window.__ew in game.js exposes S, B, startBattle, ACT and go for headless tests.
+
+## Mini games: the forge and lockpicking (11 December 2026, v111)
+
+minigames.js (MINI): full screen canvas games with the place's painting darkened behind, the helper's portrait and running commentary at the bottom (two voices: full swears, softened doesn't), sparks, shockwave rings, shake, flashes and a buzz on Android (iPhone has no vibration, so everything also shows on screen). The ✕ ends early and counts what you've done.
+- The forge (Bram): "⚒ Strike it" on every forge row beside "Bram does it". Five strikes: a white mark sweeps a bar, tap when it's in the gold (pale centre is perfect, perfects chain for a bonus). The bar narrows and speeds up as the iron cools (heat shown as white hot, orange, cherry red, cooling). Then the quench: hold, let go in the gold band. Score out of 100: masterwork 85+, fine 60+, rough 30+, botched. The upgrade always takes (E.forgeWork). Fine hands back half the materials; masterwork also tempers the piece (g.temper, +5% its stats per ✦, up to E.TEMPER_MAX 3, shown after the name).
+- Lockpicking (Dace): the eight locked strongrooms now open through it, and with Dace in the party a strongbox turns up after 22% of ordinary wins (35% on hunting grounds; E.strongboxChance): Pick it or Leave it. Drag the pick round the lock; the closer to the pin's spot, the more the face trembles, the warmer the halo and the faster the buzz. Hold Turn: on the spot it turns and the pin sets, off it the pick strains and snaps when the bar fills. Three picks. Pins 3, 4 or 5 by chapter (E.lockPins), and each pin's spot is a little tighter. Failing jams a strongroom until the next rest (st.used = 'jam'); a strongbox is lost. Rewards (E.openStrongbox): gold by party level, the area's material, a chance of rolled gear and a Hi-Potion; a clean pick (no picks broken) pays half again and better loot.
+- Tests: scratchpad minitest.js, locktest.js (opts.debug exposes the lock's target for the test).

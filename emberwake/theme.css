@@ -336,3 +336,27 @@ button[data-a=storyPick], button[data-a=storyBack] { font-family:'Alegreya', Geo
 .vn-choices .riskbox { border:1px solid rgba(255,140,100,.55); background:rgba(60,14,8,.75); border-radius:8px; padding:10px 12px; color:#ffd9c9; }
 .vn-choices .riskbox b { color:#ff9f80; display:block; margin-bottom:4px; }
 .vn-choices .riskbox p { margin:4px 0; font-size:.92em; }
+
+/* Shield-bearer: the others take less while it stands */
+.unit.guard .spr img { filter:drop-shadow(0 0 3px #9cc8ff) drop-shadow(0 0 7px #4d86d6) !important; }
+.unit.guard .uname::before { content:'⛨ '; color:#9cc8ff; }
+
+/* Mini games: full screen canvas with a title, Bram's or Dace's running commentary and a result card */
+.mini { position:fixed; inset:0; z-index:60; background:#0b0705; touch-action:none; user-select:none; -webkit-user-select:none; overflow:hidden; }
+.mini canvas { position:absolute; inset:0; display:block; }
+.mini-top { position:absolute; top:calc(env(safe-area-inset-top) + 14px); left:0; right:0; text-align:center; pointer-events:none; }
+.mini-title { font-family:var(--display); font-weight:700; font-size:1.35rem; color:#ffd98a; text-shadow:0 2px 6px #000; letter-spacing:.04em; }
+.mini-sub { font-size:.95rem; color:#e8d8b8; opacity:.85; margin-top:2px; }
+.mini-say { position:absolute; left:14px; right:14px; bottom:calc(env(safe-area-inset-bottom) + 16px); background:rgba(14,9,6,.82); border:1px solid rgba(255,200,120,.35); border-radius:10px; padding:10px 14px; color:#f2e6d0; font-size:1.02rem; line-height:1.35; pointer-events:none; }
+.mini-say b { display:block; font-family:var(--display); color:#ffd98a; font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; margin-bottom:2px; }
+.mini-say.pop { animation:miniPop .25s ease-out; }
+@keyframes miniPop { from { transform:translateY(6px); opacity:.4; } to { transform:none; opacity:1; } }
+.mini-card { position:absolute; left:50%; top:50%; translate:-50% -50%; width:min(86vw,360px); background:rgba(20,13,8,.96); border:1px solid rgba(255,200,120,.5); border-radius:14px; padding:18px; text-align:center; color:#f2e6d0; box-shadow:0 10px 40px #000; z-index:2; }
+.mini-card h2 { margin:0 0 6px; }
+.mini-score { font-family:var(--display); font-size:3rem; font-weight:900; color:#ffd98a; line-height:1; }
+.mini-card .mp { color:#ffd75a; } .mini-card .mg { color:#e8d8b0; } .mini-card .mm { color:#d0503c; }
+.mini-x { position:absolute; top:calc(env(safe-area-inset-top) + 10px); right:10px; width:38px; height:38px; min-height:0; padding:0; border-radius:50%; font-size:1rem; z-index:3; }
+.mini-turn { position:absolute; left:50%; translate:-50% 0; bottom:calc(env(safe-area-inset-bottom) + 118px); width:min(70vw,280px); padding:18px; font-size:1.1rem; touch-action:none; }
+.mini-turn.on { background:linear-gradient(#ffb04a,#c86a1c); color:#1a0c04; box-shadow:0 0 24px rgba(255,170,60,.6); }
+.mini-say { display:flex; gap:10px; align-items:center; }
+.mini-say img { width:52px; height:52px; border-radius:50%; object-fit:cover; object-position:50% 20%; border:2px solid rgba(255,200,120,.5); flex:none; }
