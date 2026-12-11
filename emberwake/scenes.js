@@ -1,17 +1,15 @@
-// Emberwake: relationship scenes. Painted stills (and two short films) for the lead with Bram, Wren and Isolde,
-// played as cinematics when a bond forms (bond) and when it reaches Loyal (loyal). Seen scenes go in Memories.
+// Emberwake: relationship scenes. Painted stills for the lead with Bram, Wren and Isolde, played as cinematics
+// when a bond forms (bond) and when it reaches Loyal (loyal). Seen scenes go in Memories.
 // when: 'bond' plays straight after the bond moment talk; 'loyal' is offered at camp once trust reaches 85.
-// bonds: which bond kinds it belongs to. night: only with strong language on; Softened plays soft instead.
-// Two voices. text (strong language on): physical and reactive, quick to spark, possessive and jealous, banter
-// and swearing; scent, touch, heat. soft (Softened): slow and aching, fatalistic, devoted, older and more formal
-// speech, light and awe over bodies; the fire eating his years is the danger. Night scenes have no soft lines:
-// Softened plays their stand-in scene, written in the soft voice. Text lines use {name}.
+// bonds: which bond kinds it belongs to.
+// Romance is comedy and drama, never heat (player, 11 December): nothing sexual or sensual in pictures or words.
+// Two voices: text (strong language on) is comic and foul-mouthed; soft (Softened) is the same joke with clean
+// insults. A shot with no soft lines uses text in both voices. Text lines use {name}.
 // Pacing: cinematics speak one line at a time (cine.js), so lines are short and spoken. Each still is used for
-// several shots, cutting between framings of it (cam: a point in % of the picture and a zoom). A shot whose lines
-// exist in only one voice is dropped in the other; a shot with no lines in either is a quiet beat.
+// several shots, cutting between framings of it (cam: a point in % of the picture and a zoom).
 (function (root) {
 'use strict';
-const A = n => 'art/scene_' + n + '.webp', V = n => 'art/video_' + n + '.mp4';
+const A = n => 'art/scene_' + n + '.webp';
 const q = (who, said) => `<b>${who}:</b> ${said}`;
 // Frame a point of the picture (px, py in %) at zoom s, kept inside the picture's edges.
 const cam = (px, py, s) => { const lim = (s - 1) * 50, c = v => Math.round(Math.max(-lim, Math.min(lim, v)) * 10) / 10;
@@ -108,56 +106,36 @@ root.SCENES = [
     shots: () => {
       const f = (a, b, o) => at('wren_kiss', a, b, Object.assign({ fx: ['embers'], fxo: { density: .4 }, flicker: [64, 75], glow: [{ x: 64, y: 75, r: 12 }] }, o));
       return [
-        { bg: A('wren_kiss'), video: V('wren_kiss'), vrate: .75, from: [1, 0, 0], to: [1, 0, 0], dur: 27500, textAt: 1500, fx: ['embers'], fxo: { density: .3 },
-          text: ['The others are asleep.', 'The fire\'s low, and Wren has been staring at his mouth for an hour.', q('Wren', 'You looked at someone else twice tonight. I counted.'), q('Wren', 'If you\'re going to do it, fucking do it.'), 'So he does.', 'She kisses him back like a fight she means to win. Teeth and woodsmoke and pine.'],
-          soft: ['The others sleep.', 'The fire has burned low, and the night has gone very still, as if it were listening.', q('Wren', 'I have wanted this since the rafters. Maybe longer.'), q('Wren', 'I hate that you know it.'), 'He kisses her as though she might vanish,', 'and she lets him.'] },
+        f([50, 45, 1.02], [50, 45, 1.1], {
+          text: ['The others are asleep. Allegedly.', q('Wren', 'You looked at that pie woman in Brightwater three times. I counted.'), q('{name}', 'She was selling pies.'), q('Wren', 'She was selling something, you daft fucking pillock.')],
+          soft: ['The others are asleep. Allegedly.', q('Wren', 'You looked at that pie woman in Brightwater three times. I counted.'), q('{name}', 'She was selling pies.'), q('Wren', 'She was selling something, you daft pillock.')] }),
         f([30, 84, 1.5], [32, 81, 1.56], { glow: [{ x: 33, y: 78, r: 5, c: '255,90,40', t: 1.8 }],
-          text: ['Her hand finds the chain on his wrist.', 'She drags him closer by it, and doesn\'t let go.'],
-          soft: ['Her fingers close round the chain on his wrist,', 'gently, as if it were a part of him she meant to keep.'] }),
+          text: ['She grabs him by the chain on his wrist, like a dog she isn\'t sure she wants to keep.', q('Wren', 'Right. Listen. I like you. Don\'t make it weird.')] }),
         f([47, 26, 1.5], [47, 28, 1.56], {
-          text: [q('Wren', 'Took you long enough.'), 'She bites his lip, not gently, and grins when he swears.', q('Wren', 'Mine now.'), q('Wren', 'Tell anyone and I\'ll deny it. Look at anyone and I\'ll know.')],
-          soft: [q('Wren', 'Took you long enough.'), q('{name}', 'I was afraid of what it would cost you.'), q('Wren', 'Everything costs. I\'d rather pay for this than for anything else.')] }),
+          text: [q('{name}', 'Are you asking me out?'), q('Wren', 'I\'m telling you. Asking\'s for people with manners.'), 'She kisses him. It lasts about a second and it\'s mostly teeth.', q('Wren', 'There. Done. Tell anyone and I\'ll break your fucking nose.')],
+          soft: [q('{name}', 'Are you asking me out?'), q('Wren', 'I\'m telling you. Asking\'s for people with manners.'), 'She kisses him. It lasts about a second and it\'s mostly teeth.', q('Wren', 'There. Done. Tell anyone and I\'ll break your nose.')] }),
         f([64, 74, 1.42], [64, 71, 1.48], {
-          text: ['The fire cracks.', 'Somewhere in the dark Dace says something filthy. Wren throws a boot at him without looking.'],
-          soft: ['The fire settles into coals.', 'She rests her forehead against his, and neither of them speaks for a long time.'] }),
+          text: ['From the dark, Dace starts a slow clap.', 'Wren throws a boot at him without looking. It hits.', q('Dace', 'Worth it.')] }),
         f([50, 45, 1.1], [50, 45, 1.02], { dur: 4500 }),
       ];
     } },
-  { id: 'wren_night', hero: 'wren', when: 'loyal', bonds: ['love'], night: true, soft: 'wren_soft', title: 'The Tent', hint: 'Wren, together and Loyal', thumb: A('wren_night'),
-    shots: () => {
-      const f = (a, b, o) => at('wren_night', a, b, Object.assign({ flicker: [60, 40] }, o));
-      return [
-        f([16, 40, 1.5], [20, 38, 1.56], { bgFilter: 'brightness(.55)',
-          text: ['The tent\'s too small for two.', 'That\'s the point.'] }),
-        f([40, 28, 1.5], [44, 30, 1.56], { bgFilter: 'brightness(.5)',
-          text: [q('Wren', 'Shirt off.'), q('Wren', 'No, I\'m not asking.')] }),
-        { bars: true, text: ['Her hands are cold. His skin is hot.', 'She laughs at the noise he makes.', 'The lamp gutters. Neither of them reaches to fix it.'] },
-        { bars: true, text: ['Outside, the camp tries very hard not to listen.', 'Dace whistles loudly every time he walks past. It doesn\'t help.'] },
-        f([60, 45, 1.08], [62, 42, 1.16], { glow: [{ x: 60, y: 37, r: 9, c: '255,90,40', t: 2.2 }],
-          text: ['Much later, tangled in the blanket, she traces the brand down his chest with one finger.', 'Her hair smells of his smoke.'] }),
-        f([72, 34, 1.5], [72, 36, 1.56], {
-          text: [q('Wren', 'Does it hurt?'), q('{name}', 'Not when it\'s you.'), q('Wren', 'Good.'), q('Wren', 'Because I\'m nowhere near done with you.')] }),
-        f([50, 50, 1.5], [52, 48, 1.56], {
-          text: [q('Wren', 'And if I catch you looking at anyone else the way you looked at me tonight,'), q('Wren', 'I\'ll take that chain and tie you to the tent pole.'), q('{name}', 'Is that meant to put me off?')] }),
-        f([60, 45, 1.14], [60, 45, 1.04], { dur: 4500 }),
-      ];
-    } },
-  { id: 'wren_soft', hero: 'wren', standIn: true, title: 'By the Fire, Later', thumb: A('wren_soft'),
+  { id: 'wren_soft', hero: 'wren', when: 'loyal', bonds: ['love'], title: 'By the Fire, Later', hint: 'Wren, together and Loyal', thumb: A('wren_soft'),
     shots: () => {
       const f = (a, b, o) => at('wren_soft', a, b, Object.assign({ fx: ['embers'], fxo: { density: .4 }, flicker: [66, 67], glow: [{ x: 66, y: 67, r: 13 }, { x: 48, y: 31, r: 5, c: '255,90,40', t: 1.8 }] }, o));
       return [
         f([55, 45, 1.05], [55, 45, 1.14], {
-          text: ['They do not sleep.', 'They talk instead, of nothing and of everything, and the fire listens.'] }),
+          text: ['A quiet night. Wren has decided to be nice to him.', 'It\'s unsettling.'] }),
         f([40, 28, 1.5], [40, 30, 1.56], {
-          text: [q('Wren', 'Every morning you are a little older.'), q('Wren', 'I lie awake counting the grey. Don\'t tell me not to.')] }),
+          text: [q('Wren', 'You\'re getting greyer.'), q('{name}', 'Thanks.'), q('Wren', 'I like it. You look less like a startled fucking goose.')],
+          soft: [q('Wren', 'You\'re getting greyer.'), q('{name}', 'Thanks.'), q('Wren', 'I like it. You look less like a startled goose.')] }),
         f([66, 66, 1.5], [66, 64, 1.56], {
-          text: [q('{name}', 'Then count them. I would rather be counted than forgotten.'), q('Wren', 'I could never forget you. That is the whole trouble.')] }),
+          text: [q('{name}', 'Is this you being romantic?'), q('Wren', 'This is me being honest. Romantic\'s for wankers.'), q('Wren', 'Now shut up and keep my hands warm.')],
+          soft: [q('{name}', 'Is this you being romantic?'), q('Wren', 'This is me being honest. Romantic\'s for prats.'), q('Wren', 'Now shut up and keep my hands warm.')] }),
         f([45, 40, 1.3], [45, 40, 1.2], {
-          text: ['She falls asleep against him before the fire does.', 'He stays awake a long time, keeping watch over the one thing the fire has not taken from him.'] }),
+          text: ['She falls asleep on his shoulder before the fire goes out, and snores like a forge bellows.', 'He doesn\'t dare move. He\'d never hear the end of it.'] }),
         f([55, 45, 1.12], [55, 45, 1.03], { dur: 4500 }),
       ];
     } },
-
   { id: 'isolde_fire', hero: 'isolde', when: 'bond', bonds: ['kin', 'rival'], title: 'The Stone', hint: 'Grow close to Isolde', thumb: A('isolde_fire'),
     shots: rel => {
       const f = (a, b, o) => at('isolde_fire', a, b, Object.assign({ fx: ['embers'], fxo: { density: .45 }, flicker: [63, 75], glow: [{ x: 35, y: 35, r: 7, c: '255,150,60', t: 1.6 }, { x: 63, y: 75, r: 12 }] }, o));
@@ -189,52 +167,32 @@ root.SCENES = [
     shots: () => {
       const f = (a, b, o) => at('isolde_kiss', a, b, Object.assign({ fx: ['motes'], fxo: { mote: '255,190,120' }, glow: [{ x: 37, y: 32, r: 8, c: '255,150,60', t: 1.8 }] }, o));
       return [
-        { bg: A('isolde_kiss'), video: V('isolde_kiss'), vrate: .75, from: [1, 0, 0], to: [1, 0, 0], dur: 14000, textAt: 1200,
-          text: ['The lake is still enough to hold the stars.', 'She pulls him down by the collar before he can think better of it.'],
-          soft: ['The lake holds the stars so still', 'that the sky seems to go on beneath their feet.'] },
+        f([50, 50, 1.02], [50, 50, 1.1], {
+          text: ['Isolde has brought him to the lake to explain something.', 'She has prepared notes.'] }),
         f([70, 64, 1.4], [76, 64, 1.46], { glow: null,
-          text: ['Cold water laps at their boots. Neither of them cares.', 'The stone flares hot between them, her heartbeat hammering against his hand.'],
-          soft: ['Somewhere a fish rises, and the stars shiver and mend.', 'The stone glows between them, soft as breath.'] }),
+          text: [q('Isolde', 'Item one. The stone behaves strangely near you. Item two. So do I.'), q('Isolde', 'Item three. This is deeply inconvenient and I hold you entirely responsible.')] }),
         f([39, 35, 1.7], [39, 35, 1.78], {
-          text: [q('Isolde', 'There.'), q('Isolde', 'It stopped shaking.'), q('{name}', 'I bloody haven\'t.')],
-          soft: [q('Isolde', 'There. It has stopped shaking.'), q('Isolde', 'It knows where it belongs.')] }),
+          text: [q('{name}', 'Is there an item four?'), q('Isolde', 'Item four is that you shut up for one fucking moment.'), 'She kisses him. Then she checks her notes, as if ticking it off.'],
+          soft: [q('{name}', 'Is there an item four?'), q('Isolde', 'Item four is that you stop talking for one single moment.'), 'She kisses him. Then she checks her notes, as if ticking it off.'] }),
         f([41, 25, 1.55], [41, 27, 1.6], {
-          text: ['She laughs against his mouth and twists her fist tighter in his shirt.', q('Isolde', 'I\'ve wanted to do that since Thornwood.'), q('Isolde', 'Don\'t you dare look so pleased with yourself.')],
-          soft: [q('{name}', 'The fire will take my years, Isolde.'), q('Isolde', 'Then I will be there for every one of them.'), q('Isolde', 'Every single one. I mean to keep count.')] }),
+          text: [q('Isolde', 'Hm. Satisfactory.'), q('{name}', 'Satisfactory?'), q('Isolde', 'Don\'t push your luck. I have a further page on your faults.')] }),
         f([45, 50, 1.1], [45, 50, 1.02], {
-          text: ['They don\'t go back to camp for a long time.'],
-          soft: ['For once, neither of them is afraid of the fire.'] }),
+          text: ['They walk back to camp. She reads him the page.', 'It takes the whole way back.'] }),
       ];
     } },
-  { id: 'isolde_night', hero: 'isolde', when: 'loyal', bonds: ['love'], night: true, soft: 'isolde_soft', title: 'The Window', hint: 'Isolde, together and Loyal', thumb: A('isolde_night'),
-    shots: () => {
-      const f = (a, b, o) => at('isolde_night', a, b, Object.assign({ fx: ['rain'], fxo: {}, flicker: [52, 72], glow: [{ x: 52, y: 72, r: 14 }] }, o));
-      return [
-        f([52, 68, 1.5], [52, 66, 1.56], { bgFilter: 'brightness(.6)',
-          text: ['Rain has kept them in the old gatehouse room.', 'Nobody came looking. Nobody had better.'] }),
-        f([38, 30, 1.55], [38, 32, 1.6], { bgFilter: 'brightness(.7)',
-          text: ['She lets the cloak slip from her shoulder.', 'She watches him watch her.'] }),
-        f([78, 38, 1.5], [78, 40, 1.56], { bgFilter: 'brightness(.7)',
-          text: [q('Isolde', 'Well? I\'ve been patient long enough.'), q('Isolde', 'Don\'t make me ask twice.')] }),
-        { bars: true, text: ['The fire burns down to coals.', 'Neither of them notices for a long time.'] },
-        f([24, 50, 1.6], [24, 48, 1.66], { glow: [{ x: 23, y: 51, r: 6, c: '255,150,60', t: 1.6 }],
-          text: ['Afterwards she stands at the window in nothing but his cloak.', 'The stone is warm at her throat. It has never been warm.'] }),
-        f([50, 45, 1.1], [50, 45, 1.02], {
-          text: [q('{name}', 'Come back to bed.'), q('Isolde', 'In a minute.'), q('Isolde', 'I want to remember every bit of this. Then I want to do it again.')] }),
-      ];
-    } },
-  { id: 'isolde_soft', hero: 'isolde', standIn: true, title: 'The Window', thumb: A('isolde_soft'),
+  { id: 'isolde_soft', hero: 'isolde', when: 'loyal', bonds: ['love'], title: 'The Stone, Shared', hint: 'Isolde, together and Loyal', thumb: A('isolde_soft'),
     shots: () => {
       const f = (a, b, o) => at('isolde_soft', a, b, Object.assign({ fx: ['embers'], fxo: { density: .3 }, glow: [{ x: 50, y: 50, r: 12, c: '255,150,60', t: 1.6 }, { x: 83, y: 33, r: 7, c: '255,80,40', t: 2 }] }, o));
       return [
         f([50, 50, 1.05], [50, 50, 1.15], {
-          text: ['She takes his hand, the one with the brand,', 'and folds the stone into it.'] }),
+          text: ['Isolde takes his branded hand and puts the stone in it.', 'Very carefully. Like a sample.'] }),
         f([52, 50, 1.5], [52, 50, 1.58], { glow: [{ x: 50, y: 50, r: 14, c: '255,150,60', t: 1.3 }],
-          text: ['It does not burn either of them.', 'In all the long years of the fire, that has never happened before.'] }),
+          text: [q('Isolde', 'It doesn\'t burn you. Interesting.'), q('{name}', 'Is this an experiment?'), q('Isolde', 'Everything is an experiment. You are my longest running one.')] }),
         f([82, 36, 1.5], [84, 34, 1.56], {
-          text: [q('Isolde', 'I have watched the fire take from everyone it touched.'), q('Isolde', 'I will not watch it take you alone.')] }),
+          text: [q('{name}', 'And the results?'), q('Isolde', 'Inconclusive. Infuriating. I\'m extending the study indefinitely.')] }),
         f([50, 50, 1.3], [50, 50, 1.2], {
-          text: [q('Isolde', 'Stay. Whatever it costs. Whatever it takes from you.'), q('Isolde', 'Stay.'), 'He does.'] }),
+          text: [q('Isolde', 'That means I\'m keeping you, you absolute bloody idiot.')],
+          soft: [q('Isolde', 'That means I\'m keeping you, you absolute idiot.')] }),
       ];
     } },
 ];
