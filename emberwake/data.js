@@ -1094,6 +1094,24 @@ const AWAKEN = {
   dace: 'deaths_door', aldric: 'last_light', morwen: 'blackwater',
 };
 const AWAKEN_LVL = 20, AWAKEN_COST = { gold: 2500, mats: { shard: 6 } };
+// Hard-won arts: earned only by fighting on Hard. Each hero gathers scars from Hard wins; at 25 scars they learn their art,
+// at 75 they are battle-hardened (+6% every stat), at 150 the art grows (+40%), at 300 they are a legend (+6% more and +5 critical).
+const HARD_ART = {
+  hero: 'reckoning', bram: 'hold_the_line', wren: 'killshot', isolde: 'starfire', hesk: 'old_blood',
+  dace: 'thousand_cuts', aldric: 'last_vigil', morwen: 'drowned_bell',
+};
+const SCARS = { art: 25, hardened: 75, art2: 150, legend: 300 };
+const SCAR_GAIN = { win: 1, elite: 2, boss: 6, apex: 10 };
+Object.assign(SKILLS, {
+  reckoning:     { name: 'Reckoning', type: 'mag', el: 'fire', power: 3.2, target: 'enemy', mp: 22, hpCost: 0.06, execute: 0.3, hardArt: true, desc: 'The brand takes back everything they did to him. Huge fire on one enemy, doubled below 30% health.' },
+  hold_the_line: { name: 'Hold the Line', type: 'phys', power: 1.6, target: 'enemies', mp: 20, after: { defUp: 3, resUp: 3 }, hardArt: true, desc: 'He hits every enemy and plants his feet. The whole party is guarded and warded after.' },
+  killshot:      { name: 'Killshot', type: 'phys', power: 3.6, target: 'enemy', mp: 18, execute: 0.4, hardArt: true, desc: 'One arrow, perfectly placed. Doubled below 40% health.' },
+  starfire:      { name: 'Starfire', type: 'mag', el: 'fire', power: 2.1, target: 'enemies', mp: 28, status: { burn: 3 }, chance: 0.75, hardArt: true, desc: 'She pulls fire down out of the night. Every enemy, and most of them burn.' },
+  old_blood:     { name: 'Old Blood', type: 'phys', power: 1.5, target: 'enemies', mp: 20, after: { strUp: 3, regen: 3 }, hardArt: true, desc: 'The wild in her answers. Every enemy is torn into and the party is stronger and mending after.' },
+  thousand_cuts: { name: 'Thousand Cuts', type: 'phys', power: 0.7, hits: 7, target: 'random', mp: 18, status: { defDown: 2 }, chance: 0.5, hardArt: true, desc: 'Seven quick cuts at random enemies, and armour starts to come apart.' },
+  last_vigil:    { name: 'Last Vigil', type: 'heal', power: 1.3, target: 'allies', mp: 26, status: { defUp: 3, regen: 3 }, hardArt: true, desc: 'He stands over the party as he stood over the tomb. Heals and guards everyone.' },
+  drowned_bell:  { name: 'Drowned Bell', type: 'mag', el: 'dark', power: 1.9, target: 'enemies', mp: 26, drain: 0.25, status: { slow: 3 }, chance: 1, hardArt: true, desc: 'A bell rings under black water. Every enemy is slowed and she drinks a quarter of the harm.' },
+});
 Object.assign(SKILLS, {
   unbound:        { name: 'Unbound', type: 'mag', el: 'fire', power: 2.4, target: 'enemies', mp: 26, hpCost: 0.1, after: { strUp: 3 }, awaken: true, desc: 'He lets the fire have its head. Every enemy burns, and he fights on with it in him.' },
   iron_tempest:   { name: 'Iron Tempest', type: 'phys', power: 2.0, target: 'enemies', mp: 24, after: { defUp: 3 }, awaken: true, desc: 'A storm of steel over every enemy, then the party braces behind him.' },
@@ -1108,6 +1126,6 @@ Object.assign(SKILLS, {
   bulwark_roar:   { name: 'Bulwark Roar', type: 'buff', target: 'allies', status: { defUp: 3, resUp: 3 } },
   renewal:        { name: 'Renewal', type: 'heal', power: 0.9, target: 'allies', status: { regen: 3 } },
 });
-const DATA = { ADEPT_RANK, ADEPT_MULT, GRANDMASTERY, GM_RANK, GM_MULT, GRAND, COMBO_TIER_MULT, RARITY, AFFIXES, BONDS, KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
+const DATA = { HARD_ART, SCARS, SCAR_GAIN, ADEPT_RANK, ADEPT_MULT, GRANDMASTERY, GM_RANK, GM_MULT, GRAND, COMBO_TIER_MULT, RARITY, AFFIXES, BONDS, KEEP_THREE, OLD_PARTY, AWAKEN, AWAKEN_LVL, AWAKEN_COST, ELITES, SKILL_EVO, PATH_REQ, PATH_COST, COMBOS, COMBO_RANK, STATS, HEROES, PARTY, ROSTER, SURGE, TALENT_REQ, TALENT_COST, TREES, SKILLS, GEAR, ITEMS, MATS, FORGE, ENEMIES, AREAS, STORY };
 if (typeof module !== 'undefined' && module.exports) module.exports = DATA; else root.DATA = DATA;
 })(this);

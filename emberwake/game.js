@@ -115,6 +115,14 @@ function ageLine(id) {
   const later = S.flags.chapter2_done ? 2 : E.ch1Done(S) ? 1 : 0;
   return `<p class="small"><span class="muted">Age</span> <b>${HERO_AGE[id] + later}</b></p>`;
 }
+// Scars from Hard fights: shown once there are any, or while Hard is on.
+function scarLine(id) {
+  const sc = E.scars(S, id), nx = E.scarNext(S, id), art = D.HARD_ART[id] && D.SKILLS[D.HARD_ART[id]];
+  if (!art || (!sc && !E.hard(S))) return '';
+  return `<div class="small" style="margin:4px 0 8px"><div class="spread"><span>Scars <span class="muted">(Hard wins)</span></span><b style="color:var(--ember)">${sc}</b></div>
+    ${nx ? `<div class="bar" style="margin-top:3px"><i style="width:${pct(sc, nx.at)}%;background:var(--ember)"></i></div><div class="muted" style="margin-top:3px">At ${nx.at}: ${esc(nx.what)}.</div>` : '<div style="color:var(--gold)">A legend.</div>'}
+    <div style="margin-top:3px">${sc >= D.SCARS.art ? '<b style="color:var(--gold)">Hard-won art:</b>' : '<span class="muted">Hard-won art:</span>'} <b>${art.name}</b> <span class="muted">${art.desc}</span></div></div>`;
+}
 function trustLine(id) {
   if (!D.HEROES[id].lead && !S.roster.includes('hero')) return ageLine(id);
   if (D.HEROES[id].lead && S.flags.hush_gift) return `<p class="small"><span class="muted">Age</span> <b>18</b> <span class="muted">(the Hush gave the years back. The brand is white at the edges)</span></p>`;
@@ -1088,7 +1096,7 @@ SCREENS.party = () => {
   if (tab === 'stats') {
     body = `<div class="card"><div class="spread"><b class="serif" style="font-size:1.15rem">${def.name}</b><span class="muted">${E.heroTitle(h) ? `<b style="color:var(--gold)">${E.heroTitle(h)}</b>` : def.role}</span></div>
       <p class="muted">${nameIn(def.blurb)}</p>
-      ${trustLine(id)}
+      ${trustLine(id)}${scarLine(id)}
       <div class="spread small"><span>Level ${h.lvl}</span><span class="muted">${h.xp}/${E.xpNext(h.lvl)} XP</span></div>
       <div class="bar xp" style="margin:4px 0 12px"><i style="width:${pct(h.xp, E.xpNext(h.lvl))}%"></i></div>
       <div class="stats">
@@ -1511,7 +1519,8 @@ SCREENS.settings = () => `<div class="topbar"><h1>Settings</h1><button class="sm
   <div class="card"><h2>Challenge</h2><div class="row">
     <button class="${!S.opts.hard ? 'gold' : ''}" data-a="hardOpt" data-v="0">Standard</button>
     <button class="${S.opts.hard ? 'gold' : ''}" data-a="hardOpt" data-v="1">Hard</button></div>
-    <p class="muted small">Hard: enemies a level higher, 15% more health and 8% more power, more elites, smarter targeting, camps heal less. Story, rewards and bosses' tricks stay the same. Switch any time.</p></div>
+    <p class="muted small">Hard: enemies a level higher, 15% more health and 8% more power, more elites, smarter targeting, camps heal less. Switch any time.</p>
+    <p class="small"><b style="color:var(--gold)">What Hard pays:</b> half again the experience, gold and materials. Twice the gear drops, rarer. Every boss and apex leaves something Epic or better, and the first Hard kill of each one is a Tome of Insight. Every Hard win scars the heroes who stood through it: 25 scars teaches each of them a move you can only get this way, 75 makes them battle-hardened (+6% every stat), 150 grows the move, 300 makes them a legend.</p></div>
   <div class="card"><h2>Battle speed</h2><div class="row">
     <button class="${S.opts.speed !== 2 ? 'gold' : ''}" data-a="speed" data-v="1">Normal</button>
     <button class="${S.opts.speed === 2 ? 'gold' : ''}" data-a="speed" data-v="2">Fast</button></div>
@@ -3039,9 +3048,13 @@ function endBattle() {
   const chainLine = c.ground ? `<p class="small" style="color:var(--gold)">Hunting chain ${E.huntChain(S, area)}. Next fight pays ×${E.huntMult(S, area).toFixed(1)}. A short breather: everyone standing gets back a fifth of their health.</p>` : '';
   const bountyLine = bountyOut.map(o => `<p class="small" style="color:var(--good)"><b>Bounty paid:</b> ${o.b.need} ${D.ENEMIES[o.b.t].name}. ${o.got.join(', ')}</p>`).join('');
   const anyLevel = Object.keys(res.levels).length;
+  const SCAR_TXT = { art: id => `learns <b>${D.SKILLS[D.HARD_ART[id]].name}</b>`, hardened: () => 'is battle-hardened: +6% every stat', art2: id => `${D.SKILLS[D.HARD_ART[id]].name} grows stronger`, legend: () => 'is a legend: +12% every stat, +5 critical' };
+  const hardLine = res.hard ? `<p class="small" style="color:var(--ember)"><b>Hard:</b> +50% experience, gold and materials. Scars +${res.scars}.</p>`
+    + (res.hardTomes || []).map(n => `<p class="small" style="color:var(--gold)"><b>First Hard kill of ${esc(n)}:</b> a Tome of Insight for everyone.</p>`).join('')
+    + (res.scarUps || []).map(u => `<p style="color:var(--gold)"><b>${esc(heroName(u.id))}</b> ${SCAR_TXT[u.k](u.id)}!</p>`).join('') : '';
   overlay(`<div class="sheet"><h2>Victory</h2><div class="list">${lines.join('')}</div>
     <p><span class="goldtxt">+${res.gold} gold</span>${loot.length ? ' · ' + loot.join(', ') : ''}</p>
-    ${chainLine}${bountyLine}
+    ${chainLine}${bountyLine}${hardLine}
     ${res.tamed.length ? `<p style="color:var(--good)"><b>Tamed: ${res.tamed.join(', ')}!</b> It's in your kennels. Set it as your companion from Creatures at the keep.</p>` : ''}
     ${(S.dexNews || []).map(t => `<p style="color:var(--gold)"><b>Beast book: ${t}</b></p>`).join('')}
     ${anyLevel ? '' : nextUpLines(2)}

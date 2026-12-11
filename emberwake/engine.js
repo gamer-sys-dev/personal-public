@@ -311,6 +311,11 @@ E.heroStats = function (S, id) {
     addFlags(E.gearFlags(g));
   }
   if (h.awakened) { skills.push(D.AWAKEN[id]); for (const k of D.STATS) if (k !== 'crit') st[k] *= 1.1; }
+  // Hard-won: scars from fights on Hard teach an art and harden the hero
+  const sc = E.scars(S, id);
+  if (sc >= D.SCARS.art && D.HARD_ART[id]) skills.push(D.HARD_ART[id]);
+  if (sc >= D.SCARS.hardened) for (const k of D.STATS) if (k !== 'crit') st[k] *= sc >= D.SCARS.legend ? 1.12 : 1.06;
+  if (sc >= D.SCARS.legend) st.crit += 5;
   // The lead grows with the power in him, stage by stage
   if (def.lead) { const m = E.STAGE_MULT[(S.heroStage || 1) - 1] || 1; for (const k of D.STATS) if (k !== 'crit') st[k] *= m; }
   if (def.lead) for (const p of S.party || []) if (D.BONDS[p] && E.trust(S, p) >= E.BOND_TRUST) skills.push(D.BONDS[p]);
@@ -337,9 +342,15 @@ E.heroStats = function (S, id) {
   }
   st.maxHp = st.hp; st.maxMp = st.mp; delete st.hp; delete st.mp;
   st.flags = flags; st.skills = skills.map(s => (h.evolved && h.evolved[s]) || s);
+  if (sc >= D.SCARS.art2 && D.HARD_ART[id]) treeMult[D.HARD_ART[id]] = 1.4;
   st.treeMult = treeMult;
   return st;
 };
+E.scars = (S, id) => (S.scars && S.scars[id]) || 0;
+// What the next scar milestone is for a hero, for the Stats card.
+E.scarNext = (S, id) => { const sc = E.scars(S, id), m = D.SCARS;
+  return sc < m.art ? { at: m.art, what: 'learns ' + D.SKILLS[D.HARD_ART[id]].name } : sc < m.hardened ? { at: m.hardened, what: 'battle-hardened, +6% every stat' }
+    : sc < m.art2 ? { at: m.art2, what: D.SKILLS[D.HARD_ART[id]].name + ' grows, +40%' } : sc < m.legend ? { at: m.legend, what: 'a legend: +12% every stat and +5 critical' } : null; };
 
 // ---------- Creatures ----------
 E.creatureName = c => (c.alpha ? 'Alpha ' : '') + E.creatureBase(c);
@@ -918,6 +929,24 @@ E.tierOf = id => { const a = E.area(id); return !a ? 0 : a.c3 ? 2 : a.c2 ? 1 : 0
 E.hard = S => !!(S.opts && S.opts.hard);
 // Per chapter: how often foes gang up on the weakest, the lowest level an ordinary foe can be against the party, extra elite chance.
 E.TUNE = { focus: [0.2, 0.35, 0.45], floor: [-2, -1, 0], elite: [0.02, 0.06, 0.1] };
+E.HARD_PAY = 1.5;
+// Scars: every hero standing at the end of a Hard win earns them. Bosses and apexes count most.
+E.gainScars = function (S, B, out) {
+  const G = D.SCAR_GAIN;
+  let n = G.win;
+  for (const e of B.dead) n += e.apex ? G.apex : e.isBoss ? G.boss : e.elite ? G.elite : 0;
+  S.scars = S.scars || {};
+  out.scars = n; out.scarUps = []; out.hardTomes = [];
+  // the first Hard kill of each boss or apex pays a Tome of Insight
+  S.hardKills = S.hardKills || {};
+  for (const e of B.dead) if ((e.isBoss || e.apex) && !e.tpl.minion) { const k = e.apex ? 'apex_' + e.apex : e.t; if (!S.hardKills[k] && (D.ENEMIES[e.t].boss || e.apex)) { S.hardKills[k] = true; for (const id of S.roster) S.heroes[id].points += 1; out.hardTomes.push(e.name); } }
+  for (const h of B.heroes) {
+    if (h.isCreature || h.isCompany || h.hp <= 0 || !D.HARD_ART[h.id]) continue;
+    const before = E.scars(S, h.id), after = before + n;
+    S.scars[h.id] = after;
+    for (const k of ['art', 'hardened', 'art2', 'legend']) if (before < D.SCARS[k] && after >= D.SCARS[k]) out.scarUps.push({ id: h.id, k });
+  }
+};
 E.huntChain = (S, id) => (S.hunt && S.hunt.area === id ? S.hunt.chain : 0);
 E.huntMult = (S, id) => Math.min(2, 1 + 0.2 * E.huntChain(S, id));
 // Always above the party, so the grounds stay a risk however far you've come.
@@ -1766,6 +1795,8 @@ E.finishBattle = function (S, B) {
   // Hunting ground chain: more XP, gold and drops the longer the run.
   const hm = B.opts.huntMult || 1;
   xp *= hm; gold *= hm;
+  // Hard pays: half again the experience, gold and materials
+  if (B.hard) { xp *= E.HARD_PAY; gold *= E.HARD_PAY; for (const m in out.mats) out.mats[m] = Math.ceil(out.mats[m] * E.HARD_PAY); out.hard = true; }
   if (hm > 1) for (const m in out.mats) out.mats[m] = Math.round(out.mats[m] * hm);
   out.kills = B.dead.filter(e => !e.tamed).map(e => e.t);
   out.apex = B.dead.find(e => e.apex) ? B.dead.find(e => e.apex).apex : null;
@@ -1780,11 +1811,14 @@ E.finishBattle = function (S, B) {
   out.loot = [];
   if (!B.opts.allies && !B.opts.noLoot) {
     const best = B.dead.reduce((m, e) => Math.max(m, e.apex ? 3 : e.isBoss ? 2 : e.elite ? 1 : 0), 0);
-    const chance = [0.08, 0.45, 1, 1][best] * (hm > 1 ? 1.3 : 1), luck = [0, 0.15, 0.3, 0.4][best] + (hm > 1 ? 0.05 * hm : 0);
+    const chance = [0.08, 0.45, 1, 1][best] * (hm > 1 ? 1.3 : 1) * (B.hard ? 2 : 1), luck = [0, 0.15, 0.3, 0.4][best] + (hm > 1 ? 0.05 * hm : 0) + (B.hard ? 0.3 : 0);
     if (rng() < chance) { const g = E.rollLoot(S, Math.round(avgLvl), luck, rng); if (g) out.loot.push(g.uid); }
     if (best >= 2 && rng() < 0.35) { const g = E.rollLoot(S, Math.round(avgLvl), luck, rng); if (g) out.loot.push(g.uid); }
+    // On Hard a boss or apex always leaves something Epic or better, a level or two above the fight
+    if (B.hard && best >= 2) { const g = E.rollLoot(S, Math.round(avgLvl) + 2, luck + 0.3, rng); if (g) { g.rar = Math.max(3, g.rar); if (!g.aff) { const ks = Object.keys(D.AFFIXES); g.aff = ks[Math.floor(rng() * ks.length)]; } out.loot.push(g.uid); } }
   }
   out.xp = Math.round(xp);
+  if (B.hard) E.gainScars(S, B, out);
   // Catching up: party heroes catch up with the rest of the party, bench heroes with the whole roster.
   // So a hard boss can't be closed on by the catch-up bonus alone; only real levels do that.
   const top = Math.max(...S.roster.map(id => S.heroes[id].lvl)), ptop = Math.max(...S.party.map(id => S.heroes[id].lvl));

@@ -454,3 +454,11 @@ The Trial tower from the mini game list. A keep button once chapter one is done 
 - After a win, pick one of three boons (E.TRIAL_BOONS): Mend, Second Wind (always offered when someone is down), Fury (+10% damage, stacks), Ward (8% less damage taken, stacks), Purse, Kindling (Surge +50), Satchel. Fury and Ward reach the battle through opts.dmgMult and opts.takeMult (Battle.calc); startBattleNow merges c.bopts into the Battle options.
 - Gold is banked per floor (E.trialGold); leave and keep it all, fall and keep half. Normal XP and drops. First time to floors 5, 10, 15, 20, 25, 30, 40, 50 (E.trialMilestone): tomes, rolled gear with rising luck, shards and emberglass.
 - Bot (scratchpad simtrial.js, auto, no smart play): clears 4 to 13 floors, median about 7, at chapter one, two and three strength alike. Playing well should go further. Test: scratchpad trialtest.js.
+
+## What Hard pays (11 December 2026, v113)
+
+Player: if there's a Hard switch, the rewards should be significantly awesome: gear, level ups, new skills to unlock.
+- Every Hard win (B.hard): experience, gold and materials x1.5 (E.HARD_PAY). Gear drops twice as often with +0.3 luck. Every boss and apex also leaves an extra piece rolled two levels up, at least Epic, always with an affix.
+- First Hard kill of each boss and each apex (S.hardKills, Proving Stair guardians count): a Tome of Insight for everyone.
+- Scars (S.scars[id], E.gainScars): each hero standing at the end of a Hard win gets 1, +2 per elite, +6 per boss, +10 per apex (D.SCAR_GAIN). Milestones (D.SCARS): 25 learns that hero's Hard-won art (D.HARD_ART: Reckoning, Hold the Line, Killshot, Starfire, Old Blood, Thousand Cuts, Last Vigil, Drowned Bell; skills marked hardArt), 75 battle-hardened (+6% every stat), 150 the art +40% (treeMult), 300 a legend (+12% every stat, +5 critical). Shown on the Stats card (scarLine) once there are any or while Hard is on, on the victory screen, and in Settings.
+- Pacing: about 15 to 25 Hard fights to the first art; 300 is a long road.
