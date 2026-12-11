@@ -131,6 +131,7 @@ function trustLine(id) {
 // ---------- Camps: make camp, then choose who to sit with (talks.js) ----------
 function campSheet(healed) {
   if (!leadHere() || !window.TALKS) { return; }
+  if ((S.breakNew || []).length) { playBreaks(() => { render(); campSheet(healed); }); return; }
   const others = S.roster.filter(id => id !== 'hero' && TALKS[id]);
   const row = id => {
     const inParty = S.party.includes(id), nt = E.nextTalk(S, id), done = (S.talked || {})[id], lv = E.trustLevel(S, id) + ' ' + E.trust(S, id) + (E.bond(S, id) ? ' · ' + BOND_WORD[E.bond(S, id)] : '');
@@ -144,6 +145,8 @@ function campSheet(healed) {
       btn = `<button class="sm" data-a="campTime" data-v="${id}">Spend time</button>`;
     }
     else { state = '<b style="color:var(--gold)">Wants to talk.</b> ' + esc(nt.title || ''); btn = `<button class="sm gold" data-a="campTalk" data-v="${id}">Sit with ${esc(heroName(id))}</button><button class="sm" data-a="campTime" data-v="${id}">Spend time</button>`; }
+    const ex = inParty && !E.refuses(S, id) && !done && (S.exes || {})[id] && E.bond(S, id) !== 'love' && window.WINBACK && WINBACK[id];
+    if (ex) { state += ' <span style="color:var(--gold)">It\'s over between you. For now.</span>'; btn = `<button class="sm gold" data-a="campWinback" data-v="${id}">&#10084; Win her back</button>` + btn; }
     const turn = inParty && !E.refuses(S, id) && E.turnReady(S, id);
     if (turn) { state += ' <span style="color:var(--gold)">Something is shifting between you.</span>'; btn = `<button class="sm gold" data-a="campTurn" data-v="${id}">&#10022; Turning point</button>` + btn; }
     const mo = inParty && !E.refuses(S, id) && memReady(id).length ? `<button class="sm gold" data-a="campMoment" data-v="${id}">&#10022; A moment</button>` : '';
@@ -340,16 +343,45 @@ ACT.campTurn = id => {
   const k = E.turnReady(S, id); if (!k) return;
   const b = E.bond(S, id), nm = heroName(id), say = (window.TURN_SAY && TURN_SAY[id] && TURN_SAY[id][k]) || [];
   const key = 'turn_' + id;
-  dynScenes[key + '_r0'] = [['', TURN_NARR[k](b)]].concat(say[0] ? [[id, say[0], null, say[1]]] : []);
+  const said = b === 'love' && window.BREAKUP && BREAKUP[id] ? BREAKUP[id][k === 'kin' ? 'cooled' : 'soured'] : say;
+  dynScenes[key + '_r0'] = [['', TURN_NARR[k](b)]].concat(said[0] ? [[id, said[0], null, said[1]]] : []);
   dynScenes[key + '_r1'] = [['', `${nm} waits a moment longer, then lets it go. For now.`], ['', '✦ Nothing changes. The pull eases off, but it can build again.']];
   STX.CHOICES[key] = { lines: [['', TURN_OPEN[k](nm, b)]], prompt: 'What does {name} do?', choices: [
-    { label: TURN_LABEL[k], sub: `${BOND_WORD[b]} becomes ${BOND_WORD[k].toLowerCase()}.`, bond: k, turn: true, bondHero: id, scene: key + '_r0' },
+    { label: TURN_LABEL[k], sub: `${BOND_WORD[b]} becomes ${LEAN_WORD[k]}.`, bond: k, turn: true, bondHero: id, scene: key + '_r0' },
     { label: 'Leave things as they are', sub: `Stay ${BOND_WORD[b].toLowerCase()}.`, scene: key + '_r1', onPick: () => { const l = E.lean(S, id); l[k] = Math.max(0, l[b]); S.lean[id] = l; } }] };
   closeOverlay();
   scene(key, () => {
     const sc = memReady(id)[0];
     if (sc) playMemory(sc, () => { render(); campSheet(null); }); else { render(); campSheet(null); }
   });
+};
+// When a romance ends she says so: queued in S.breakNew by the engine, played after the choice that ended it
+// (or when camp next opens). If she's not with the roster, a toast.
+function playBreaks(then) {
+  const id = (S.breakNew || []).shift();
+  if (!id) { if (then) then(); return; }
+  save();
+  const ex = (S.exes || {})[id] || {}, bk = window.BREAKUP && BREAKUP[id], L = bk && bk[ex.cause];
+  const nm = heroName(id), oth = ex.other ? heroName(ex.other) : '';
+  if (!L || !S.roster.includes(id) || (S.flags.gone || []).includes(id)) { toast(`<b>It's over between ${nm} and ${esc(leadName())}.</b>`, 3600); playBreaks(then); return; }
+  const sub = t => t == null ? t : String(t).replace(/\{other\}/g, oth);
+  dynScenes['breakup_' + id] = L.map(l => [l[0], sub(l[1]), l[2], sub(l[3])]).concat([['', `✦ It's over between ${nm} and {name}. ${E.canWinBack(S, id) ? 'She might still' : 'In time, with trust back over 60, she might'} hear him out, from camp.`]]);
+  scene('breakup_' + id, () => playBreaks(then));
+}
+ACT.campWinback = id => {
+  const w = window.WINBACK && WINBACK[id]; if (!w) return;
+  const nm = heroName(id), key = 'winback_' + id, t = E.trust(S, id), sp = (S.spark || {})[id] || 0;
+  const talked = () => { S.talked = S.talked || {}; S.talked[id] = true; };
+  dynScenes[key + '_r0'] = w.yes.concat([['', `✦ ${nm} and {name}: together again.`]]);
+  dynScenes[key + '_r1'] = w.friends.concat([['', `✦ ${nm} and {name}: family, not love. The door isn't locked, but it's shut.`]]);
+  dynScenes[key + '_r2'] = w.no;
+  const why = [t < 60 ? `trust 60 (now ${t})` : '', sp < E.SPARK_LOVE ? 'more spark between you (flirt at camp)' : ''].filter(Boolean).join(' and ');
+  STX.CHOICES[key] = { lines: w.open, prompt: 'What does {name} say?', choices: [
+    { label: 'Ask for another chance', sub: 'Back together.', need: 'winback:' + id, locked: `She isn't ready to hear it. Needs ${why}.`, bond: 'love', turn: true, bondHero: id, scene: key + '_r0', onPick: talked },
+    { label: 'Ask to stay friends', sub: 'Family instead. It could still turn again one day.', need: 'winfriend:' + id, locked: `Needs trust ${E.BREAK_TRUST} (now ${t}).`, bond: 'kin', turn: true, bondHero: id, scene: key + '_r1', onPick: () => { talked(); if (S.exes) delete S.exes[id]; } },
+    { label: 'Leave it', sub: 'Nothing changes.', scene: key + '_r2', onPick: talked }] };
+  closeOverlay();
+  scene(key, () => { render(); campSheet(null); });
 };
 // What a choice could cost with others, shown on the button and asked before it lands.
 function choiceRisks(c) {
@@ -612,7 +644,9 @@ function vn(lines, then, choice) {
 const choiceMet = need => need === 'isolde_bound' ? leadHere() && S.roster.includes('isolde') && E.trust(S, 'isolde') >= E.BOUND_TRUST
   : need === 'hearths' ? leadHere() && S.roster.filter(id => id !== 'hero' && E.trust(S, id) >= E.BOND_TRUST).length >= 4
   : need === 'fate_kept' ? !!S.flags.fate_kept
-  : need.startsWith('love:') ? E.canLove(S, need.slice(5)) : true;
+  : need.startsWith('love:') ? E.canLove(S, need.slice(5))
+  : need.startsWith('winback:') ? E.canWinBack(S, need.slice(8))
+  : need.startsWith('winfriend:') ? E.trust(S, need.slice(10)) >= E.BREAK_TRUST : true;
 function choiceScene(key, then) {
   const ch = STX.CHOICES[key], add = leadHere() && window.LEAD_ADD && LEAD_ADD[key];
   const lines = voiced((add ? (add.before || []).concat(ch.lines, add.after || []) : ch.lines).filter(lineOk));
@@ -651,7 +685,7 @@ function choiceScene(key, then) {
     }
     if (c.onPick) c.onPick();
     save(); setTimeout(checkRefusals, 50);
-    const fin = jealous ? () => scene(jealous, then) : then;
+    const fin0 = jealous ? () => scene(jealous, then) : then, fin = () => playBreaks(fin0);
     const after = () => { save(); if (c.scene) scene(c.scene, fin); else if (fin) fin(); };
     if (c.act) STORY_ACTS[c.act](after, then); else after();
   };

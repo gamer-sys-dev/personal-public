@@ -53,7 +53,8 @@ E.setBond = function (S, id, kind) {
   const hurt = [];
   // leaving someone for someone else: that bond ends, and it hurts
   const was = E.partner(S);
-  if (kind === 'love' && was && was !== id) { delete S.bonds[was]; E.addTrust(S, { [was]: -20 }); hurt.push(was); }
+  if (kind === 'love' && was && was !== id) { delete S.bonds[was]; E.addTrust(S, { [was]: -20 }); hurt.push(was); E.endLove(S, was, 'left', id); }
+  if (kind === 'love' && S.exes) delete S.exes[id];
   S.bonds[id] = kind;
   if (S.strikes) delete S.strikes[id];
   if (kind === 'love') for (const o of E.ROMANCE) if (o !== id && !hurt.includes(o) && S.roster.includes(o) && ((S.spark || {})[o] || 0) >= 3) { E.addTrust(S, { [o]: -12 }); hurt.push(o); }
@@ -82,7 +83,9 @@ E.turnReady = function (S, id) {
 };
 // A bond that turns starts its lean afresh, so turning it again takes as much as the first time.
 E.turnBond = function (S, id, kind) {
+  const prev = E.bond(S, id);
   const hurt = E.setBond(S, id, kind);
+  if (prev === 'love' && kind !== 'love') E.endLove(S, id, kind === 'kin' ? 'cooled' : 'soured', null, true);
   S.lean = S.lean || {}; S.lean[id] = { kin: 0, love: 0, rival: 0 };
   return hurt;
 };
@@ -90,14 +93,22 @@ E.turnBond = function (S, id, kind) {
 E.BREAK_TRUST = 30;
 E.breakCheck = function (S) {
   const out = [];
-  for (const id in (S.bonds || {})) if ((S.bonds[id] === 'kin' || S.bonds[id] === 'love') && E.trust(S, id) < E.BREAK_TRUST) { out.push([id, S.bonds[id]]); delete S.bonds[id]; }
+  for (const id in (S.bonds || {})) if ((S.bonds[id] === 'kin' || S.bonds[id] === 'love') && E.trust(S, id) < E.BREAK_TRUST) {
+    out.push([id, S.bonds[id]]); if (S.bonds[id] === 'love') E.endLove(S, id, 'trust'); delete S.bonds[id];
+  }
   return out;
 };
+// A romance that ends is remembered (S.exes): she says so (S.breakNew queues the scene) and he can try to win her back.
+E.endLove = function (S, id, cause, other, said) {
+  S.exes = S.exes || {}; S.exes[id] = { cause, other: other || null };
+  if (!said) { S.breakNew = S.breakNew || []; if (!S.breakNew.includes(id)) S.breakNew.push(id); }
+};
+E.canWinBack = (S, id) => E.trust(S, id) >= 60 && ((S.spark || {})[id] || 0) >= E.SPARK_LOVE;
 // Flirting where the one he's with can see: the third time, she ends it.
 E.STRIKES = 3;
 E.strike = function (S, pt) {
   S.strikes = S.strikes || {}; S.strikes[pt] = (S.strikes[pt] || 0) + 1;
-  if (S.strikes[pt] >= E.STRIKES) { delete S.bonds[pt]; S.strikes[pt] = 0; E.addTrust(S, { [pt]: -10 }); return true; }
+  if (S.strikes[pt] >= E.STRIKES) { delete S.bonds[pt]; S.strikes[pt] = 0; E.addTrust(S, { [pt]: -10 }); E.endLove(S, pt, 'strikes'); return true; }
   return false;
 };
 // Below this, a hero won't fight beside him until he makes it right (E.mend).
