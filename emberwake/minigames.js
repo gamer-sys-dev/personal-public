@@ -369,5 +369,359 @@ function lock(o) {
   });
 }
 
-root.MINI = { forge, lock, stage };
+// ---------- Ice fishing ----------
+// Wait for the bite (nibbles are tricks: strike on one and it's gone), strike when the float goes under, then reel:
+// hold to reel in and raise the tension, let go to ease it. Keep the tension in the green; red for too long snaps the line.
+const FISHER = {
+  start: [['Hole\'s cut. Drop it in and for God\'s sake keep still. Fish can hear you thinking.', 'Hole\'s cut. Drop it in and keep still. Fish can hear you thinking.']],
+  nibble: [['Nibble. Don\'t you dare.', 'Nibble. Don\'t you dare.'], ['That\'s a tease. Leave it.', 'That\'s a tease. Leave it.']],
+  bite: [['NOW! Strike!', 'NOW! Strike!']],
+  spooked: [['You struck at a nibble. It\'s gone. It\'s told its mates and all.', 'You struck at a nibble. It\'s gone. It\'s told its mates and all.']],
+  late: [['Too slow. It\'s eaten the bait and buggered off.', 'Too slow. It\'s eaten the bait and cleared off.']],
+  reel: [['Easy... easy... let it run when it pulls!', 'Easy... easy... let it run when it pulls!'], ['Don\'t horse it, you\'ll snap it!', 'Don\'t horse it, you\'ll snap it!']],
+  snap: [['SNAPPED. That was a big bastard and all.', 'SNAPPED. That was a big one and all.']],
+  lost: [['Spat the hook. Clever fish. Cleverer than you.', 'Spat the hook. Clever fish. Cleverer than you.']],
+  caught: [['Get in! Look at the size of it!', 'Get in! Look at the size of it!'], ['That\'s supper. That\'s supper sorted.', 'That\'s supper. That\'s supper sorted.']],
+  boot: [['It\'s a boot. You\'ve caught a boot. I\'m telling everyone.', 'It\'s a boot. You\'ve caught a boot. I\'m telling everyone.']],
+};
+function fish(o) {
+  const st = stage('fishing', o), g = st.g, mild = !!o.mild, who = o.who || 'Bram';
+  const line = k => { const l = pick(FISHER[k]); st.say(who, mild ? l[1] : l[0]); };
+  let casts = o.casts || 3, phase = 'cast', t0 = 0, biteAt = 0, nibbles = [], window0 = 0, F = null, tension = 0.3, prog = 0.25, red = 0, holding = false, surge = 0, catches = [], fx = 0.5, fdir = 1, now = 0;
+  const NAMES = { cast: 'Ice fishing' };
+  st.title(NAMES.cast, `${casts} cast${casts === 1 ? '' : 's'} left`);
+  line('start');
+  const newCast = () => {
+    if (casts <= 0) return end();
+    casts--; phase = 'wait'; t0 = now; biteAt = now + rnd(2.2, 6.5);
+    nibbles = []; const k = Math.floor(rnd(0, 3)); for (let i = 0; i < k; i++) nibbles.push(rnd(t0 + 0.8, biteAt - 0.6));
+    F = o.roll(); tension = 0.3; prog = 0.25; red = 0;
+    st.title('Ice fishing', `${casts} cast${casts === 1 ? '' : 's'} left after this`);
+  };
+  const end = () => {
+    phase = 'done';
+    const c = st.card(`<h2>${catches.length ? 'A good haul' : 'Nothing doing'}</h2>${catches.map(x => `<p><b>${x.name}</b> <span class="muted small">${x.kg} kg</span><br><span class="small">${x.reward}</span></p>`).join('') || '<p>The fish win this time.</p>'}<button class="big gold">Done</button>`);
+    c.querySelector('button').onclick = () => { st.end(); o.onDone(catches); };
+  };
+  st.onLeave = () => { if (phase !== 'done') { casts = 0; end(); } else st.end(); };
+  const down = e => {
+    if (e.target.closest('.mini-card,.mini-x')) return;
+    e.preventDefault();
+    if (phase === 'cast') { newCast(); return; }
+    if (phase === 'wait') {
+      if (nibbles.some(n => Math.abs(now - n) < 0.45)) { line('spooked'); buzz(60); phase = 'miss'; setTimeout(() => { phase = casts > 0 ? 'cast' : 'done'; if (phase === 'done') end(); }, 1300); }
+      else { phase = 'miss'; line('spooked'); setTimeout(() => { phase = casts > 0 ? 'cast' : 'done'; if (phase === 'done') end(); }, 1300); }
+      return;
+    }
+    if (phase === 'bite') { phase = 'reel'; holding = true; line('reel'); buzz([20, 20, 40]); st.shake = 6; st.burst(st.W / 2, st.H * 0.62, 26, { col: '200,230,255', v0: 80, v1: 300, grav: 500 }); return; }
+    if (phase === 'reel') holding = true;
+  };
+  const up = () => { holding = false; };
+  st.o.addEventListener('pointerdown', down); st.o.addEventListener('pointerup', up); st.o.addEventListener('pointercancel', up);
+  if (o.debug) o.debug.get = () => ({ phase, tension, prog });
+  st.loop((dt, t) => {
+    now = t; const W = st.W, H = st.H, hx = W / 2, hy = H * 0.62;
+    if (phase === 'wait' && now >= biteAt) { phase = 'bite'; window0 = now + (F.quick || 0.75); line('bite'); buzz([60, 30, 60]); st.flash = 0.2; st.flashCol = '200,230,255'; }
+    if (phase === 'bite' && now > window0) { phase = 'miss'; line('late'); setTimeout(() => { phase = casts > 0 ? 'cast' : 'done'; if (phase === 'done') end(); }, 1300); }
+    if (phase === 'reel') {
+      if (Math.random() < dt * F.fight * 0.9) { surge = rnd(0.5, 1.1); if (Math.random() < 0.4) line('reel'); }
+      surge = Math.max(0, surge - dt * 1.5);
+      tension += (holding ? 0.55 : -0.5) * dt + surge * dt * F.fight * 1.1;
+      tension = clamp(tension, 0, 1);
+      const inGreen = tension > 0.25 && tension < 0.78;
+      prog += (holding && inGreen ? 0.16 / F.weight : holding ? 0.06 / F.weight : 0) * dt - (surge > 0 ? 0.08 * F.fight : 0.025) * dt;
+      if (tension >= 0.78) { red += dt; if (Math.random() < 0.3) st.shake = 3; if (red > 1.1) { phase = 'miss'; line('snap'); buzz(200); st.shake = 14; setTimeout(() => { phase = casts > 0 ? 'cast' : 'done'; if (phase === 'done') end(); }, 1500); } } else red = Math.max(0, red - dt);
+      if (prog <= 0) { phase = 'miss'; line('lost'); setTimeout(() => { phase = casts > 0 ? 'cast' : 'done'; if (phase === 'done') end(); }, 1500); }
+      if (prog >= 1) {
+        phase = 'miss'; const kg = (F.kg[0] + Math.random() * (F.kg[1] - F.kg[0])).toFixed(1);
+        catches.push({ id: F.id, name: F.name, kg, reward: F.rewardText || '' });
+        line(F.id === 'boot' ? 'boot' : 'caught'); st.flash = 0.45; st.flashCol = '220,240,255'; buzz([40, 30, 90]); AU().sfx('tame');
+        st.pop(F.name.toUpperCase(), '220,240,255', hx, hy - 150, 30); st.burst(hx, hy, 50, { col: '210,235,255', v0: 120, v1: 520, grav: 700 });
+        setTimeout(() => { phase = casts > 0 ? 'cast' : 'done'; if (phase === 'done') end(); }, 1700);
+      }
+      fx += fdir * dt * (0.25 + surge * 0.8) * F.fight; if (fx > 0.85) fdir = -1; if (fx < 0.15) fdir = 1;
+    }
+    st.pre(dt);
+    if (!st.backdrop(0.55)) { const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#9fb6c8'); bg.addColorStop(1, '#2a3a48'); g.fillStyle = bg; g.fillRect(0, 0, W, H); }
+    // the ice sheet
+    const ig = g.createLinearGradient(0, H * 0.42, 0, H); ig.addColorStop(0, 'rgba(210,230,245,0.75)'); ig.addColorStop(1, 'rgba(150,180,205,0.9)');
+    g.fillStyle = ig; g.fillRect(0, H * 0.42, W, H * 0.58);
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1.5; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(W * (i / 7), H * 0.42); g.lineTo(W * (i / 7) + 60, H); g.stroke(); }
+    // a fish's shadow under the ice when it's hooked
+    if (phase === 'reel') { g.fillStyle = 'rgba(20,40,60,0.35)'; g.beginPath(); g.ellipse(W * fx, H * (0.85 - prog * 0.2), 40 * F.weight + 20, 12 + 6 * F.weight, Math.sin(t * 3) * 0.2, 0, 7); g.fill(); }
+    // the hole
+    g.fillStyle = '#0b2232'; g.beginPath(); g.ellipse(hx, hy, 70, 26, 0, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 4; g.stroke();
+    // float: bobs, twitches on a nibble, goes under on a bite
+    let fy = hy - 4 + Math.sin(t * 2.2) * 2, under = false;
+    if (phase === 'wait' && nibbles.some(n => Math.abs(now - n) < 0.25)) { fy += 6; if (Math.random() < 0.3) st.burst(hx, hy - 2, 2, { col: '200,230,255', v0: 20, v1: 80, grav: 400, l0: 0.3, l1: 0.6 }); }
+    if (phase === 'bite') { under = true; if (Math.random() < 0.5) st.burst(hx + rnd(-20, 20), hy, 3, { col: '200,230,255', v0: 60, v1: 200, grav: 600, l0: 0.3, l1: 0.7 }); }
+    g.strokeStyle = 'rgba(230,230,230,0.8)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(hx + 120, -10); g.quadraticCurveTo(hx + 60, H * 0.3, hx + (phase === 'reel' ? (fx - 0.5) * 60 : 0), under ? hy + 8 : fy); g.stroke();
+    if (!under && phase !== 'reel') { g.fillStyle = '#d33'; g.beginPath(); g.arc(hx, fy, 8, Math.PI, 0); g.fill(); g.fillStyle = '#eee'; g.beginPath(); g.arc(hx, fy, 8, 0, Math.PI); g.fill(); }
+    // prompts
+    g.textAlign = 'center'; g.font = '600 16px Alegreya, serif'; g.fillStyle = 'rgba(20,30,40,0.85)';
+    const tip = phase === 'cast' ? (casts > 0 ? 'Tap to drop the line' : '') : phase === 'wait' ? 'Wait for it... nibbles are tricks' : phase === 'bite' ? '' : phase === 'reel' ? (holding ? 'Reeling... let go if it goes red' : 'Hold to reel') : '';
+    if (tip) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(W / 2 - 150, H * 0.33 - 18, 300, 28); g.fillStyle = '#fff'; g.fillText(tip, W / 2, H * 0.33); }
+    if (phase === 'bite') { g.font = '900 64px Cinzel, serif'; g.fillStyle = '#fff'; g.strokeStyle = '#123'; g.lineWidth = 6; g.strokeText('!', hx, hy - 60); g.fillText('!', hx, hy - 60); }
+    // reel gauges: tension (left) and the catch coming up (right)
+    if (phase === 'reel') {
+      const gx = W * 0.08, gy = H * 0.2, gh = H * 0.34, gw = 22;
+      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(gx - 3, gy - 3, gw + 6, gh + 6);
+      g.fillStyle = '#6a2a22'; g.fillRect(gx, gy, gw, gh * 0.22); g.fillStyle = '#2f5a3a'; g.fillRect(gx, gy + gh * 0.22, gw, gh * 0.53); g.fillStyle = '#2a3a4a'; g.fillRect(gx, gy + gh * 0.75, gw, gh * 0.25);
+      g.fillStyle = tension >= 0.78 ? '#ff5a4a' : '#fff'; g.fillRect(gx - 6, gy + gh * (1 - tension) - 3, gw + 12, 6);
+      const px = W * 0.88;
+      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(px - 3, gy - 3, gw + 6, gh + 6); g.fillStyle = '#9cd0ff'; g.fillRect(px, gy + gh * (1 - prog), gw, gh * prog);
+      g.font = '700 11px Cinzel, serif'; g.fillStyle = '#fff'; g.fillText('TENSION', gx + gw / 2, gy + gh + 18); g.fillText('CATCH', px + gw / 2, gy + gh + 18);
+    }
+    st.drawParts(dt); st.drawPops(dt); st.vignette();
+    st.post(dt);
+  });
+}
+
+// ---------- Ice crossing ----------
+// Slide across the ice: a step goes until it hits a rock or the edge. Reach the far bank. Par is the shortest way.
+function slideGoal(grid, n, x, y, dx, dy) { while (true) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= n || ny >= n || grid[ny][nx] === 1) return [x, y]; x = nx; y = ny; if (grid[y][x] === 2) return [x, y]; } }
+function solveIce(grid, n, sx, sy) {
+  const key = (x, y) => y * n + x, seen = new Map([[key(sx, sy), 0]]), q = [[sx, sy]];
+  while (q.length) { const [x, y] = q.shift(), d = seen.get(key(x, y)); if (grid[y][x] === 2) return d;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const [nx, ny] = slideGoal(grid, n, x, y, dx, dy); if (!seen.has(key(nx, ny))) { seen.set(key(nx, ny), d + 1); q.push([nx, ny]); } } }
+  return -1;
+}
+function makeIce(n, minPar, seed) {
+  let s0 = seed || Math.floor(Math.random() * 1e9); const r = () => { s0 = (s0 * 48271) % 2147483647; return s0 / 2147483647; };
+  for (let tries = 0; tries < 4000; tries++) {
+    const grid = Array.from({ length: n }, () => Array(n).fill(0));
+    const rocks = Math.floor(n * n * (0.13 + r() * 0.06));
+    for (let i = 0; i < rocks; i++) grid[Math.floor(r() * n)][Math.floor(r() * n)] = 1;
+    const sx = Math.floor(r() * n), ex = Math.floor(r() * n);
+    grid[n - 1][sx] = 0; grid[0][ex] = 2;
+    const par = solveIce(grid, n, sx, n - 1);
+    if (par >= minPar) return { grid, n, sx, sy: n - 1, par };
+  }
+  return null;
+}
+function ice(o) {
+  const st = stage('icecross', o), g = st.g, P = makeIce(o.n || 7, o.minPar || 5, o.seed);
+  let x = P.sx, y = P.sy, ax = x, ay = y, moves = 0, done = false, anim = 0, trail = [];
+  st.title(o.name || 'Ice crossing', `Par ${P.par}`);
+  st.say(o.who || 'Wren', o.mild ? (o.lineSoft || o.line) : o.line);
+  const btns = document.createElement('div'); btns.className = 'mini-pad';
+  btns.innerHTML = '<button data-d="0,-1">▲</button><div><button data-d="-1,0">◀</button><button class="mini-reset" aria-label="Start again" title="Start again">↺</button><button data-d="1,0">▶</button></div><button data-d="0,1">▼</button>';
+  st.o.appendChild(btns);
+  const go = (dx, dy) => {
+    if (done || anim > 0) return;
+    const [nx, ny] = slideGoal(P.grid, P.n, x, y, dx, dy);
+    if (nx === x && ny === y) { st.shake = 3; buzz(20); return; }
+    trail.push([x, y]); ax = x; ay = y; x = nx; y = ny; moves++; anim = 1; buzz(10);
+    st.title(o.name || 'Ice crossing', `Moves ${moves} · par ${P.par}`);
+    if (P.grid[y][x] === 2) { done = true; setTimeout(() => {
+      const under = moves <= P.par; st.flash = 0.4; st.flashCol = '220,240,255'; buzz([30, 30, 80]); AU().sfx('tame');
+      const c = st.card(`<h2>${under ? 'Clean across' : 'Across'}</h2><p>${moves} moves, par ${P.par}.</p><p>${o.reward(moves, P.par)}</p><button class="big gold">Done</button>`);
+      c.querySelector('button').onclick = () => { st.end(); o.onDone(true, moves, P.par); };
+    }, 450); }
+  };
+  btns.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('mini-reset')) { if (done) return; x = P.sx; y = P.sy; ax = x; ay = y; moves = 0; trail = []; st.title(o.name || 'Ice crossing', `Par ${P.par}`); return; } const [dx, dy] = b.dataset.d.split(',').map(Number); go(dx, dy); });
+  // swipes work too
+  let sw = null;
+  st.o.addEventListener('pointerdown', e => { if (!e.target.closest('button,.mini-card')) sw = [e.clientX, e.clientY]; });
+  st.o.addEventListener('pointerup', e => { if (!sw) return; const dx = e.clientX - sw[0], dy = e.clientY - sw[1]; sw = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) return; if (Math.abs(dx) > Math.abs(dy)) go(Math.sign(dx), 0); else go(0, Math.sign(dy)); });
+  st.onLeave = () => { st.end(); o.onDone(false, moves, P.par); };
+  if (o.debug) o.debug.get = () => ({ P, x, y });
+  const face = new Image(); if (o.token) face.src = o.token;
+  st.loop((dt, t) => {
+    const W = st.W, H = st.H, cs = Math.min((W - 24) / P.n, (H * 0.56) / P.n), ox = (W - cs * P.n) / 2, oy = H * 0.13;
+    anim = Math.max(0, anim - dt * 4);
+    st.pre(dt);
+    if (!st.backdrop(0.5)) { g.fillStyle = '#1a2630'; g.fillRect(0, 0, W, H); }
+    for (let j = 0; j < P.n; j++) for (let i = 0; i < P.n; i++) {
+      const v = P.grid[j][i], px = ox + i * cs, py = oy + j * cs;
+      const ig = g.createLinearGradient(px, py, px + cs, py + cs); ig.addColorStop(0, '#dff0fb'); ig.addColorStop(1, '#a9cfe6');
+      g.fillStyle = ig; g.fillRect(px + 1, py + 1, cs - 2, cs - 2);
+      g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(px + cs * 0.2, py + cs * 0.3); g.lineTo(px + cs * 0.5, py + cs * 0.15); g.stroke();
+      if (v === 1) { g.fillStyle = '#5a6068'; g.beginPath(); g.ellipse(px + cs / 2, py + cs * 0.58, cs * 0.42, cs * 0.34, 0, 0, 7); g.fill(); g.fillStyle = '#7d848c'; g.beginPath(); g.ellipse(px + cs * 0.44, py + cs * 0.48, cs * 0.28, cs * 0.2, 0, 0, 7); g.fill(); g.fillStyle = '#f4fbff'; g.fillRect(px + cs * 0.25, py + cs * 0.3, cs * 0.35, cs * 0.08); }
+      if (v === 2) { const a = 0.5 + 0.3 * Math.sin(t * 3); g.fillStyle = `rgba(255,210,120,${a})`; g.fillRect(px + 2, py + 2, cs - 4, cs - 4); g.font = `${cs * 0.5}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#5a3a10'; g.fillText('⚑', px + cs / 2, py + cs / 2); }
+    }
+    g.fillStyle = 'rgba(120,160,190,0.35)'; for (const [tx, ty] of trail) { g.beginPath(); g.arc(ox + tx * cs + cs / 2, oy + ty * cs + cs / 2, cs * 0.12, 0, 7); g.fill(); }
+    const e = 1 - anim * anim, cx = ox + (ax + (x - ax) * e) * cs + cs / 2, cy = oy + (ay + (y - ay) * e) * cs + cs / 2, rr = cs * 0.36;
+    g.save(); g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.closePath(); g.fillStyle = '#2b1c10'; g.fill(); if (face.complete && face.naturalWidth) { g.clip(); g.drawImage(face, cx - rr, cy - rr * 1.2, rr * 2, rr * 2.6); } g.restore();
+    g.strokeStyle = '#ffd98a'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.stroke();
+    st.drawParts(dt); st.drawPops(dt);
+    st.post(dt);
+  });
+}
+
+// ---------- Rune stones ----------
+// Touch a rune and it flips, with the runes beside it. Light them all.
+const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
+function runes(o) {
+  const st = stage('runes', o), g = st.g, n = o.n || 4;
+  let s0 = o.seed || Math.floor(Math.random() * 1e9); const r = () => { s0 = (s0 * 48271) % 2147483647; return s0 / 2147483647; };
+  const lit = Array.from({ length: n }, () => Array(n).fill(true));
+  const flip = (i, j) => { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < n && y < n) lit[y][x] = !lit[y][x]; } };
+  const k = o.scramble || n + 2, pressed = new Set();
+  while (pressed.size < k) { const i = Math.floor(r() * n), j = Math.floor(r() * n); if (!pressed.has(j * n + i)) { pressed.add(j * n + i); flip(i, j); } }
+  const par = pressed.size;
+  if (o.debug) o.debug.get = () => ({ pressed: [...pressed], n, geo: geo() });
+  if (lit.every(row => row.every(Boolean))) flip(0, 0);
+  const glyph = Array.from({ length: n * n }, (_, i) => RUNES[(i * 7 + Math.floor(r() * 5)) % RUNES.length]);
+  let moves = 0, done = false; const pulse = Array.from({ length: n * n }, () => 0);
+  st.title(o.name || 'Rune stones', `Light every rune · par ${par}`);
+  st.say(o.who || 'Morwen', o.mild ? (o.lineSoft || o.line) : o.line);
+  const reset = document.createElement('div'); reset.className = 'mini-pad'; reset.innerHTML = '<button class="sm mini-reset">Give up for now</button>'; st.o.appendChild(reset);
+  reset.querySelector('button').onclick = () => { if (!done) { st.end(); o.onDone(false, moves, par); } };
+  st.onLeave = () => { st.end(); o.onDone(false, moves, par); };
+  const geo = () => { const W = st.W, H = st.H, cs = Math.min((W - 40) / n, (H * 0.5) / n); return { cs, ox: (W - cs * n) / 2, oy: H * 0.17 }; };
+  st.o.addEventListener('pointerdown', e => {
+    if (done || e.target.closest('button,.mini-card')) return;
+    const { cs, ox, oy } = geo(), i = Math.floor((e.clientX - ox) / cs), j = Math.floor((e.clientY - oy) / cs);
+    if (i < 0 || j < 0 || i >= n || j >= n) return;
+    flip(i, j); moves++; buzz(12); AU().sfx('place');
+    for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < n && y < n) pulse[y * n + x] = 1; }
+    st.title(o.name || 'Rune stones', `Moves ${moves} · par ${par}`);
+    if (lit.every(row => row.every(Boolean))) { done = true; setTimeout(() => {
+      st.flash = 0.5; st.flashCol = '170,220,255'; buzz([30, 30, 90]); AU().sfx('magic');
+      const c = st.card(`<h2>The stones wake</h2><p>${moves} touches, par ${par}.</p><p>${o.reward(moves, par)}</p><button class="big gold">Done</button>`);
+      c.querySelector('button').onclick = () => { st.end(); o.onDone(true, moves, par); };
+    }, 500); }
+  });
+  st.loop((dt, t) => {
+    const W = st.W, H = st.H, { cs, ox, oy } = geo();
+    st.pre(dt);
+    if (!st.backdrop(0.72)) { g.fillStyle = '#10141c'; g.fillRect(0, 0, W, H); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const on = lit[j][i], px = ox + i * cs + cs / 2, py = oy + j * cs + cs / 2, p = pulse[j * n + i]; pulse[j * n + i] = Math.max(0, p - dt * 3);
+      g.fillStyle = '#3a3f48'; g.beginPath(); g.ellipse(px, py, cs * 0.44, cs * 0.46, 0, 0, 7); g.fill();
+      g.fillStyle = '#4c525c'; g.beginPath(); g.ellipse(px - cs * 0.04, py - cs * 0.05, cs * 0.38, cs * 0.38, 0, 0, 7); g.fill();
+      if (on) { g.globalCompositeOperation = 'lighter'; const rg = g.createRadialGradient(px, py, 2, px, py, cs * 0.6); rg.addColorStop(0, `rgba(120,200,255,${0.55 + 0.15 * Math.sin(t * 3 + i + j)})`); rg.addColorStop(1, 'rgba(120,200,255,0)'); g.fillStyle = rg; g.fillRect(px - cs, py - cs, cs * 2, cs * 2); g.globalCompositeOperation = 'source-over'; }
+      g.font = `${cs * 0.44}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = on ? '#e8f6ff' : '#22262c';
+      g.save(); g.translate(px, py); g.scale(1 + p * 0.15, 1 + p * 0.15); g.fillText(glyph[j * n + i], 0, 2); g.restore();
+    }
+    st.drawParts(dt); st.drawPops(dt); st.vignette();
+    st.post(dt);
+  });
+}
+
+// ---------- Kindling: dice at camp ----------
+// Two dice, first to 40. Roll as often as you dare: the throw adds to the pot. Any 1 and the pot is gone.
+// Double 1s loses the pot and 10 banked. Any other double counts twice and you must throw again. Bank to keep the pot.
+// Each companion has a nerve (when they bank). Dace cheats: a seven turns up on his die now and then. Call it.
+const DICE_SAY = {
+  bram: { start: [['Dice? Oh, you poor bastard. Sit down.', 'Dice? Oh, you poor beggar. Sit down.']], bust: [['ONE?! Who made these? I\'ll fucking burn them.', 'ONE?! Who made these? I\'ll burn them.'], ['Every time. Every bloody time.', 'Every time. Every single time.']],
+    you: [['Ha! Go on, cry about it.', 'Ha! Go on, cry about it.']], bank: [['Bank it? I\'m not a coward. ...Fine. Bank.', 'Bank it? I\'m not a coward. ...Fine. Bank.']], win: [['Get IN! Pay up, brother.', 'Get IN! Pay up, brother.']], lose: [['Best of three. Best of five. Sit DOWN.', 'Best of three. Best of five. Sit DOWN.']] },
+  wren: { start: [['I\'ll play. Don\'t sulk when I take your money.', 'I\'ll play. Don\'t sulk when I take your money.']], bust: [['Oh, piss off.', 'Oh, get lost.'], ['That one\'s weighted. I\'m checking it.', 'That one\'s weighted. I\'m checking it.']],
+    you: [['Oh no. Oh dear. Anyway.', 'Oh no. Oh dear. Anyway.']], bank: [['That\'ll do. I\'m not greedy. I\'m patient.', 'That\'ll do. I\'m not greedy. I\'m patient.']], win: [['Thanks for the coin, sunshine.', 'Thanks for the coin, sunshine.']], lose: [['You cheated. I don\'t know how. You cheated.', 'You cheated. I don\'t know how. You cheated.']] },
+  isolde: { start: [['The odds of a one on two dice are eleven in thirty-six. I\'ve done the sums. I\'m going to win.', 'The odds of a one on two dice are eleven in thirty-six. I\'ve done the sums. I\'m going to win.']], bust: [['That is statistically rude.', 'That is statistically rude.']],
+    you: [['Eleven in thirty-six. I did warn you.', 'Eleven in thirty-six. I did warn you.']], bank: [['Banking. The sums say bank.', 'Banking. The sums say bank.']], win: [['Mathematics. Not luck. Mathematics.', 'Mathematics. Not luck. Mathematics.']], lose: [['The sums were right. The dice were wrong.', 'The sums were right. The dice were wrong.']] },
+  hesk: { start: [['My wolf plays better than you. She eats the dice, mind.', 'My wolf plays better than you. She eats the dice, mind.']], bust: [['Hm. The bones don\'t like me tonight.', 'Hm. The bones don\'t like me tonight.']],
+    you: [['The bones bit you. They do that.', 'The bones bit you. They do that.']], bank: [['Enough. Never eat the whole kill.', 'Enough. Never eat the whole kill.']], win: [['Good hunt.', 'Good hunt.']], lose: [['You hunt well. For a townie.', 'You hunt well. For a townie.']] },
+  dace: { start: [['A friendly game. Friendly. Why are you looking at my sleeves?', 'A friendly game. Friendly. Why are you looking at my sleeves?']], bust: [['Well that\'s just unkind.', 'Well that\'s just unkind.']],
+    you: [['Shame. Real shame. Anyway, my go.', 'Shame. Real shame. Anyway, my go.']], bank: [['I\'ll take that, ta.', 'I\'ll take that, ta.']], win: [['Pleasure doing business.', 'Pleasure doing business.']], lose: [['You\'re a natural. I hate it.', 'You\'re a natural. I hate it.']],
+    caught: [['That seven? That\'s... a smudge. It\'s a smudge. Fine. FINE.', 'That seven? That\'s... a smudge. It\'s a smudge. Fine. FINE.']], wrong: [['Calling me a cheat? Me? When I\'m not even cheating? That\'s five points, you suspicious git.', 'Calling me a cheat? Me? When I\'m not even cheating? That\'s five points, you suspicious git.']] },
+  aldric: { start: [['I will play, though dice are a vice. A small one. I shall confess it later.', 'I will play, though dice are a vice. A small one. I shall confess it later.']], bust: [['Fortune humbles the proud. And me.', 'Fortune humbles the proud. And me.']],
+    you: [['Take heart. Fortune is fickle.', 'Take heart. Fortune is fickle.']], bank: [['Prudence.', 'Prudence.']], win: [['Well played, both. Mostly me.', 'Well played, both. Mostly me.']], lose: [['A fair contest. I shall pray for better dice.', 'A fair contest. I shall pray for better dice.']] },
+  morwen: { start: [['I don\'t gamble. I know how it ends. Roll.', 'I don\'t gamble. I know how it ends. Roll.']], bust: [['I saw that coming. I did it anyway. For the drama.', 'I saw that coming. I did it anyway. For the drama.']],
+    you: [['The water told me you\'d do that.', 'The water told me you\'d do that.']], bank: [['Enough.', 'Enough.']], win: [['As foretold.', 'As foretold.']], lose: [['The water lied. I\'ll be having words with it.', 'The water lied. I\'ll be having words with it.']] },
+};
+const NERVE = { bram: 22, wren: 13, isolde: 16, hesk: 18, dace: 15, aldric: 10, morwen: 0 };
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8], 7: [0, 2, 3, 4, 5, 6, 8] };
+function dice(o) {
+  const st = stage('dice', o), who = o.id, name = o.name, mild = !!o.mild, GOAL = 40;
+  const say = (k, me) => { const L = (DICE_SAY[who] || DICE_SAY.bram)[k]; if (!L) return; const l = pick(L); st.say(me ? o.you : name, mild ? l[1] : l[0]); };
+  st.title('Kindling', `First to ${GOAL}${o.stake ? ' · ' + o.stake + ' gold on it' : ''}`);
+  const box = document.createElement('div'); box.className = 'dice-ui';
+  box.innerHTML = `<div class="dice-scores"><div class="ds you"><b>${o.you}</b><span class="sc">0</span></div><div class="ds them"><b>${name}</b><span class="sc">0</span></div></div>
+    <div class="dice-pot">Pot <b>0</b></div><div class="dice-row"><div class="die"></div><div class="die"></div></div><div class="dice-note"></div>
+    <div class="dice-btns"><button class="big gold" data-k="roll">Roll</button><button class="big" data-k="bank">Bank</button></div><button class="big dice-call" data-k="call" hidden>Call it! That's a seven</button>`;
+  st.o.appendChild(box);
+  const $ = q => box.querySelector(q), dies = box.querySelectorAll('.die');
+  const score = { you: 0, them: 0 };
+  let pot = 0, turn = 'you', mustRoll = false, busy = false, over = false, cheatLive = false, cheatTimer = 0;
+  const nerve = NERVE[who] != null ? NERVE[who] : 16;
+  const draw = (a, b) => [a, b].forEach((v, i) => { dies[i].innerHTML = (PIPS[v] || []).map(p => `<i style="grid-area:${Math.floor(p / 3) + 1}/${p % 3 + 1}"></i>`).join(''); dies[i].classList.toggle('seven', v === 7); });
+  const upd = () => {
+    box.querySelector('.you .sc').textContent = score.you; box.querySelector('.them .sc').textContent = score.them;
+    $('.dice-pot b').textContent = pot;
+    box.querySelector('.you').classList.toggle('on', turn === 'you'); box.querySelector('.them').classList.toggle('on', turn === 'them');
+    $('[data-k=roll]').disabled = turn !== 'you' || busy || over; $('[data-k=bank]').disabled = turn !== 'you' || busy || over || mustRoll || !pot;
+  };
+  const note = t => { $('.dice-note').innerHTML = t; };
+  const finish = () => {
+    over = true; upd();
+    const won = score.you >= GOAL;
+    say(won ? 'lose' : 'win');
+    setTimeout(() => {
+      const c = st.card(`<h2>${won ? 'You win' : name + ' wins'}</h2><p>${score.you} to ${score.them}</p><p>${o.reward(won)}</p><button class="big gold">Done</button>`);
+      c.querySelector('button').onclick = () => { st.end(); o.onDone(won); };
+    }, 900);
+  };
+  const pass = () => { pot = 0; mustRoll = false; turn = turn === 'you' ? 'them' : 'you'; upd(); if (turn === 'them') setTimeout(aiStep, 1000); };
+  // one throw: tumble, then land
+  const roll = (side, done) => {
+    busy = true; upd();
+    let n = 0; const iv = setInterval(() => { draw(1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)); dies.forEach(d => { d.style.rotate = (Math.random() * 40 - 20) + 'deg'; }); if (++n > 8) { clearInterval(iv); land(); } }, 70);
+    const land = () => {
+      let a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6);
+      let cheat = false;
+      if (side === 'them' && who === 'dace' && Math.random() < 0.18) { cheat = true; if (Math.random() < 0.5) a = 7; else b = 7; }
+      draw(a, b); dies.forEach(d => { d.style.rotate = '0deg'; }); buzz(15); AU().sfx('place');
+      busy = false;
+      if (cheat) { cheatLive = true; $('.dice-call').hidden = false; clearTimeout(cheatTimer); cheatTimer = setTimeout(() => { cheatLive = false; $('.dice-call').hidden = true; }, 1600); }
+      done(a, b, cheat);
+    };
+  };
+  const result = (a, b, side) => {
+    if (a === 1 && b === 1) { const lost = Math.min(10, score[side]); score[side] -= lost; note(`<b class="bad">Snake eyes!</b> Pot gone and ${lost} off the bank.`); st.shake = 10; return 'bust'; }
+    if (a === 1 || b === 1) { note(`<b class="bad">A one.</b> The pot's gone.`); st.shake = 5; return 'bust'; }
+    if (a === b) { pot += (a + b) * 2; mustRoll = true; note(`<b class="up">Doubles!</b> +${(a + b) * 2}, and you must throw again.`); return 'double'; }
+    pot += a + b; mustRoll = false; note(`+${a + b}`); return 'ok';
+  };
+  const youRoll = () => {
+    if (turn !== 'you' || busy || over) return;
+    roll('you', (a, b) => {
+      const r = result(a, b, 'you'); upd();
+      if (r === 'bust') { say('you'); setTimeout(pass, 1100); }
+      else if (score.you + pot >= GOAL && !mustRoll) { /* can bank to win */ }
+    });
+  };
+  const youBank = () => {
+    if (turn !== 'you' || busy || mustRoll || !pot || over) return;
+    score.you += pot; note(`You bank ${pot}.`); pot = 0; upd();
+    if (score.you >= GOAL) return finish();
+    pass();
+  };
+  const aiStep = () => {
+    if (over || turn !== 'them') return;
+    const want = who === 'morwen' ? 8 + Math.floor(Math.random() * 18) : nerve;
+    const behind = score.you - score.them;
+    const target = Math.max(6, want + (behind > 12 ? 6 : 0));
+    if (!mustRoll && pot > 0 && (pot >= target || score.them + pot >= GOAL)) {
+      score.them += pot; note(`${name} banks ${pot}.`); say('bank'); pot = 0; upd();
+      if (score.them >= GOAL) return finish();
+      return setTimeout(pass, 1000);
+    }
+    roll('them', (a, b, cheat) => {
+      const r = cheat ? (pot += 7 + (a === 7 ? b : a), mustRoll = false, note(`+${a + b}`), 'ok') : result(a, b, 'them');
+      upd();
+      if (r === 'bust') { say('bust'); return setTimeout(pass, 1300); }
+      setTimeout(aiStep, cheat ? 1800 : 1000);
+    });
+  };
+  const call = () => {
+    if (over) return;
+    $('.dice-call').hidden = true;
+    if (cheatLive) { cheatLive = false; clearTimeout(cheatTimer); const lost = Math.min(10, score.them); score.them -= lost; pot = 0; note(`<b class="up">Caught!</b> Dace loses the pot and ${lost} points.`); say('caught'); st.flash = 0.3; upd(); turn = 'them'; setTimeout(pass, 300); }
+    else { score.you = Math.max(0, score.you - 5); note('<b class="bad">He wasn\'t cheating.</b> -5.'); say('wrong'); upd(); }
+  };
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === 'roll') youRoll(); if (b.dataset.k === 'bank') youBank(); if (b.dataset.k === 'call') call(); });
+  st.onLeave = () => { if (!over) { over = true; st.end(); o.onDone(false, true); } else st.end(); };
+  say('start'); draw(5, 2); upd();
+  note(`Roll to build the pot. A <b>1</b> loses it. Doubles count twice but you must roll again. Bank to keep it.${who === 'dace' ? ' Watch his dice.' : ''}`);
+  // a quiet backdrop with the fire flickering
+  st.loop((dt, t) => { const g = st.g, W = st.W, H = st.H; st.pre(dt); if (!st.backdrop(0.7)) { g.fillStyle = '#140c08'; g.fillRect(0, 0, W, H); }
+    g.globalCompositeOperation = 'lighter'; const rg = g.createRadialGradient(W / 2, H, 10, W / 2, H, H * 0.7); rg.addColorStop(0, `rgba(255,140,50,${0.3 + 0.08 * Math.sin(t * 6) * Math.sin(t * 2.3)})`); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+    if (Math.random() < 0.3) st.burst(W / 2 + rnd(-60, 60), H * 0.98, 1, { ang: -Math.PI / 2, spread: 0.4, v0: 60, v1: 160, grav: -30, l0: 1.2, l1: 2.6, r0: 1, r1: 2 });
+    st.drawParts(dt); st.post(dt); });
+}
+
+root.MINI = { forge, lock, stage, fish, ice, runes, makeIce, solveIce, dice };
 })(this);

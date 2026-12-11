@@ -158,10 +158,11 @@ function campSheet(healed) {
     const turn = inParty && !E.refuses(S, id) && E.turnReady(S, id);
     if (turn) { state += ' <span style="color:var(--gold)">Something is shifting between you.</span>'; btn = `<button class="sm gold" data-a="campTurn" data-v="${id}">&#10022; Turning point</button>` + btn; }
     const mo = inParty && !E.refuses(S, id) && memReady(id).length ? `<button class="sm gold" data-a="campMoment" data-v="${id}">&#10022; A moment</button>` : '';
+    if (inParty && !E.refuses(S, id) && window.MINI && MINI.dice) btn += E.diceReady(S, id) ? `<button class="sm" data-a="diceAsk" data-v="${id}">&#127922; Dice</button>` : '';
     return `<div class="camprow ${inParty ? '' : 'away'}">${img(D.HEROES[id].sprite, 3)}<div class="grow"><div class="spread"><b>${esc(heroName(id))}</b><span class="small muted">${lv}</span></div><div class="small muted">${state}</div></div><div class="col">${mo}${btn}</div></div>`;
   };
   const o = overlay(`<div class="sheet camp"><h2>Make camp</h2>
-    ${healed === null ? '' : `<p class="small ${healed ? '' : 'muted'}">${healed ? 'You stop for a while by the fire. <span class="up">Everyone recovers 35% HP and MP.</span>' : 'You\'ve already rested here. Rest at the keep and the fire will help again.'}</p>`}
+    ${healed === null ? '' : `<p class="small ${healed ? '' : 'muted'}">${healed ? `You stop for a while by the fire. <span class="up">Everyone recovers ${Math.round(E.CAMP_HEAL * (E.hard(S) ? 0.6 : 1) * 100)}% HP and MP.</span>` : 'You\'ve already rested here. Rest at the keep and the fire will help again.'}</p>`}
     <p class="small muted">Sit with one person at a time. What you say changes how they see ${esc(leadName())}, and sometimes how the others do.</p>
     <div class="camplist">${others.map(row).join('') || '<p class="muted">Nobody else here yet.</p>'}</div>
     <button class="big" data-a="closeOv">Break camp</button></div>`, 'center');
@@ -191,6 +192,28 @@ ACT.campTalk = id => {
   });
 };
 ACT.campOpen = () => campSheet(null);
+// Kindling: dice by the fire against one companion. Stake, then MINI.dice.
+ACT.diceAsk = id => {
+  closeOverlay();
+  const o = overlay(`<div class="sheet center"><h2>&#127922; Kindling with ${esc(heroName(id))}</h2>
+    <p class="small">Two dice, first to 40. Roll as often as you dare: the throw goes in the pot. Any <b>1</b> and the pot's gone; double ones cost 10 banked as well. Doubles count twice but you must roll again. Bank to keep it.${id === 'dace' ? ' <b>Dace cheats.</b> A seven on his die: call it quick and he loses the pot and 10 points. Call it wrong and you lose 5.' : ''}</p>
+    <p class="small muted">Win and they pay double the stake, and like you a bit more for it. One game each a night.</p>
+    ${E.DICE_STAKES.map(k => `<button class="big ${k ? '' : 'gold'}" data-a="diceGo" data-v="${id}:${k}" ${S.gold < k ? 'disabled' : ''}>${k ? 'Play for ' + k + ' gold' : 'Play for nothing'}</button>`).join('')}
+    <button class="big" data-a="campOpen">Not tonight</button></div>`, 'center');
+  void o;
+};
+ACT.diceGo = v => {
+  const [id, k] = v.split(':'), stake = +k;
+  if (S.gold < stake || !E.diceReady(S, id)) return;
+  closeOverlay();
+  MINI.dice({ id, name: esc(heroName(id)), you: esc(leadName()), stake, mild: !!S.opts.mild, bg: backdropFor(), face: (window.ART[id] || {}).portrait,
+    reward: won => won ? (stake ? `${esc(heroName(id))} pays ${stake * 2} gold. Trust +2.` : 'Bragging rights. Trust +2.') : (stake ? `You hand over ${stake} gold.` : 'Nothing lost but face.'),
+    onDone: (won, quit) => {
+      if (quit) { render(); campSheet(null); return; }
+      E.diceResult(S, id, stake, won); checkRefusals(); save(); render(); campSheet(null);
+    } });
+};
+
 // ---------- Relationship scenes (scenes.js) and Memories ----------
 // A scene unlocks when its bond forms (when 'bond') or the bond reaches Loyal (when 'loyal'). Seen scenes are kept
 // in the save and on the phone (emberwake-mem), so Memories on the title screen still has them after a new game.
@@ -1058,6 +1081,8 @@ SCREENS.area = () => {
   if (n.t === 'event' && !st.done[n.id]) acts.push('<button class="big gold" data-a="eventGo">Look closer</button>');
   acts.push(`<button class="big" data-a="train" ${allKo ? 'disabled' : ''}>Look for a fight</button>`);
   if (S.areas[id].cleared && W.APEX[id]) acts.push(huntCard(id, allKo));
+  if (window.MINI && E.fishOpen(S, id)) acts.push(`<button class="big ${E.fishReady(S, id) ? 'gold' : ''}" data-a="fishGo" ${E.fishReady(S, id) ? '' : 'disabled'}>${E.fishReady(S, id) ? '🎣 Fish through the ice · 3 casts' : '🎣 Fished out until you rest at the keep'}</button>`);
+  if (window.MINI && E.PUZZLES[id]) acts.push(puzzleCard(id));
   return `<div class="topbar"><h1>${a.name}</h1><span class="goldtxt">${S.gold} g</span></div>
     <div class="spread small muted"><span>${E.explored(S, id)}% explored</span><span>Enemies Lv ${a.lvl[0]} to ${a.lvl[1] + (S.areas[id].cleared ? 1 : 0)}</span></div>
     <div class="mapwrap">${mapSVG(id)}</div>
@@ -1070,6 +1095,47 @@ SCREENS.area = () => {
     <div class="grid3" style="margin-top:8px"><button data-a="party">Party</button><button data-a="bag">Bag</button><button data-a="keep">Keep</button></div>`;
 };
 
+// Ice fishing: three casts per cold place per rest.
+const FISH_TEXT = k => { const r = E.fishReward(S, k, false); return r.tome ? 'a Tome of Insight' : [r.gold > 1 ? r.gold + ' gold' : r.gold ? 'one gold coin, which was in the boot' : '', ...Object.keys(r.items || {}).map(i => D.ITEMS[i].name), ...Object.keys(r.mats || {}).map(m => r.mats[m] + ' ' + D.MATS[m].name)].filter(Boolean).join(', '); };
+ACT.fishGo = () => {
+  const id = view.id;
+  if (!E.fishReady(S, id)) return;
+  E.mapState(S, id).used.fish = true; save();
+  MINI.fish({ casts: 3, mild: !!S.opts.mild, bg: backdropFor(), who: S.roster.includes('bram') ? 'Bram' : esc(heroName(S.party.find(p => p !== 'hero') || 'hero')), face: S.roster.includes('bram') ? (window.ART.bram || {}).portrait : null,
+    roll: () => { const f = E.rollFish(); f.rewardText = FISH_TEXT(f.id); if (f.id === 'kept_carp') f.rewardText += '. It\'s been frozen four hundred years and it\'s still cross about it'; return f; },
+    onDone: catches => {
+      const lines = catches.map(c => { const r = E.landFish(S, c.id, c.kg); return `${c.name} (${c.kg} kg${r.big ? ', your biggest' : ''}): ${r.got.join(', ')}`; });
+      save(); render();
+      if (lines.length) toast(lines.join('<br>'), 4500);
+    } });
+};
+// The old puzzles in the cold places: three each, paid the first time, better under par.
+const PUZ_SAY = {
+  ice: ['wren', 'It\'s ice. You slide till you hit something. Don\'t think about it or you\'ll go flat on your arse.', 'It\'s ice. You slide till you hit something. Don\'t think about it or you\'ll go flat on your backside.'],
+  runes: ['morwen', 'Touch one and the ones beside it wake as well. Don\'t look at me like that. I didn\'t carve them.', 'Touch one and the ones beside it wake as well. Don\'t look at me like that. I didn\'t carve them.'],
+  college: ['isolde', 'College locks. They taught us these in the first year. I failed. Twice. Don\'t tell Bram.', 'College locks. They taught us these in the first year. I failed. Twice. Don\'t tell Bram.'],
+};
+const PUZ_PAY = ['gold and Emberglass (double under par)', 'a piece of rolled gear (better under par)', 'a Tome of Insight (two under par)'];
+function puzzleCard(id) {
+  const P = E.PUZZLES[id];
+  return `<div class="card"><b>${P.name}</b><div class="small muted" style="margin-top:4px">${P.kind === 'ice' ? 'Old paths across the ice. You slide until something stops you.' : 'Old stones with runes cut in them. Wake every rune and something opens.'} Each pays the first time; finish within par for more.</div>
+    ${P.list.map((q, i) => { const done = E.puzzleDone(S, id, i), best = done && S.puzzles[id + '_' + i]; return `<div class="spread" style="margin-top:6px"><span class="small">${i + 1}. ${['Easy', 'Harder', 'Hardest'][i]} · ${done ? `<span class="up">done in ${best}</span>` : PUZ_PAY[i]}</span><button class="sm ${done ? '' : 'gold'}" data-a="puzGo" data-v="${i}">${done ? 'Again' : 'Try it'}</button></div>`; }).join('')}</div>`;
+}
+ACT.puzGo = v => {
+  const id = view.id, i = +v, P = E.PUZZLES[id], q = P.list[i];
+  const key = P.kind === 'ice' ? 'ice' : id === 'lantern_college' ? 'college' : 'runes';
+  const [hero, full, soft] = PUZ_SAY[key], has = S.roster.includes(hero);
+  const o = { name: `${P.name} ${i + 1}`, mild: !!S.opts.mild, bg: backdropFor(), who: has ? esc(heroName(hero)) : esc(leadName()), face: has ? (window.ART[hero] || {}).portrait : null, line: full, lineSoft: soft,
+    token: (window.ART.hero || {}).portrait,
+    reward: (m, par) => E.puzzleDone(S, id, i) ? 'Done before. Nothing new in it, but it\'s a nice view.' : `First time: ${PUZ_PAY[i]}.${m <= par ? ' Within par.' : ''}`,
+    onDone: (won, m, par) => {
+      if (!won) { render(); return; }
+      const got = E.solvePuzzle(S, id, i, m, par); save(); render();
+      if (got) { toast(`${P.name} ${i + 1}: ${got.join(', ')}`, 4000); if (got.uid) { const g = E.gearOf(S, got.uid); if (g) equipPrompt(g); } }
+    } };
+  if (P.kind === 'ice') MINI.ice(Object.assign(o, { n: q.n, minPar: q.par }));
+  else MINI.runes(Object.assign(o, { n: q.n, scramble: q.k }));
+};
 // The hunting grounds: hard respawning fights, a chain bonus, the apex beast and this area's bounties.
 function huntCard(id, allKo) {
   const ch = E.huntChain(S, id), ap = W.APEX[id], up = E.apexUp(S, id), apL = E.apexSpec(S, id)[0].lvl;

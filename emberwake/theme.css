@@ -363,3 +363,23 @@ button[data-a=storyPick], button[data-a=storyBack] { font-family:'Alegreya', Geo
 /* The Proving Stair boons */
 .trialboon { display:flex; flex-direction:column; gap:2px; font-family:var(--body) !important; text-transform:none !important; letter-spacing:0 !important; }
 .trialboon b { font-family:var(--display); color:var(--gold); text-transform:uppercase; letter-spacing:.06em; }
+.mini-pad { position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 150px); display:flex; flex-direction:column; align-items:center; gap:6px; }
+.mini-pad > div { display:flex; gap:8px; }
+.icecross .mini-reset { opacity:.75; font-size:1.2rem !important; }
+.mini-pad button:not(.sm) { width:60px; height:52px; min-height:0; padding:0; font-size:1.3rem; }
+.mini-pad .sm.mini-reset { margin-top:4px; }
+/* Kindling, the dice game at camp */
+.dice-ui { position:absolute; left:14px; right:14px; top:calc(env(safe-area-inset-top) + 84px); display:flex; flex-direction:column; align-items:center; gap:12px; color:#f2e6d0; }
+.dice-scores { display:flex; gap:10px; width:100%; }
+.ds { flex:1; background:rgba(14,9,6,.8); border:1px solid rgba(255,200,120,.25); border-radius:10px; padding:8px; text-align:center; transition:border-color .2s, box-shadow .2s; }
+.ds.on { border-color:#ffd98a; box-shadow:0 0 14px rgba(255,190,90,.4); }
+.ds b { display:block; font-family:var(--display); font-size:.85rem; color:#ffd98a; letter-spacing:.06em; }
+.ds .sc { font-family:var(--display); font-size:2rem; font-weight:900; }
+.dice-pot { font-family:var(--display); font-size:1.1rem; } .dice-pot b { color:#ffd98a; font-size:1.6rem; }
+.dice-row { display:flex; gap:22px; margin:6px 0; }
+.die { width:74px; height:74px; background:linear-gradient(145deg,#f6eedd,#d6c8aa); border-radius:14px; box-shadow:0 6px 16px rgba(0,0,0,.6), inset 0 -4px 0 rgba(0,0,0,.15); display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); padding:10px; transition:rotate .08s; }
+.die i { width:14px; height:14px; border-radius:50%; background:#2a1a10; place-self:center; }
+.die.seven { background:linear-gradient(145deg,#ffe6b0,#e0b060); box-shadow:0 0 18px rgba(255,200,90,.8); }
+.dice-note { min-height:2.6em; text-align:center; font-size:1rem; max-width:340px; }
+.dice-btns { display:flex; gap:10px; width:100%; } .dice-btns button { flex:1; }
+.dice-call { width:100%; background:linear-gradient(#d0503c,#8a2418) !important; color:#fff !important; animation:miniPop .25s ease-out; }

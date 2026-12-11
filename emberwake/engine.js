@@ -463,7 +463,7 @@ E.restParty = function (S) {
   }
   for (const c of S.creatures) c.hp = E.creatureStats(c).maxHp;
   for (const id in S.maps) S.maps[id].used = {};
-  S.spar = {}; S.talked = {};
+  S.spar = {}; S.talked = {}; S.diced = {};
   S.hunt = null; S.apexDown = {};
 };
 // Heals everyone without touching foraging spots or sparring (used by the arena healers).
@@ -688,7 +688,7 @@ E.TRIAL_BOONS = {
   ward: { name: 'Ward', desc: '8% less damage taken for the rest of the climb.' },
   purse: { name: 'Purse', desc: 'Half this floor\'s gold again, banked.' },
   surge: { name: 'Kindling', desc: 'Ember Surge +50.' },
-  satchel: { name: 'Satchel', desc: 'Two Hi-Potions.' },
+  satchel: { name: 'Satchel', desc: 'Two Greater Potions.' },
 };
 E.TRIAL_MILES = [5, 10, 15, 20, 25, 30, 40, 50];
 E.trialOpen = S => E.ch1Done(S);
@@ -816,6 +816,59 @@ E.trialBoon = function (S, k) {
   if (k === 'surge') S.surge = Math.min(100, (S.surge || 0) + 50);
   if (k === 'satchel') S.bag.hi_potion = (S.bag.hi_potion || 0) + 2;
   R.boons = (R.boons || []).concat(k);
+};
+// ---------- Ice fishing (chapter three places, one go of three casts per place per rest) ----------
+E.FISH = {
+  silver_char: { name: 'Silver Char', w: 40, kg: [0.4, 1.6], fight: 0.8, weight: 0.8, quick: 0.8 },
+  ice_perch: { name: 'Ice Perch', w: 25, kg: [0.3, 1.1], fight: 0.9, weight: 0.7, quick: 0.75 },
+  frost_pike: { name: 'Frost Pike', w: 14, kg: [3, 9], fight: 1.3, weight: 1.3, quick: 0.6 },
+  glass_eel: { name: 'Glass Eel', w: 8, kg: [1, 3], fight: 1.6, weight: 1, quick: 0.5 },
+  kept_carp: { name: 'Kept Carp', w: 4, kg: [8, 20], fight: 1.1, weight: 1.8, quick: 0.55 },
+  boot: { name: 'Old Boot', w: 9, kg: [0.6, 0.9], fight: 0.3, weight: 0.6, quick: 0.9 },
+};
+E.fishOpen = (S, id) => { const a = E.area(id); return !!(a && a.cold); };
+E.fishReady = (S, id) => E.fishOpen(S, id) && !E.mapState(S, id).used.fish;
+E.rollFish = function (rng) {
+  rng = rng || Math.random;
+  const ks = Object.keys(E.FISH), tot = ks.reduce((t, k) => t + E.FISH[k].w, 0);
+  let r = rng() * tot;
+  for (const k of ks) { r -= E.FISH[k].w; if (r <= 0) return Object.assign({ id: k }, E.FISH[k]); }
+  return Object.assign({ id: ks[0] }, E.FISH[ks[0]]);
+};
+// What a fish is worth, as text (before) and paid (on landing).
+E.fishReward = function (S, k, pay) {
+  const L = E.partyLevel(S);
+  const r = { silver_char: { gold: 10 + 2 * L, items: { potion: 1 } }, ice_perch: { items: { ether: 1 } }, frost_pike: { gold: 60 + 6 * L },
+    glass_eel: { mats: { emberglass: 2 } }, kept_carp: { tome: true }, boot: { gold: 1 } }[k];
+  return pay ? E.applyReward(S, r) : r;
+};
+E.landFish = function (S, k, kg) {
+  S.fishLog = S.fishLog || {};
+  const f = S.fishLog[k] || (S.fishLog[k] = { n: 0, best: 0 });
+  f.n++; const big = +kg > f.best; if (big) f.best = +kg;
+  return { got: E.fishReward(S, k, true), big };
+};
+
+// ---------- Old puzzles in the cold places: ice crossings and rune stones, three each, paid the first time ----------
+E.PUZZLES = {
+  stillwater: { kind: 'ice', name: 'Ice crossing', list: [{ n: 6, par: 4 }, { n: 7, par: 6 }, { n: 8, par: 8 }] },
+  hoarwood: { kind: 'runes', name: 'Rune stones', list: [{ n: 3, k: 3 }, { n: 4, k: 5 }, { n: 4, k: 7 }] },
+  lantern_college: { kind: 'runes', name: 'Rune locks', list: [{ n: 4, k: 6 }, { n: 5, k: 7 }, { n: 5, k: 10 }] },
+  still_heart: { kind: 'ice', name: 'The frozen sea', list: [{ n: 8, par: 7 }, { n: 9, par: 9 }, { n: 9, par: 11 }] },
+};
+E.puzzleDone = (S, id, i) => !!(S.puzzles && S.puzzles[id + '_' + i]);
+E.puzzleReward = function (S, id, i, under) {
+  const L = E.partyLevel(S), got = [];
+  if (i === 0) { const gd = (60 + 8 * L) * (under ? 2 : 1); S.gold += gd; got.push(gd + ' gold'); S.mats.emberglass = (S.mats.emberglass || 0) + (under ? 2 : 1); got.push((under ? 2 : 1) + ' Emberglass'); }
+  if (i === 1) { const g = E.rollLoot(S, L + 1, under ? 0.5 : 0.3); if (g) { got.push(E.gearName(g)); got.uid = g.uid; } }
+  if (i === 2) { for (const h of S.roster) S.heroes[h].points += under ? 2 : 1; got.push(under ? 'two Tomes of Insight' : 'a Tome of Insight'); }
+  return got;
+};
+E.solvePuzzle = function (S, id, i, moves, par) {
+  S.puzzles = S.puzzles || {};
+  const k = id + '_' + i, first = !S.puzzles[k];
+  if (first || moves < S.puzzles[k]) S.puzzles[k] = moves;
+  return first ? E.puzzleReward(S, id, i, moves <= par) : null;
 };
 E.sellPrice = g => Math.floor(D.GEAR[g.id].price * 0.4 * (1 + 0.3 * g.plus));
 
@@ -1097,6 +1150,17 @@ E.eventChoice = function (S, id, nid, idx) {
   return o.text;
 };
 E.CAMP_HEAL = 0.25;
+// Kindling, the camp dice game. A win pays double the stake and +2 trust, once per hero per rest.
+E.DICE_STAKES = [0, 50, 200];
+E.diceReady = (S, id) => !(S.diced || {})[id];
+E.diceResult = function (S, id, stake, won) {
+  S.diced = S.diced || {}; S.diced[id] = true;
+  const out = { gold: 0, trust: 0 };
+  if (won) { out.gold = stake; out.trust = 2; S.gold += stake * 2; E.addTrust(S, { [id]: 2 }); }
+  else S.gold = Math.max(0, S.gold - stake);
+  return out;
+};
+
 E.TALK_REQ = { camp_hesk: 'hesk', camp_dace: 'dace', camp_aldric: 'aldric', camp_morwen: 'morwen', camp_wren: 'wren', camp_thorn: 'wren' };
 E.pages = S => (S.flags.seen && S.flags.seen.barrows_out ? 1 : 0) + (S.flags.journal2 ? 1 : 0) + (S.flags.journal3 ? 1 : 0);
 // A hero leaving the party, for now or for good. Their gear goes back to the stores.
