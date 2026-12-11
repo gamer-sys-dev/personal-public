@@ -110,13 +110,14 @@ root.SCENES = [
           text: ['The others are asleep. Allegedly.', q('Wren', 'You looked at that pie woman in Brightwater three times. I counted.'), q('{name}', 'She was selling pies.'), q('Wren', 'She was selling something, you daft fucking pillock.')],
           soft: ['The others are asleep. Allegedly.', q('Wren', 'You looked at that pie woman in Brightwater three times. I counted.'), q('{name}', 'She was selling pies.'), q('Wren', 'She was selling something, you daft pillock.')] }),
         f([30, 84, 1.5], [32, 81, 1.56], { glow: [{ x: 33, y: 78, r: 5, c: '255,90,40', t: 1.8 }],
-          text: ['She grabs him by the chain on his wrist, like a dog she isn\'t sure she wants to keep.', q('Wren', 'Right. Listen. I like you. Don\'t make it weird.')] }),
+          text: ['She grabs him by the chain on his wrist and yanks him closer.', 'Too hard. He trips over the log and lands face first in her lap.', q('Wren', 'Smooth. Really fucking smooth.')],
+          soft: ['She grabs him by the chain on his wrist and yanks him closer.', 'Too hard. He trips over the log and lands face first in her lap.', q('Wren', 'Smooth. Really smooth.')] }),
         f([47, 26, 1.5], [47, 28, 1.56], {
-          text: [q('{name}', 'Are you asking me out?'), q('Wren', 'I\'m telling you. Asking\'s for people with manners.'), 'She kisses him. It lasts about a second and it\'s mostly teeth.', q('Wren', 'There. Done. Tell anyone and I\'ll break your fucking nose.')],
-          soft: [q('{name}', 'Are you asking me out?'), q('Wren', 'I\'m telling you. Asking\'s for people with manners.'), 'She kisses him. It lasts about a second and it\'s mostly teeth.', q('Wren', 'There. Done. Tell anyone and I\'ll break your nose.')] }),
+          text: [q('Wren', 'Right. Listen. I like you. Don\'t make it weird.'), 'They both go in for the kiss at once.', 'Their foreheads meet with a crack like two pans.', q('{name}', 'Ow. Fuck. Ow.'), q('Wren', 'Hold still, you bastard, I\'m doing it properly this time.')],
+          soft: [q('Wren', 'Right. Listen. I like you. Don\'t make it weird.'), 'They both go in for the kiss at once.', 'Their foreheads meet with a crack like two pans.', q('{name}', 'Ow. Ow. Ow.'), q('Wren', 'Hold still, you plank, I\'m doing it properly this time.')] }),
         f([64, 74, 1.42], [64, 71, 1.48], {
-          text: ['From the dark, Dace starts a slow clap.', 'Wren throws a boot at him without looking. It hits.', q('Dace', 'Worth it.')] }),
-        f([50, 45, 1.1], [50, 45, 1.02], { dur: 4500 }),
+          text: ['She does. It lasts about a second.', 'Then Dace, who has been awake the whole time, starts a slow clap.', 'Wren throws a boot at him without looking. It hits. So does the second one.', q('Dace', 'Worth it.')] }),
+        f([50, 45, 1.1], [50, 45, 1.02], { dur: 4500, text: [q('Wren', 'Tell anyone and I\'ll break your fucking nose. Again.')], soft: [q('Wren', 'Tell anyone and I\'ll break your nose. Again.')] }),
       ];
     } },
   { id: 'wren_soft', hero: 'wren', when: 'loyal', bonds: ['love'], title: 'By the Fire, Later', hint: 'Wren, together and Loyal', thumb: A('wren_soft'),
@@ -124,15 +125,15 @@ root.SCENES = [
       const f = (a, b, o) => at('wren_soft', a, b, Object.assign({ fx: ['embers'], fxo: { density: .4 }, flicker: [66, 67], glow: [{ x: 66, y: 67, r: 13 }, { x: 48, y: 31, r: 5, c: '255,90,40', t: 1.8 }] }, o));
       return [
         f([55, 45, 1.05], [55, 45, 1.14], {
-          text: ['A quiet night. Wren has decided to be nice to him.', 'It\'s unsettling.'] }),
+          text: ['A quiet night. Wren has decided to be nice to him.', 'It\'s unsettling. Bram has hidden the knives just in case.'] }),
         f([40, 28, 1.5], [40, 30, 1.56], {
-          text: [q('Wren', 'You\'re getting greyer.'), q('{name}', 'Thanks.'), q('Wren', 'I like it. You look less like a startled fucking goose.')],
-          soft: [q('Wren', 'You\'re getting greyer.'), q('{name}', 'Thanks.'), q('Wren', 'I like it. You look less like a startled goose.')] }),
+          text: [q('Wren', 'You\'re getting greyer.'), q('{name}', 'Thanks.'), q('Wren', 'I like it. You look less like a startled fucking goose.'), 'Somewhere in the dark, a goose takes offence.'],
+          soft: [q('Wren', 'You\'re getting greyer.'), q('{name}', 'Thanks.'), q('Wren', 'I like it. You look less like a startled goose.'), 'Somewhere in the dark, a goose takes offence.'] }),
         f([66, 66, 1.5], [66, 64, 1.56], {
-          text: [q('{name}', 'Is this you being romantic?'), q('Wren', 'This is me being honest. Romantic\'s for wankers.'), q('Wren', 'Now shut up and keep my hands warm.')],
-          soft: [q('{name}', 'Is this you being romantic?'), q('Wren', 'This is me being honest. Romantic\'s for prats.'), q('Wren', 'Now shut up and keep my hands warm.')] }),
+          text: [q('{name}', 'Is this you being romantic?'), q('Wren', 'This is me being honest. Romantic\'s for wankers.'), 'The goose arrives. It goes straight for his ankles.', 'Wren laughs so hard she falls off the log and takes him with her.'],
+          soft: [q('{name}', 'Is this you being romantic?'), q('Wren', 'This is me being honest. Romantic\'s for prats.'), 'The goose arrives. It goes straight for his ankles.', 'Wren laughs so hard she falls off the log and takes him with her.'] }),
         f([45, 40, 1.3], [45, 40, 1.2], {
-          text: ['She falls asleep on his shoulder before the fire goes out, and snores like a forge bellows.', 'He doesn\'t dare move. He\'d never hear the end of it.'] }),
+          text: ['They end up back on the log, damp and pecked.', 'She falls asleep on his shoulder and snores like a forge bellows.', 'He doesn\'t dare move. The goose is still watching.'] }),
         f([55, 45, 1.12], [55, 45, 1.03], { dur: 4500 }),
       ];
     } },
@@ -168,16 +169,16 @@ root.SCENES = [
       const f = (a, b, o) => at('isolde_kiss', a, b, Object.assign({ fx: ['motes'], fxo: { mote: '255,190,120' }, glow: [{ x: 37, y: 32, r: 8, c: '255,150,60', t: 1.8 }] }, o));
       return [
         f([50, 50, 1.02], [50, 50, 1.1], {
-          text: ['Isolde has brought him to the lake to explain something.', 'She has prepared notes.'] }),
+          text: ['Isolde has brought him to the lake to explain something.', 'She has prepared notes. Eleven pages. Double sided.'] }),
         f([70, 64, 1.4], [76, 64, 1.46], { glow: null,
-          text: [q('Isolde', 'Item one. The stone behaves strangely near you. Item two. So do I.'), q('Isolde', 'Item three. This is deeply inconvenient and I hold you entirely responsible.')] }),
+          text: [q('Isolde', 'Item one. The stone behaves strangely near you. Item two. So do I.'), q('Isolde', 'Item three. This is deeply inconvenient and I hold you entirely responsible.'), 'A gust of wind takes pages four to nine into the lake.'] }),
         f([39, 35, 1.7], [39, 35, 1.78], {
-          text: [q('{name}', 'Is there an item four?'), q('Isolde', 'Item four is that you shut up for one fucking moment.'), 'She kisses him. Then she checks her notes, as if ticking it off.'],
-          soft: [q('{name}', 'Is there an item four?'), q('Isolde', 'Item four is that you stop talking for one single moment.'), 'She kisses him. Then she checks her notes, as if ticking it off.'] }),
+          text: [q('{name}', 'I\'ll get them.'), q('Isolde', 'Don\'t you dare go in that water, you absolute...'), 'He goes in the water. It is very cold and much deeper than it looked.', q('Isolde', 'Oh, for fuck\'s sake.')],
+          soft: [q('{name}', 'I\'ll get them.'), q('Isolde', 'Don\'t you dare go in that water, you absolute...'), 'He goes in the water. It is very cold and much deeper than it looked.', q('Isolde', 'Oh, for pity\'s sake.')] }),
         f([41, 25, 1.55], [41, 27, 1.6], {
-          text: [q('Isolde', 'Hm. Satisfactory.'), q('{name}', 'Satisfactory?'), q('Isolde', 'Don\'t push your luck. I have a further page on your faults.')] }),
+          text: ['She hauls him out by the collar. He has saved one page. It is page ten.', q('Isolde', 'Page ten says "kiss him and see".'), 'She does. He\'s dripping on her boots. The stone steams between them like a kettle.', q('Isolde', 'Hm. Satisfactory.')] }),
         f([45, 50, 1.1], [45, 50, 1.02], {
-          text: ['They walk back to camp. She reads him the page.', 'It takes the whole way back.'] }),
+          text: ['They walk back to camp, him squelching at every step.', 'She reads him page eleven, on his faults, from memory. It takes the whole way.'] }),
       ];
     } },
   { id: 'isolde_soft', hero: 'isolde', when: 'loyal', bonds: ['love'], title: 'The Stone, Shared', hint: 'Isolde, together and Loyal', thumb: A('isolde_soft'),
@@ -185,14 +186,14 @@ root.SCENES = [
       const f = (a, b, o) => at('isolde_soft', a, b, Object.assign({ fx: ['embers'], fxo: { density: .3 }, glow: [{ x: 50, y: 50, r: 12, c: '255,150,60', t: 1.6 }, { x: 83, y: 33, r: 7, c: '255,80,40', t: 2 }] }, o));
       return [
         f([50, 50, 1.05], [50, 50, 1.15], {
-          text: ['Isolde takes his branded hand and puts the stone in it.', 'Very carefully. Like a sample.'] }),
+          text: ['Isolde takes his branded hand and puts the stone in it.', 'Very carefully. Like a sample. She is wearing oven gloves, just in case.'] }),
         f([52, 50, 1.5], [52, 50, 1.58], { glow: [{ x: 50, y: 50, r: 14, c: '255,150,60', t: 1.3 }],
-          text: [q('Isolde', 'It doesn\'t burn you. Interesting.'), q('{name}', 'Is this an experiment?'), q('Isolde', 'Everything is an experiment. You are my longest running one.')] }),
+          text: [q('Isolde', 'It doesn\'t burn you. Interesting.'), q('{name}', 'Is this an experiment?'), q('Isolde', 'Everything is an experiment. You are my longest running one.'), 'The stone gets excited and sets fire to one of her gloves.'] }),
         f([82, 36, 1.5], [84, 34, 1.56], {
-          text: [q('{name}', 'And the results?'), q('Isolde', 'Inconclusive. Infuriating. I\'m extending the study indefinitely.')] }),
+          text: ['She puts it out in his tea. He was drinking that.', q('{name}', 'And the results?'), q('Isolde', 'Inconclusive. Infuriating. I\'m extending the study indefinitely.')] }),
         f([50, 50, 1.3], [50, 50, 1.2], {
-          text: [q('Isolde', 'That means I\'m keeping you, you absolute bloody idiot.')],
-          soft: [q('Isolde', 'That means I\'m keeping you, you absolute idiot.')] }),
+          text: [q('Isolde', 'That means I\'m keeping you, you absolute bloody idiot.'), q('Isolde', 'And you owe me a glove.')],
+          soft: [q('Isolde', 'That means I\'m keeping you, you absolute idiot.'), q('Isolde', 'And you owe me a glove.')] }),
       ];
     } },
 ];

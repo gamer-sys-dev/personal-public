@@ -507,7 +507,15 @@ function lineOk(l) {
   return neg ? !v : v;
 }
 const dynScenes = {};
+// Talk and romance lines may name companions for a gag; skip a line naming one who hasn't joined (or has left).
+const OPTIONAL_COMPANIONS = ['dace', 'aldric', 'hesk', 'morwen'];
+function castOk(l) {
+  const t = String(l[1] || '') + ' ' + String(l[3] || ''), gone = S.flags.gone || [];
+  return !OPTIONAL_COMPANIONS.some(id => (!S.roster.includes(id) || gone.includes(id)) && new RegExp('\\b' + D.HEROES[id].name + '\\b').test(t));
+}
+const TALKISH = /^(talk_|time|turn_|winback_|jealous_|breakup_|mend)/;
 function sceneLines(key) {
+  if (dynScenes[key] && TALKISH.test(key)) return voiced(dynScenes[key].filter(lineOk).filter(castOk));
   let L = dynScenes[key] || STX.STORY5[key] || D.STORY[key] || W.STORY2[key] || W.STORY3[key] || W.STORY4[key] || [];
   const add = leadHere() && window.LEAD_ADD && LEAD_ADD[key];
   if (add && L.length) L = (add.before || []).concat(L, add.after || []);
@@ -649,7 +657,7 @@ const choiceMet = need => need === 'isolde_bound' ? leadHere() && S.roster.inclu
   : need.startsWith('winfriend:') ? E.trust(S, need.slice(10)) >= E.BREAK_TRUST : true;
 function choiceScene(key, then) {
   const ch = STX.CHOICES[key], add = leadHere() && window.LEAD_ADD && LEAD_ADD[key];
-  const lines = voiced((add ? (add.before || []).concat(ch.lines, add.after || []) : ch.lines).filter(lineOk));
+  const lines = voiced((add ? (add.before || []).concat(ch.lines, add.after || []) : ch.lines).filter(lineOk).filter(l => !TALKISH.test(key) || castOk(l)));
   S.flags.seen[key] = true; save();
   ACT.storyPick = k => {
     const sure = String(k).endsWith('!'), c = ch.choices[parseInt(k, 10)];
