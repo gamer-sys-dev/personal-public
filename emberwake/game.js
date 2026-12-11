@@ -898,6 +898,7 @@ SCREENS.keep = () => {
       ${S.buildings.yard ? '<button data-a="yard">Training yard</button>' : ''}
       <button data-a="shop">${shopName}</button>
       <button data-a="forge">Bram's forge</button>
+      ${E.trialOpen(S) ? `<button data-a="trial" class="${(S.trial && S.trial.run) ? 'gold' : ''}">The Proving Stair${(S.trial && S.trial.run) ? ' ●' : ''}</button>` : ''}
       <button data-a="bag">Bag</button>
       ${leadHere() && window.SCENES ? '<button data-a="memories">Memories</button>' : ''}
       <button data-a="settings">Settings</button>
@@ -1396,6 +1397,73 @@ SCREENS.forge = () => {
     <p class="muted">His father's tools, cleaned and hung back up. Each level adds 15% to a piece's stats. Materials come from fights and foraging.</p>
     <p class="small">⚒ <b>Strike it</b> yourself: five blows while the iron cools, then the quench. Fine work hands back half the materials. A masterwork does that and tempers the piece, +5% to its stats (✦, up to three).</p>
     ${ultimateCard()}<div class="card">${mats}</div><div class="card list">${list}</div><button class="big" data-a="keep">Back</button>`;
+};
+
+// ---------- The Proving Stair ----------
+const TRIAL_MILE_TEXT = { 5: 'a Tome of Insight', 10: 'a piece of rolled gear and 3 Ember Shards', 15: 'a Tome and 3 Emberglass', 20: 'good gear, likely Epic', 25: 'two Tomes', 30: 'great gear', 40: 'great gear', 50: 'great gear' };
+SCREENS.trial = () => {
+  const T = E.trialState(S), R = T.run, bg = (window.ART_BG || {}).tower;
+  const next = E.TRIAL_MILES.find(f => !T.got[f]);
+  const miles = E.TRIAL_MILES.map(f => `<span class="pill ${T.got[f] ? 'good' : ''}">${T.got[f] ? '✓ ' : ''}${f}</span>`).join(' ');
+  let body;
+  if (R) {
+    const f = R.floor + 1, tw = R.twist && E.TRIAL_TWISTS[R.twist];
+    const bars = R.party.map(id => { const st = E.heroStats(S, id), x = R.hp[id] || { hp: st.maxHp, mp: st.maxMp }; return `<div class="spread small"><span>${esc(heroName(id))}</span><span class="${x.hp <= 0 ? 'bad' : ''}">${x.hp <= 0 ? 'Down' : x.hp + ' / ' + st.maxHp}</span></div><div class="bar ${x.hp < st.maxHp * .3 ? 'low' : ''}" style="margin:3px 0 6px"><i style="width:${pct(Math.max(0, x.hp), st.maxHp)}%"></i></div>`; }).join('');
+    const foes = R.specs.map(x => (x.name || D.ENEMIES[x.t].name) + (x.elite ? ' (elite)' : '') + (x.guard ? ' ⛨' : '')).join(', ');
+    body = `<div class="card"><div class="spread"><b class="serif" style="font-size:1.25rem;color:var(--gold)">Floor ${f}${f % 5 === 0 ? ' · a guardian' : ''}</b><span class="goldtxt">${R.bank} g banked</span></div>
+      ${R.landing ? '<p class="small up">A landing with a fire. Everyone got half their health back.</p>' : ''}
+      <p style="margin:8px 0 4px"><b>${tw ? tw.name : 'No twist'}</b>${tw ? `: <span class="muted">${tw.desc}</span>` : ''}</p>
+      <p class="small muted">Waiting: ${esc(foes)}, about level ${E.trialLevel(S, f)}.</p>
+      ${bars}
+      <p class="small" style="margin-top:8px">${R.fury > 1 ? `Fury ×${R.fury.toFixed(2)} · ` : ''}${R.ward < 1 ? `Ward ${Math.round((1 - R.ward) * 100)}% · ` : ''}Health carries from floor to floor. Boons are the only healing.</p>
+      <button class="primary big" data-a="trialGo">Climb to floor ${f}</button>
+      <button class="big" data-a="trialLeave">Leave with ${R.bank} gold</button>
+      <p class="small muted">Fall and you keep half of what's banked.</p></div>`;
+  } else {
+    body = `<div class="card"><p>Everyone heals before the first floor. After that, health carries up the stair and only the boons you pick heal you. Every fifth floor there's a landing with a fire, and a guardian. Each floor has a twist.</p>
+      <p class="small">Gold is banked as you climb: leave with all of it whenever you like, or fall and keep half. Experience and drops as normal. The first time you reach a marked floor it pays extra.</p>
+      <button class="primary big" data-a="trialStart">Start a climb with ${S.party.map(heroName).map(esc).join(', ')}</button></div>`;
+  }
+  return `<div class="topbar"><h1>The Proving Stair</h1><span class="goldtxt">${S.gold} g</span></div>
+    ${bg ? `<div class="cardart" style="background-image:url('${bg}');height:120px;border-radius:10px;margin-bottom:8px;background-size:cover;background-position:50% 40%"></div>` : ''}
+    <p class="muted">Under the keep there's a stair nobody remembers building. It goes down further than the hill is tall, and something waits on every landing. It's never the same twice.</p>
+    <div class="card"><div class="spread"><span>Best: <b style="color:var(--gold)">floor ${T.best || 0}</b></span><span class="small muted">${T.runs || 0} climb${T.runs === 1 ? '' : 's'}</span></div>
+      <div class="small" style="margin-top:6px">${miles}</div>${next ? `<div class="small muted" style="margin-top:4px">Floor ${next} first time: ${TRIAL_MILE_TEXT[next] || 'great gear'}.</div>` : ''}</div>
+    ${body}<button class="big" data-a="keep">Back</button>`;
+};
+ACT.trial = () => go('trial');
+ACT.trialStart = () => { E.trialStart(S); save(); render(); };
+ACT.trialLeave = () => { const n = E.trialLeave(S); save(); toast(`You climb back up with ${n} gold.`); render(); };
+ACT.trialGo = () => {
+  const R = S.trial && S.trial.run;
+  if (!R) return;
+  E.trialEnter(S);
+  if (!S.party.length) { toast('Nobody from that climb is here.'); return; }
+  const f = R.floor + 1;
+  startBattle(R.specs.map(x => Object.assign({}, x)), { area: 'tower', boss: true, story: true, bopts: E.trialOpts(S), custom: res => {
+    const out = E.trialAfter(S, res.won); save();
+    const lv = Object.keys(res.levels || {}).map(id => `${heroName(id)} reached level ${S.heroes[id].lvl}`);
+    if (!res.won) {
+      AU.play('sad');
+      go('trial');
+      overlay(`<div class="sheet" style="text-align:center"><h2>Fallen on floor ${f}</h2><p>The stair lets go of you. You wake at the bottom step, which is somehow the top.</p>
+        <p><span class="goldtxt">Kept ${out.kept} gold</span>${out.lost ? ` <span class="muted">(lost ${out.lost})</span>` : ''}</p><p>Best: floor ${S.trial.best}</p>${lv.map(x => `<p class="small up">${x}</p>`).join('')}
+        <button class="primary big" data-a="closeOv">Back</button></div>`, 'center');
+      return;
+    }
+    AU.play('victory');
+    const boons = E.trialBoonChoice(S);
+    go('trial');
+    overlay(`<div class="sheet" style="text-align:center"><h2>Floor ${out.floor} cleared</h2>
+      <p><span class="goldtxt">+${out.gold} gold banked</span>${out.newBest ? ' · <b style="color:var(--gold)">New best!</b>' : ''}</p>
+      ${out.got.length ? `<p style="color:var(--gold)"><b>First time on floor ${out.floor}:</b> ${out.got.map(esc).join(', ')}</p>` : ''}${lv.map(x => `<p class="small up">${x}</p>`).join('')}
+      <p class="muted small">Pick a boon for the climb.</p>
+      ${boons.map(k => `<button class="big trialboon" data-a="trialBoon" data-v="${k}"><b>${E.TRIAL_BOONS[k].name}</b><span class="small">${E.TRIAL_BOONS[k].desc}</span></button>`).join('')}</div>`, 'center');
+    ACT.trialBoon = k => {
+      E.trialBoon(S, k); E.trialNext(S); save(); closeOverlay(); render();
+      if (out.got.uid) { const g = E.gearOf(S, out.got.uid); if (g) equipPrompt(g); }
+    };
+  } });
 };
 
 SCREENS.bag = () => {
@@ -2507,7 +2575,7 @@ function startBattleNow(specs, c) {
   ctx = c;
   AU.play(c.arena ? 'arena' : (c.boss || c.story) ? 'boss' : 'battle');
   if (window.CINE) CINE.setMode('battle', true);
-  B = new E.Battle(S, specs, { boss: !!c.boss, autoItems: false, tameBonus: c.hunt ? 0.15 : 0, huntMult: c.huntMult || 1, allies: c.allies, area: c.area });
+  B = new E.Battle(S, specs, Object.assign({ boss: !!c.boss, autoItems: false, tameBonus: c.hunt ? 0.15 : 0, huntMult: c.huntMult || 1, allies: c.allies, area: c.area }, c.bopts || {}));
   const bgKey = (E.area(c.area) || {}).bg || c.area;
   const bg = BG[bgKey] || BG.thornwood;
   const ABG = window.ART_BG || {}, artBg = ABG[c.area] || ABG[bgKey];

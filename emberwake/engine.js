@@ -656,6 +656,156 @@ E.openStrongbox = function (S, id, clean, rng) {
   S.picked = (S.picked || 0) + 1;
   return { got: out, gearUid: g && g.uid };
 };
+// ---------- The Proving Stair: endless floors, a twist on each, a boon between ----------
+// Opens after chapter one. Health carries from floor to floor; boons are the only healing. Gold is banked as you climb:
+// leave and keep it all, fall and keep half. First time to each milestone floor pays extra.
+E.TRIAL_TWISTS = {
+  swift: { name: 'Quickened', desc: 'They move half again as fast.' },
+  elite: { name: 'Champions', desc: 'Every one of them is an elite.' },
+  horde: { name: 'The Crowd', desc: 'Two more of them than you\'d like.' },
+  giant: { name: 'Giant', desc: 'One of them is enormous: twice the health and a harder hit.' },
+  glass: { name: 'Glass', desc: 'They hit like hammers and break like glass.' },
+  shield: { name: 'Shieldwall', desc: 'A shield-bearer guards the rest.' },
+  weary: { name: 'Weary', desc: 'Your party starts this floor at most three quarters of their health.' },
+  still: { name: 'The Still', desc: 'The cold goes for whoever heals.' },
+  blood: { name: 'Blood Moon', desc: 'Everyone, both sides, hits a third harder.' },
+};
+E.TRIAL_BOONS = {
+  mend: { name: 'Mend', desc: 'Everyone gets back 40% health and magic.' },
+  raise: { name: 'Second Wind', desc: 'The fallen stand up at half health.' },
+  fury: { name: 'Fury', desc: '+10% damage for the rest of the climb.' },
+  ward: { name: 'Ward', desc: '8% less damage taken for the rest of the climb.' },
+  purse: { name: 'Purse', desc: 'Half this floor\'s gold again, banked.' },
+  surge: { name: 'Kindling', desc: 'Ember Surge +50.' },
+  satchel: { name: 'Satchel', desc: 'Two Hi-Potions.' },
+};
+E.TRIAL_MILES = [5, 10, 15, 20, 25, 30, 40, 50];
+E.trialOpen = S => E.ch1Done(S);
+E.trialState = S => (S.trial = S.trial || { best: 0, got: {}, runs: 0, run: null });
+E.trialGold = (S, floor) => Math.round((20 + 4 * E.partyLevel(S)) * (1 + floor * 0.15));
+E.trialLevel = (S, floor) => E.partyLevel(S) - 2 + Math.ceil(floor * 0.5);
+E.trialPool = S => {
+  const pool = [], bosses = [];
+  for (const a of D.AREAS) if (S.areas[a.id] && S.areas[a.id].cleared) { pool.push(...a.pool); bosses.push(a.boss[0].t); }
+  return { pool: pool.length ? pool : D.AREAS[0].pool, bosses };
+};
+E.trialStart = function (S) {
+  const T = E.trialState(S);
+  E.healParty(S);
+  T.run = { floor: 0, bank: 0, fury: 1, ward: 1, party: S.party.slice(), hp: {}, twist: null, seed: Math.floor(Math.random() * 1e9) };
+  T.runs = (T.runs || 0) + 1;
+  for (const id of S.party) T.run.hp[id] = { hp: S.heroes[id].hp, mp: S.heroes[id].mp };
+  E.trialNext(S);
+  return T.run;
+};
+// Rolls the next floor: its foes and its twist (seeded per floor so leaving and coming back shows the same one).
+E.trialNext = function (S, rng) {
+  const R = E.trialState(S).run, f = R.floor + 1;
+  let seed = (R.seed + f * 7919) % 2147483647;
+  rng = rng || (() => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; });
+  const keys = Object.keys(E.TRIAL_TWISTS), twist = f === 1 ? null : keys[Math.floor(rng() * keys.length)];
+  const L = E.trialLevel(S, f), { pool, bosses } = E.trialPool(S), specs = [];
+  if (f % 5 === 0 && bosses.length) {
+    specs.push({ t: bosses[Math.floor(rng() * bosses.length)], lvl: L, boss: true, hpx: 0.85 });
+    specs.push({ t: pool[Math.floor(rng() * pool.length)], lvl: L - 1 });
+  } else {
+    const n = 2 + (rng() < 0.5 ? 1 : 0) + (f >= 8 ? 1 : 0);
+    for (let i = 0; i < n; i++) specs.push({ t: pool[Math.floor(rng() * pool.length)], lvl: L + (rng() < 0.3 ? 1 : 0) });
+    if (f >= 4 && rng() < 0.3) specs[0].elite = Object.keys(D.ELITES)[Math.floor(rng() * Object.keys(D.ELITES).length)];
+  }
+  const ek = Object.keys(D.ELITES);
+  if (twist === 'swift') for (const x of specs) x.spd = 1.5;
+  if (twist === 'elite') for (const x of specs) if (!x.boss) x.elite = ek[Math.floor(rng() * ek.length)];
+  if (twist === 'horde') for (let i = 0; i < 2 && specs.length < 5; i++) specs.push({ t: pool[Math.floor(rng() * pool.length)], lvl: L - 1 });
+  if (twist === 'giant') { const x = specs.find(s => !s.boss) || specs[0]; x.hpx = (x.hpx || 1) * 2; x.pow = (x.pow || 1) * 1.2; x.name = 'Giant ' + D.ENEMIES[x.t].name; }
+  if (twist === 'glass') for (const x of specs) { x.hpx = (x.hpx || 1) * 0.6; x.pow = (x.pow || 1) * 1.45; }
+  if (twist === 'shield') { const x = specs.find(s => !s.boss && !s.elite); if (x) x.guard = true; else specs.push({ t: pool[0], lvl: L, guard: true }); }
+  R.specs = specs; R.twist = twist;
+  // a landing with a fire before every fifth floor: half your health back, once
+  R.landing = f % 5 === 0 && R.landed !== f;
+  if (R.landing) {
+    R.landed = f;
+    for (const id of R.party) { const st = E.heroStats(S, id), x = R.hp[id]; if (x) { x.hp = Math.min(st.maxHp, x.hp + Math.round(st.maxHp * 0.5)); x.mp = Math.min(st.maxMp, x.mp + Math.round(st.maxMp * 0.5)); } }
+  }
+  return R;
+};
+// Battle options for this floor: the run's fury and ward, and the twist's rules.
+E.trialOpts = function (S) {
+  const R = E.trialState(S).run, o = { dmgMult: R.fury, takeMult: R.ward, reads: true };
+  if (R.twist === 'blood') { o.dmgMult *= 1.33; o.takeMult *= 1.33; }
+  if (R.twist === 'still') o.tier = 2;
+  return o;
+};
+// Before a floor: put the run's health back on the party (the world outside keeps its own).
+E.trialEnter = function (S) {
+  const R = E.trialState(S).run;
+  S.party = R.party.filter(id => S.roster.includes(id) && !(S.flags.gone || []).includes(id));
+  for (const id of S.party) {
+    const st = E.heroStats(S, id), x = R.hp[id] || { hp: st.maxHp, mp: st.maxMp };
+    S.heroes[id].hp = Math.min(st.maxHp, x.hp); S.heroes[id].mp = Math.min(st.maxMp, x.mp);
+    if (R.twist === 'weary') S.heroes[id].hp = Math.min(S.heroes[id].hp, Math.round(st.maxHp * 0.75));
+  }
+};
+// After a floor: record health, then heal the party for the world outside.
+E.trialAfter = function (S, won) {
+  const T = E.trialState(S), R = T.run, out = { floor: R.floor + 1, got: [] };
+  if (!won) {
+    const keep = Math.floor(R.bank / 2);
+    S.gold += keep; out.kept = keep; out.lost = R.bank - keep; out.best = T.best;
+    T.run = null; E.healParty(S);
+    return out;
+  }
+  R.floor++;
+  for (const id of S.party) R.hp[id] = { hp: S.heroes[id].hp, mp: S.heroes[id].mp };
+  const gold = E.trialGold(S, R.floor); R.bank += gold; out.gold = gold;
+  if (R.floor > T.best) { T.best = R.floor; out.newBest = true; }
+  if (E.TRIAL_MILES.includes(R.floor) && !T.got[R.floor]) { T.got[R.floor] = true; out.got = E.trialMilestone(S, R.floor); }
+  E.healParty(S);
+  return out;
+};
+E.trialMilestone = function (S, f) {
+  const got = [], L = E.partyLevel(S), tome = n => { for (const h of S.roster) S.heroes[h].points += n; got.push(n > 1 ? n + ' Tomes of Insight' : 'a Tome of Insight'); };
+  const roll = luck => { const g = E.rollLoot(S, L + 2, luck); if (g) { got.push(E.gearName(g)); got.uid = g.uid; } };
+  if (f === 5) tome(1);
+  else if (f === 10) { roll(0.35); S.mats.shard = (S.mats.shard || 0) + 3; got.push('3 Ember Shards'); }
+  else if (f === 15) { tome(1); S.mats.emberglass = (S.mats.emberglass || 0) + 3; got.push('3 Emberglass'); }
+  else if (f === 20) roll(0.6);
+  else if (f === 25) tome(2);
+  else roll(0.9);
+  return got;
+};
+E.trialLeave = function (S) {
+  const T = E.trialState(S), R = T.run;
+  if (!R) return 0;
+  S.gold += R.bank; T.run = null;
+  return R.bank;
+};
+// Three boons to choose from after a win. Second Wind only if someone is down.
+E.trialBoonChoice = function (S, rng) {
+  rng = rng || Math.random;
+  const R = E.trialState(S).run;
+  let keys = Object.keys(E.TRIAL_BOONS).filter(k => k !== 'raise' || R.party.some(id => R.hp[id] && R.hp[id].hp <= 0));
+  if (!S.surgeTier) keys = keys.filter(k => k !== 'surge');
+  const out = [];
+  if (keys.includes('raise')) { out.push('raise'); keys = keys.filter(k => k !== 'raise'); }
+  while (out.length < 3 && keys.length) out.push(keys.splice(Math.floor(rng() * keys.length), 1)[0]);
+  return out;
+};
+E.trialBoon = function (S, k) {
+  const R = E.trialState(S).run;
+  if (!R) return;
+  for (const id of R.party) {
+    const st = E.heroStats(S, id), x = R.hp[id] || (R.hp[id] = { hp: st.maxHp, mp: st.maxMp });
+    if (k === 'mend' && x.hp > 0) { x.hp = Math.min(st.maxHp, x.hp + Math.round(st.maxHp * 0.4)); x.mp = Math.min(st.maxMp, x.mp + Math.round(st.maxMp * 0.4)); }
+    if (k === 'raise' && x.hp <= 0) x.hp = Math.round(st.maxHp * 0.5);
+  }
+  if (k === 'fury') R.fury = +(R.fury * 1.1).toFixed(3);
+  if (k === 'ward') R.ward = Math.max(0.5, +(R.ward * 0.92).toFixed(3));
+  if (k === 'purse') R.bank += Math.round(E.trialGold(S, R.floor) / 2);
+  if (k === 'surge') S.surge = Math.min(100, (S.surge || 0) + 50);
+  if (k === 'satchel') S.bag.hi_potion = (S.bag.hi_potion || 0) + 2;
+  R.boons = (R.boons || []).concat(k);
+};
 E.sellPrice = g => Math.floor(D.GEAR[g.id].price * 0.4 * (1 + 0.3 * g.plus));
 
 // ---------- Buildings and training ----------
@@ -995,8 +1145,8 @@ class Battle {
     opts = opts || {};
     this.S = S; this.boss = !!opts.boss; this.rng = opts.rng || Math.random; this.opts = opts;
     // Enemies get cannier as the game goes on: they gang up on the weak, read repeated moves, and the cold goes for healers.
-    this.tier = opts.area ? E.tierOf(opts.area) : 0; this.hard = E.hard(S) && !opts.allies;
-    this.reads = this.tier >= 1 || this.hard;
+    this.tier = opts.tier != null ? opts.tier : opts.area ? E.tierOf(opts.area) : 0; this.hard = E.hard(S) && !opts.allies;
+    this.reads = this.tier >= 1 || this.hard || !!opts.reads;
     this.heroes = S.party.map((id, i) => this.makeHero(id, i));
     const c = E.creatureOf(S, S.companion);
     if (c && c.hp > 0) this.heroes.push(this.makeCreature(c));
@@ -1026,6 +1176,7 @@ class Battle {
     const tpl = D.ENEMIES[t], st = enemyStats(tpl, lvl);
     if (o.hpx) st.maxHp = Math.round(st.maxHp * o.hpx);
     if (o.pow) { st.str *= o.pow; st.mag *= o.pow; }
+    if (o.spd) st.spd *= o.spd;
     if (this.hard && !o.horde) { st.maxHp = Math.round(st.maxHp * 1.15); st.str *= 1.08; st.mag *= 1.08; }
     let name = o.name || tpl.name;
     if (o.guard) { st.maxHp = Math.round(st.maxHp * 1.5); st.def *= 1.3; }
@@ -1182,6 +1333,8 @@ class Battle {
     if (a.horde) n *= Math.max(0.35, a.hp / a.maxHp);
     const sh = t.side === 'e' ? this.shield(t) : 1;
     n *= sh;
+    if (a.side === 'h' && this.opts.dmgMult) n *= this.opts.dmgMult;
+    if (t.side === 'h' && a.side === 'e' && this.opts.takeMult) n *= this.opts.takeMult;
     return { n: Math.max(1, Math.round(n)), crit, weak: el > 1, resist: el < 1 || sh < 1 };
   }
   expect(a, t, sk, mult) {

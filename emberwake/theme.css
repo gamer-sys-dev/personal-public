@@ -360,3 +360,6 @@ button[data-a=storyPick], button[data-a=storyBack] { font-family:'Alegreya', Geo
 .mini-turn.on { background:linear-gradient(#ffb04a,#c86a1c); color:#1a0c04; box-shadow:0 0 24px rgba(255,170,60,.6); }
 .mini-say { display:flex; gap:10px; align-items:center; }
 .mini-say img { width:52px; height:52px; border-radius:50%; object-fit:cover; object-position:50% 20%; border:2px solid rgba(255,200,120,.5); flex:none; }
+/* The Proving Stair boons */
+.trialboon { display:flex; flex-direction:column; gap:2px; font-family:var(--body) !important; text-transform:none !important; letter-spacing:0 !important; }
+.trialboon b { font-family:var(--display); color:var(--gold); text-transform:uppercase; letter-spacing:.06em; }
