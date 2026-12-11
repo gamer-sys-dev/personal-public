@@ -318,7 +318,7 @@ button.evobtn .small { font-family:'Alegreya', Georgia, serif; text-transform:no
 .camprow .grow { flex:1; min-width:0; }
 .camprow button { flex:0 0 auto; white-space:nowrap; }
 /* Story and camp answers read as speech, not headings */
-button[data-a=storyPick] { font-family:'Alegreya', Georgia, serif; text-transform:none; letter-spacing:0; font-size:1.02rem; font-weight:400; line-height:1.35; white-space:normal; }
+button[data-a=storyPick], button[data-a=storyBack] { font-family:'Alegreya', Georgia, serif; text-transform:none; letter-spacing:0; font-size:1.02rem; font-weight:400; line-height:1.35; white-space:normal; }
 .camprow .col { display:flex; flex-direction:column; gap:5px; align-items:stretch; }
 /* Memories: relationship scenes once seen */
 .memgrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
@@ -330,3 +330,9 @@ button[data-a=storyPick] { font-family:'Alegreya', Georgia, serif; text-transfor
 .mem.locked { border-color:#3a3024; }
 .mem.locked .sil { position:absolute; inset:-10px; background-size:cover; background-position:center; filter:brightness(.12) blur(7px) grayscale(1); }
 .mem.locked span b { color:#8a7b62; }
+/* choice extras: what it leans towards, and what it could cost */
+.vn-choices .csub { display:block; font-size:.78em; opacity:.75; margin-top:3px; font-style:italic; }
+.vn-choices .crisk { display:block; font-size:.78em; color:#ff9f80; margin-top:4px; }
+.vn-choices .riskbox { border:1px solid rgba(255,140,100,.55); background:rgba(60,14,8,.75); border-radius:8px; padding:10px 12px; color:#ffd9c9; }
+.vn-choices .riskbox b { color:#ff9f80; display:block; margin-bottom:4px; }
+.vn-choices .riskbox p { margin:4px 0; font-size:.92em; }

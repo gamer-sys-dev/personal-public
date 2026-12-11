@@ -143,7 +143,9 @@ function campSheet(healed) {
       // there's always something to do together: time spent builds trust a little (up to 85), once a rest
       btn = `<button class="sm" data-a="campTime" data-v="${id}">Spend time</button>`;
     }
-    else { state = '<b style="color:var(--gold)">Wants to talk.</b> ' + esc(nt.title || ''); btn = `<button class="sm gold" data-a="campTalk" data-v="${id}">Sit with ${esc(heroName(id))}</button>`; }
+    else { state = '<b style="color:var(--gold)">Wants to talk.</b> ' + esc(nt.title || ''); btn = `<button class="sm gold" data-a="campTalk" data-v="${id}">Sit with ${esc(heroName(id))}</button><button class="sm" data-a="campTime" data-v="${id}">Spend time</button>`; }
+    const turn = inParty && !E.refuses(S, id) && E.turnReady(S, id);
+    if (turn) { state += ' <span style="color:var(--gold)">Something is shifting between you.</span>'; btn = `<button class="sm gold" data-a="campTurn" data-v="${id}">&#10022; Turning point</button>` + btn; }
     const mo = inParty && !E.refuses(S, id) && memReady(id).length ? `<button class="sm gold" data-a="campMoment" data-v="${id}">&#10022; A moment</button>` : '';
     return `<div class="camprow ${inParty ? '' : 'away'}">${img(D.HEROES[id].sprite, 3)}<div class="grow"><div class="spread"><b>${esc(heroName(id))}</b><span class="small muted">${lv}</span></div><div class="small muted">${state}</div></div><div class="col">${mo}${btn}</div></div>`;
   };
@@ -279,30 +281,106 @@ const TIME_TOGETHER = {
     'She admits she was lonely in the fen. Then denies saying it. Then says it again, more quietly.',
     'They watch the marsh lights from the bank. Morwen says they\'re just gas. She still makes a wish on one.'],
 };
+// Spend time is a choice: keep them company (towards family), flirt (towards love) or needle them (towards rivals).
+// Each pushes the bond's lean by 2; trust from company still stops at 85. Once per hero per rest.
+const LEAN_WORD = { kin: 'family', love: 'love', rival: 'rivalry' };
 ACT.campTime = id => {
-  S.talked = S.talked || {}; S.talked[id] = true;
+  const nm = heroName(id), b = E.bond(S, id), before = E.trust(S, id);
   S.timeIx = S.timeIx || {};
-  // Once they're together, their own moments in the two voices (TIME_LOVE in talks.js) take over.
-  const love = E.bond(S, id) === 'love' && window.TIME_LOVE && TIME_LOVE[id], key = love ? id + '_love' : id;
-  const pool = love || TIME_TOGETHER[id] || ['They sit together a while.'], i = S.timeIx[key] || 0, line = pool[i % pool.length];
-  S.timeIx[key] = i + 1;
-  const before = E.trust(S, id), lvBefore = E.trustLevel(S, id);
-  if (before < 85) E.addTrust(S, { [id]: Math.min(4, 85 - before) }); save();
-  const after = E.trust(S, id), lvAfter = E.trustLevel(S, id), nm = heroName(id);
-  let next = '';
+  const take = (pool, key) => { const i = S.timeIx[key] || 0; return { line: pool[i % pool.length], bump: () => { S.timeIx[key] = i + 1; } }; };
+  const love = b === 'love' && window.TIME_LOVE && TIME_LOVE[id];
+  const gain = before < 85 ? Math.min(4, 85 - before) : 0;
+  const opts = [{ label: love ? 'Be together' : 'Keep them company', sub: (gain ? 'Builds trust. ' : '') + (love ? 'Keeps you close.' : 'Leans towards family.'),
+    tone: love ? null : 'warm', lean: [love ? 'love' : 'kin', 2], trust: gain ? { [id]: gain } : null, pick: take(love || TIME_TOGETHER[id] || ['They sit together a while.'], love ? id + '_love' : id) }];
+  if (E.ROMANCE.includes(id) && b !== 'love' && window.FLIRT && FLIRT[id])
+    opts.push({ label: 'Flirt', sub: 'Sparks something. Leans towards love.', tone: 'charm', lean: ['love', 2], spark: { [id]: 1 }, trust: { [id]: 2 }, pick: take(FLIRT[id], id + '_flirt') });
+  if (window.NEEDLE && NEEDLE[id])
+    opts.push({ label: 'Needle them', sub: b === 'rival' ? 'Rivals thrive on it. A little trust.' : 'Costs a little trust. Leans towards rivalry.', tone: 'blunt', lean: ['rival', 2],
+      trust: { [id]: b === 'rival' ? 2 : -3 }, pick: take(NEEDLE[id], id + '_needle') });
+  const key = 'timepick_' + id;
+  STX.CHOICES[key] = { lines: [['', `${nm} has a little time.`]], prompt: 'How does {name} spend it?', choices: opts.map((o, i) => ({
+    label: o.label, sub: o.sub, tone: o.tone, lean: o.lean, trust: o.trust, spark: o.spark, bondHero: id, scene: key + '_r' + i,
+    onPick: () => {
+      o.pick.bump(); S.talked = S.talked || {}; S.talked[id] = true;
+      const ln = o.pick.line;
+      dynScenes[key + '_r' + i] = (Array.isArray(ln) ? ln : [['', ln]]).concat([['', '✦ ' + timeNote(id, before)]]);
+    } })) };
+  closeOverlay();
+  scene(key, () => { render(); campSheet(null); });
+};
+function timeNote(id, before) {
+  const nm = heroName(id), after = E.trust(S, id), b = E.bond(S, id);
+  let t = after === before ? `Trust with ${nm} is ${after}.` : `Trust with ${nm}: ${before} to ${after}${E.trustLevel(S, id) !== E.trustLevel(Object.assign({}, S, { trust: Object.assign({}, S.trust, { [id]: before }) }), id) ? ' (now ' + E.trustLevel(S, id) + ')' : ''}.`;
+  if (E.turnReady(S, id)) t += ' Something is shifting between them. A turning point is waiting at camp.';
+  else if (b) {
+    const l = E.lean(S, id), k = ['kin', 'love', 'rival'].filter(x => x !== b).sort((x, y) => l[y] - l[x])[0];
+    if (l[k] > 0) t += ` The bond leans towards ${LEAN_WORD[k]}: ${l[k]} of ${Math.max(E.TURN_AT, l[b] + E.TURN_GAP)} to turn it.`;
+  }
   const nt = E.nextTalk(S, id);
   if (nt && nt.locked) {
     const n = nt.talk.need || {};
-    if (n.area && !(S.areas[n.area] && S.areas[n.area].cleared)) next = ` ${nm}'s next talk comes later in the story.`;
-    else if (n.trust != null && after < n.trust) next = ` ${nm}'s next talk needs ${n.trust} (${n.trust - after} to go).`;
-  } else if (nt && !nt.locked) next = ` ${nm} has something to say now.`;
-  if (!next && D.BONDS[id] && after < E.BOND_TRUST) next = ` Their bond art opens at ${E.BOND_TRUST}.`;
-  const tl = after === before ? '✦ Trust with ' + nm + ' is ' + after + '. Time together won\'t raise it further; talks and choices still can.' + next
-    : '✦ Trust with ' + nm + ': ' + before + ' to ' + after + (lvAfter !== lvBefore ? ' (now ' + lvAfter + ')' : '') + '.' + next;
-  dynScenes['time_' + id] = (Array.isArray(line) ? line : [['', line]]).concat([['', tl]]);
-  closeOverlay();
-  scene('time_' + id, () => { render(); campSheet(null); });
+    if (n.area && !(S.areas[n.area] && S.areas[n.area].cleared)) t += ` ${nm}'s next talk comes later in the story.`;
+    else if (n.trust != null && after < n.trust) t += ` ${nm}'s next talk needs ${n.trust} (${n.trust - after} to go).`;
+  } else if (nt && !nt.locked && !(S.flags.seen || {})['talk_' + nt.id]) t += ` ${nm} has something to say.`;
+  return t;
+}
+// A turning point: the bond has leaned far enough another way. One scene, and it changes, or he lets it pass.
+const TURN_OPEN = {
+  love: (nm, b) => `Something has been building between ${nm} and {name} for a while. Tonight neither of them pretends it isn't there.`,
+  kin: (nm, b) => b === 'love' ? `${nm} has been quieter with {name} lately. Not colder. Steadier.` : `${nm} has stopped sparring with {name} for the sake of it. Something sturdier is under it now.`,
+  rival: (nm, b) => b === 'love' ? `It starts as a row about nothing. It isn't about nothing.` : `${nm} has had enough of easy. Every word between them has an edge lately.`,
 };
+const TURN_NARR = {
+  love: b => 'They stop pretending.',
+  kin: b => b === 'love' ? 'It doesn\'t end badly. It turns into something steadier.' : 'What\'s left is solid.',
+  rival: b => b === 'love' ? 'It ends with raised voices, and something hard and bright takes its place.' : 'The easy part goes out of it. Something sharper takes its place.',
+};
+const TURN_LABEL = { love: 'Let it happen', kin: 'Let it become family', rival: 'Let it become a rivalry' };
+ACT.campTurn = id => {
+  const k = E.turnReady(S, id); if (!k) return;
+  const b = E.bond(S, id), nm = heroName(id), say = (window.TURN_SAY && TURN_SAY[id] && TURN_SAY[id][k]) || [];
+  const key = 'turn_' + id;
+  dynScenes[key + '_r0'] = [['', TURN_NARR[k](b)]].concat(say[0] ? [[id, say[0], null, say[1]]] : []);
+  dynScenes[key + '_r1'] = [['', `${nm} waits a moment longer, then lets it go. For now.`], ['', '✦ Nothing changes. The pull eases off, but it can build again.']];
+  STX.CHOICES[key] = { lines: [['', TURN_OPEN[k](nm, b)]], prompt: 'What does {name} do?', choices: [
+    { label: TURN_LABEL[k], sub: `${BOND_WORD[b]} becomes ${BOND_WORD[k].toLowerCase()}.`, bond: k, turn: true, bondHero: id, scene: key + '_r0' },
+    { label: 'Leave things as they are', sub: `Stay ${BOND_WORD[b].toLowerCase()}.`, scene: key + '_r1', onPick: () => { const l = E.lean(S, id); l[k] = Math.max(0, l[b]); S.lean[id] = l; } }] };
+  closeOverlay();
+  scene(key, () => {
+    const sc = memReady(id)[0];
+    if (sc) playMemory(sc, () => { render(); campSheet(null); }); else { render(); campSheet(null); }
+  });
+};
+// What a choice could cost with others, shown on the button and asked before it lands.
+function choiceRisks(c) {
+  if (!S || !leadHere() || !c) return [];
+  const out = [], pt = E.partner(S), nm = heroName;
+  if (pt && c.spark && Object.keys(c.spark).some(k => k !== pt && c.spark[k] > 0)) {
+    const n = ((S.strikes || {})[pt] || 0) + 1;
+    out.push(n >= E.STRIKES ? `${nm(pt)} will see this. She's let it go twice. This time she'll end it.` : `${nm(pt)} will see this. Trust with her falls, strike ${n} of ${E.STRIKES}.`);
+  }
+  if (c.trust) for (const id in c.trust) {
+    const d = c.trust[id]; if (d >= 0 || !S.roster.includes(id)) continue;
+    const now = E.trust(S, id), after = now + d, b = E.bond(S, id);
+    if ((b === 'kin' || b === 'love') && after < E.BREAK_TRUST) out.push(b === 'love' ? `This could end things with ${nm(id)}.` : `This could break your bond with ${nm(id)}.`);
+    else if (after <= E.REFUSE && now > E.REFUSE) out.push(`${nm(id)} would refuse to fight beside you.`);
+  }
+  if (c.bond && c.bondHero) {
+    const cur = E.bond(S, c.bondHero);
+    if (c.bond === 'love') {
+      if (pt && pt !== c.bondHero) out.push(`This ends things with ${nm(pt)}.`);
+      const hope = E.ROMANCE.filter(o => o !== c.bondHero && o !== pt && S.roster.includes(o) && ((S.spark || {})[o] || 0) >= 3);
+      if (hope.length) out.push(`${hope.map(nm).join(' and ')} ${hope.length > 1 ? 'have' : 'has'} hoped for more. It will hurt.`);
+    } else if (cur === 'love') out.push(`This ends things romantically with ${nm(c.bondHero)}.`);
+  }
+  return out;
+}
+const riskLine = c => { const r = choiceRisks(c); return r.length ? `<span class="crisk">&#9888; ${esc(r.join(' '))}</span>` : ''; };
+function riskPanel(k, risks) {
+  const box = document.querySelector('.vn-choices'); if (!box) return;
+  box.innerHTML = `<div class="riskbox"><b>This could cost you.</b>${risks.map(r => `<p>${esc(r)}</p>`).join('')}</div>
+    <button class="big" data-a="storyPick" data-v="${k}!">Go ahead</button><button class="big" data-a="storyBack">Think again</button>`;
+}
 // At a camp with nothing else to say, someone who's come round to him says so.
 function leadCampTalk() {
   if (!leadHere() || !window.LEAD_CAMP) return;
@@ -315,6 +393,8 @@ function leadCampTalk() {
 // Anyone pushed too far stops fighting beside him until he makes it right.
 function checkRefusals() {
   if (!S || !leadHere()) return;
+  for (const [id, b] of E.breakCheck(S)) setTimeout(() => toast(`<b>${b === 'love' ? 'It\'s over between ' + heroName(id) + ' and ' + esc(leadName()) : 'The bond with ' + heroName(id) + ' is broken'}.</b> Trust fell below ${E.BREAK_TRUST}.`, 4200), 1200);
+  save();
   const out = E.enforceRefusals(S);
   for (const id of out) setTimeout(() => toast(`<b>${heroName(id)} won't fight beside ${esc(leadName())} any more.</b> Make it right from the keep.`, 4200), 1800);
 }
@@ -502,12 +582,13 @@ function vn(lines, then, choice) {
     textEl.className = 'vn-text narr'; textEl.textContent = nameIn(choice.prompt);
     const box = document.createElement('div'); box.className = 'vn-choices';
     box.innerHTML = choice.choices.map((c, k) => c.need && !choiceMet(c.need) ? (c.locked && leadHere() ? `<button class="big" disabled>${esc(nameIn(c.label))}<span class="small" style="display:block;opacity:.8">${esc(nameIn(c.locked || ''))}</span></button>` : '')
-      : `<button class="big" data-a="storyPick" data-v="${k}">${esc(nameIn(c.label))}</button>`).join('');
+      : `<button class="big" data-a="storyPick" data-v="${k}">${esc(nameIn(c.label))}${c.sub ? `<span class="csub">${esc(nameIn(c.sub))}</span>` : ''}${riskLine(c)}</button>`).join('');
     // a tap meant to finish the last line must never land on a choice
     box.style.pointerEvents = 'none'; box.style.opacity = '.4'; box.style.transition = 'opacity .3s';
     setTimeout(() => { box.style.pointerEvents = ''; box.style.opacity = ''; }, 700);
     o.querySelector('.vn-box').appendChild(box);
   };
+  ACT.storyBack = () => { const b = o.querySelector('.vn-choices'); if (b) b.remove(); if (choice) showChoices(); };
   const show = () => {
     if (i >= lines.length) { clearInterval(typing); if (choice) { showChoices(); return; } closeOverlay(); then && then(); return; }
     const [who, text] = lines[i], hero = speaker(who);
@@ -537,31 +618,39 @@ function choiceScene(key, then) {
   const lines = voiced((add ? (add.before || []).concat(ch.lines, add.after || []) : ch.lines).filter(lineOk));
   S.flags.seen[key] = true; save();
   ACT.storyPick = k => {
-    const c = ch.choices[+k];
+    const sure = String(k).endsWith('!'), c = ch.choices[parseInt(k, 10)];
+    // anything that could cost him with someone asks first
+    const risks = sure ? [] : choiceRisks(c);
+    if (risks.length) { riskPanel(parseInt(k, 10), risks); return; }
     closeOverlay();
     Object.assign(S.flags, c.flags || {});
     if (c.trust) { E.addTrust(S, c.trust); trustToast(c.trust); }
     if (c.spark) { S.spark = S.spark || {}; for (const k in c.spark) S.spark[k] = (S.spark[k] || 0) + c.spark[k]; }
     if (c.tone) { S.manner = S.manner || {}; S.manner[c.tone] = (S.manner[c.tone] || 0) + 1; }
+    // every answer leans the bond with the one he's talking to: warm towards family, charm towards love, blunt towards rivals
+    const lk = c.lean ? c.lean[0] : E.LEAN_TONE[c.tone];
+    if (c.bondHero && lk && !c.bond) E.addLean(S, c.bondHero, lk, c.lean ? c.lean[1] : 1);
     // someone he's with notices him flirting with someone else
     const pt = E.partner(S);
     // (a short exchange with her afterwards, JEALOUSY in talks.js, taken in turn; a toast if there's none)
     let jealous = null;
     if (pt && c.spark && Object.keys(c.spark).some(k => k !== pt && c.spark[k] > 0)) {
       E.addTrust(S, { [pt]: -6 });
+      const ended = E.strike(S, pt), left = ended ? ` That's the third time. ${heroName(pt)} ends it.` : ` Strike ${S.strikes[pt]} of ${E.STRIKES}.`;
       const js = window.JEALOUSY && JEALOUSY[pt], gone = S.flags.gone || [];
       if (js && S.roster.includes(pt) && !gone.includes(pt)) {
         S.jealIx = S.jealIx || {}; const n = S.jealIx[pt] || 0; S.jealIx[pt] = n + 1;
-        dynScenes['jealous_' + pt] = js[n % js.length].concat([['', `✦ ${heroName(pt)} noticed. Trust with her falls by 6.`]]);
+        dynScenes['jealous_' + pt] = js[n % js.length].concat([['', `✦ ${heroName(pt)} noticed. Trust with her falls by 6.${left}`]]);
         jealous = 'jealous_' + pt;
-      } else setTimeout(() => toast(`${heroName(pt)} noticed. She's not pleased.`, 2800), 1400);
+      } else setTimeout(() => toast(`${heroName(pt)} noticed. She's not pleased.${left}`, 3200), 1400);
     }
     if (c.bond && c.bondHero) {
-      const hurt = E.setBond(S, c.bondHero, c.bond);
+      const hurt = c.turn ? E.turnBond(S, c.bondHero, c.bond) : E.setBond(S, c.bondHero, c.bond);
       const word = { kin: 'family', love: 'together', rival: 'rivals' }[c.bond];
       setTimeout(() => toast(`${heroName(c.bondHero)} and ${esc(leadName())}: <b>${word}</b>.${hurt.length ? ' ' + hurt.map(heroName).join(' and ') + (hurt.length > 1 ? ' are' : ' is') + ' hurt by it.' : ''}`, 3600), 600);
     }
-    save();
+    if (c.onPick) c.onPick();
+    save(); setTimeout(checkRefusals, 50);
     const fin = jealous ? () => scene(jealous, then) : then;
     const after = () => { save(); if (c.scene) scene(c.scene, fin); else if (fin) fin(); };
     if (c.act) STORY_ACTS[c.act](after, then); else after();

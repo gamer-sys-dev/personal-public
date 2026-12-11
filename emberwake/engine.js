@@ -49,10 +49,56 @@ E.SPARK_LOVE = 5;
 E.canLove = (S, id) => E.ROMANCE.includes(id) && ((S.spark || {})[id] || 0) >= E.SPARK_LOVE && (!E.partner(S) || E.partner(S) === id);
 // Sets a bond. Choosing love hurts anyone else who'd hoped; returns who.
 E.setBond = function (S, id, kind) {
-  S.bonds = S.bonds || {}; S.bonds[id] = kind;
+  S.bonds = S.bonds || {};
   const hurt = [];
-  if (kind === 'love') for (const o of E.ROMANCE) if (o !== id && S.roster.includes(o) && ((S.spark || {})[o] || 0) >= 3) { E.addTrust(S, { [o]: -12 }); hurt.push(o); }
+  // leaving someone for someone else: that bond ends, and it hurts
+  const was = E.partner(S);
+  if (kind === 'love' && was && was !== id) { delete S.bonds[was]; E.addTrust(S, { [was]: -20 }); hurt.push(was); }
+  S.bonds[id] = kind;
+  if (S.strikes) delete S.strikes[id];
+  if (kind === 'love') for (const o of E.ROMANCE) if (o !== id && !hurt.includes(o) && S.roster.includes(o) && ((S.spark || {})[o] || 0) >= 3) { E.addTrust(S, { [o]: -12 }); hurt.push(o); }
   return hurt;
+};
+// A bond can turn. Every choice leans it (S.lean[id] = {kin, love, rival}): warm towards family, charm towards love,
+// blunt or cold towards rivals. Once another kind leads the current one clearly, a turning point is offered at camp.
+E.LEAN_TONE = { warm: 'kin', awkward: 'kin', charm: 'love', blunt: 'rival', cold: 'rival', crude: 'rival' };
+E.TURN_AT = 6; E.TURN_GAP = 3;
+E.lean = (S, id) => Object.assign({ kin: 0, love: 0, rival: 0 }, (S.lean || {})[id]);
+E.addLean = function (S, id, kind, n) {
+  if (!kind || id === 'hero') return;
+  S.lean = S.lean || {}; const l = E.lean(S, id); l[kind] = Math.max(0, Math.min(12, l[kind] + n)); S.lean[id] = l;
+};
+E.canSwitchLove = (S, id) => E.ROMANCE.includes(id) && ((S.spark || {})[id] || 0) >= E.SPARK_LOVE;
+E.turnReady = function (S, id) {
+  const b = E.bond(S, id); if (!b) return null;
+  const l = E.lean(S, id);
+  let best = null;
+  for (const k of ['kin', 'love', 'rival']) {
+    if (k === b || l[k] < E.TURN_AT || l[k] < l[b] + E.TURN_GAP) continue;
+    if (k === 'love' && !E.canSwitchLove(S, id)) continue;
+    if (!best || l[k] > l[best]) best = k;
+  }
+  return best;
+};
+// A bond that turns starts its lean afresh, so turning it again takes as much as the first time.
+E.turnBond = function (S, id, kind) {
+  const hurt = E.setBond(S, id, kind);
+  S.lean = S.lean || {}; S.lean[id] = { kin: 0, love: 0, rival: 0 };
+  return hurt;
+};
+// Family and love need trust under them: below this they break. Rivals don't need liking.
+E.BREAK_TRUST = 30;
+E.breakCheck = function (S) {
+  const out = [];
+  for (const id in (S.bonds || {})) if ((S.bonds[id] === 'kin' || S.bonds[id] === 'love') && E.trust(S, id) < E.BREAK_TRUST) { out.push([id, S.bonds[id]]); delete S.bonds[id]; }
+  return out;
+};
+// Flirting where the one he's with can see: the third time, she ends it.
+E.STRIKES = 3;
+E.strike = function (S, pt) {
+  S.strikes = S.strikes || {}; S.strikes[pt] = (S.strikes[pt] || 0) + 1;
+  if (S.strikes[pt] >= E.STRIKES) { delete S.bonds[pt]; S.strikes[pt] = 0; E.addTrust(S, { [pt]: -10 }); return true; }
+  return false;
 };
 // Below this, a hero won't fight beside him until he makes it right (E.mend).
 E.REFUSE = -50;
