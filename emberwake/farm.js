@@ -10,7 +10,7 @@ const near = (p, x, y, r) => d2(p[0], p[1], x, y) < r * r;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // ---------- the map (world units) ----------
-FARM.WW = 420; FARM.WH = 1150;
+FARM.WW = 420; FARM.WH = 1700;
 FARM.SPOT = {
   stall: { x: 210, y: 190, w: 110, h: 30 }, counterDrop: [210, 224, 30],
   cash: [84, 200, 28],
@@ -22,7 +22,10 @@ FARM.SPOT = {
   herbs: { x: 266, y: 650, cols: 2, rows: 2, s: 34 }, still: { x: 330, y: 760, w: 84, h: 54 }, stillIn: [300, 806, 22], stillOut: [362, 806, 22],
   orchard: { x: 30, y: 930, cols: 3, rows: 2, s: 52 }, pieHouse: { x: 322, y: 960, w: 96, h: 66 }, pieIn: [288, 1012, 22], pieOut: [358, 1012, 22],
   cart: [318, 58], cartDrop: [318, 104, 32],
-  shopQ: [[210, 150], [250, 140], [290, 130], [330, 120], [370, 112]], enter: [470, 110], exit: [-50, 110],
+  pasture: { x: 92, y: 1230, w: 116, h: 64 }, woolTray: [128, 1286, 24], loom: { x: 322, y: 1230, w: 96, h: 66 }, loomIn: [288, 1282, 22], loomOut: [358, 1282, 22],
+  pond: { x: 92, y: 1420, w: 124, h: 70 }, fishTray: [132, 1478, 24], smoke: { x: 322, y: 1420, w: 96, h: 66 }, smokeIn: [288, 1472, 22], smokeOut: [358, 1472, 22],
+  hives: { x: 92, y: 1590, w: 116, h: 50 }, honeyTray: [128, 1634, 24],
+  shopQ: [[210, 150], [250, 140], [290, 130], [330, 120], [370, 112], [406, 106]], enter: [470, 110], exit: [-50, 110],
 };
 // Pads: stand on one and the coins pour in. after: what has to be built first. Pads on the same spot follow each other.
 FARM.PADS = [
@@ -49,6 +52,25 @@ FARM.PADS = [
   { id: 'stall3', name: 'The grand stall', cost: 1500, at: [340, 232], after: ['pie'], icon: 'coin' },
   { id: 'hand3', name: 'Third farmhand', cost: 1800, at: [210, 600], after: ['hand2', 'stall3'], icon: 'hand' },
   { id: 'still4', name: 'Alchemist\'s still', cost: 2500, at: [388, 690], after: ['still3', 'stall3'], icon: 'pot:feather' },
+  // the second spread: upgrades on two spots by the cows and the still, then the south fields
+  { id: 'boots', name: 'Good boots', cost: 350, at: [150, 820], after: ['still'], icon: 'boot' },
+  { id: 'gwheat', name: 'Golden wheat', cost: 550, at: [270, 850], after: ['still'], icon: 'wheat' },
+  { id: 'hens3', name: 'Even more hens', cost: 600, at: [30, 430], after: ['hens2', 'still'], icon: 'egg' },
+  { id: 'cart2', name: 'A busy road', cost: 750, at: [318, 104], after: ['cart', 'stall2'], icon: 'cart' },
+  { id: 'herbs2', name: 'Herb beds', cost: 900, at: [270, 850], after: ['gwheat', 'still2'], icon: 'leaf' },
+  { id: 'boots2', name: 'Seven-league boots', cost: 1200, at: [150, 820], after: ['boots', 'orchard'], icon: 'boot' },
+  { id: 'orchard2', name: 'Pruned trees', cost: 1400, at: [270, 850], after: ['herbs2', 'pie'], icon: 'apple' },
+  { id: 'handboots', name: 'Boots for the hands', cost: 1600, at: [150, 820], after: ['boots2', 'hand2'], icon: 'hand' },
+  { id: 'till', name: 'A till boy', cost: 2000, at: [270, 850], after: ['orchard2', 'stall3'], icon: 'coin' },
+  { id: 'pasture', name: 'The sheep pasture', cost: 2200, at: [92, 1230], after: ['stall3'], icon: 'wool' },
+  { id: 'loom', name: 'The loom', cost: 2600, at: [322, 1230], after: ['pasture'], icon: 'cloth' },
+  { id: 'stall4', name: 'The market hall', cost: 3000, at: [340, 232], after: ['stall3', 'loom'], icon: 'coin' },
+  { id: 'pond', name: 'The fish pond', cost: 3200, at: [92, 1420], after: ['loom'], icon: 'fish' },
+  { id: 'smoke', name: 'The smokehouse', cost: 3800, at: [322, 1420], after: ['pond'], icon: 'smoked' },
+  { id: 'hand4', name: 'Fourth farmhand', cost: 4000, at: [210, 1340], after: ['hand3', 'pond'], icon: 'hand' },
+  { id: 'hives', name: 'The beehives', cost: 4500, at: [92, 1590], after: ['smoke'], icon: 'honey' },
+  { id: 'sign', name: 'Market day', cost: 5000, at: [150, 820], after: ['handboots', 'hives'], icon: 'coin' },
+  { id: 'hand5', name: 'Fifth farmhand', cost: 6000, at: [210, 1520], after: ['hand4', 'hives'], icon: 'hand' },
 ];
 // The keep wagon: pads that never run out. Fill one and the wagon takes the coins up to Emberwake for something real;
 // the price then rises (cap stops it running away). The reward itself is paid by game.js (o.supply).
@@ -60,7 +82,7 @@ FARM.SUPPLY = [
 ];
 FARM.wagonOpen = F => !!F.built.cart;
 FARM.supplyCost = (F, s) => Math.round(Math.min(s.cap, s.base * Math.pow(s.grow, (F.sent || {})[s.id] || 0)) / 10) * 10;
-FARM.PRICE = { egg: 3, wheat: 2, flour: 6, bread: 14, milk: 9, apple: 4, pie: 24 };
+FARM.PRICE = { egg: 3, wheat: 2, flour: 6, bread: 14, milk: 9, apple: 4, pie: 24, wool: 8, cloth: 30, fish: 7, smoked: 26, honey: 12 };
 // The still: what each level brews, by weight. Better stills brew rarer things.
 FARM.BREW = {
   1: [['potion', 1]],
@@ -73,19 +95,21 @@ FARM.LEAF = 3;
 FARM.POT_NAME = { potion: 'Potion', ether: 'Mana Tonic', antidote: 'Antidote', hi_potion: 'Greater Potion', feather: 'Ember Feather' };
 FARM.open = S => !!(S.areas && S.areas.millroad && S.areas.millroad.cleared);
 FARM.cap = F => 5 + (F.built.basket1 ? 4 : 0) + (F.built.basket2 ? 6 : 0) + (F.built.basket3 ? 6 : 0);
-FARM.sells = F => ['egg', 'wheat'].concat(F.built.mill ? ['flour'] : [], F.built.bakery ? ['bread'] : [], F.built.cows ? ['milk'] : [], F.built.orchard ? ['apple'] : [], F.built.pie ? ['pie'] : []);
+FARM.sells = F => ['egg', 'wheat'].concat(F.built.mill ? ['flour'] : [], F.built.bakery ? ['bread'] : [], F.built.cows ? ['milk'] : [], F.built.orchard ? ['apple'] : [], F.built.pie ? ['pie'] : [], F.built.pasture ? ['wool'] : [], F.built.loom ? ['cloth'] : [], F.built.pond ? ['fish'] : [], F.built.smoke ? ['smoked'] : [], F.built.hives ? ['honey'] : []);
 FARM.padOpen = (F, p) => !F.built[p.id] && p.after.every(a => F.built[a]);
-FARM.stallLv = F => F.built.stall3 ? 2 : F.built.stall2 ? 1 : 0;
+FARM.stallLv = F => F.built.stall4 ? 3 : F.built.stall3 ? 2 : F.built.stall2 ? 1 : 0;
 FARM.shelfCap = F => 6 + 4 * FARM.stallLv(F);       // per kind, so one item can't fill the stall
 FARM.room = (F, k) => FARM.shelfCap(F) - (F.shelf[k] || 0);
 FARM.stillLv = F => F.built.still4 ? 4 : F.built.still3 ? 3 : F.built.still2 ? 2 : F.built.still ? 1 : 0;
-FARM.handCount = F => (F.built.hand ? 1 : 0) + (F.built.hand2 ? 1 : 0) + (F.built.hand3 ? 1 : 0);
+FARM.handCount = F => ['hand', 'hand2', 'hand3', 'hand4', 'hand5'].filter(k => F.built[k]).length;
+FARM.speed = F => F.built.boots2 ? 215 : F.built.boots ? 180 : 150;
+FARM.regrow = F => ({ wheat: F.built.gwheat ? 4.5 : 7, leaf: F.built.herbs2 ? 7 : 12, apple: F.built.orchard2 ? 5 : 9 });
 FARM.patchPos = (F, i) => { const f = FARM.SPOT.field; return [f.x + (i % f.cols) * f.s + f.s / 2, f.y + Math.floor(i / f.cols) * f.s + f.s / 2]; };
 FARM.herbPos = i => { const h = FARM.SPOT.herbs; return [h.x + (i % h.cols) * h.s + h.s / 2, h.y + Math.floor(i / h.cols) * h.s + h.s / 2]; };
 FARM.treePos = i => { const o = FARM.SPOT.orchard; return [o.x + (i % o.cols) * o.s + o.s / 2, o.y + Math.floor(i / o.cols) * o.s + o.s / 2]; };
-const TRAYK = { egg: 'eggTray', flour: 'millOut', bread: 'bakeOut', milk: 'milkTray', pie: 'pieOut' };
-const DST = { stall: 'counterDrop', mill: 'millIn', bakeF: 'bakeIn', bakeE: 'bakeIn', still: 'stillIn', pieA: 'pieIn', pieF: 'pieIn' };
-const INQ_CAP = { mill: 14, bakeF: 10, bakeE: 10, still: 12, pieA: 10, pieF: 10 };
+const TRAYK = { egg: 'eggTray', flour: 'millOut', bread: 'bakeOut', milk: 'milkTray', pie: 'pieOut', wool: 'woolTray', cloth: 'loomOut', fish: 'fishTray', smoked: 'smokeOut', honey: 'honeyTray' };
+const DST = { stall: 'counterDrop', mill: 'millIn', bakeF: 'bakeIn', bakeE: 'bakeIn', still: 'stillIn', pieA: 'pieIn', pieF: 'pieIn', loom: 'loomIn', smoke: 'smokeIn' };
+const INQ_CAP = { mill: 14, bakeF: 10, bakeE: 10, still: 12, pieA: 10, pieF: 10, loom: 12, smoke: 12 };
 
 // Bring any saved farm up to date (older v2 saves had one counter list, one farmhand and a potion count).
 FARM.fix = function (F) {
@@ -93,7 +117,7 @@ FARM.fix = function (F) {
   F.shelf = F.shelf || {}; F.sent = F.sent || {}; F.spaid = F.spaid || {};
   if (typeof F.tray.potion === 'number') { F.pots = Array(F.tray.potion).fill('potion'); delete F.tray.potion; }
   F.pots = F.pots || [];
-  for (const k of ['egg', 'flour', 'bread', 'milk', 'pie']) F.tray[k] = F.tray[k] || 0;
+  for (const k of ['egg', 'flour', 'bread', 'milk', 'pie', 'wool', 'cloth', 'fish', 'smoked', 'honey']) F.tray[k] = F.tray[k] || 0;
   for (const k in INQ_CAP) F.inq[k] = F.inq[k] || 0;
   while (F.patches.length < (F.built.field2 ? 9 : 6)) F.patches.push(0);
   F.trees = F.trees || Array(6).fill(0);
@@ -126,7 +150,7 @@ function think(F, H, hi) {
   const carry = 4, sells = FARM.sells(F);
   // already carrying something: take it where it's wanted
   if (H.stack.length) {
-    const k = H.stack[H.stack.length - 1], d = FARM.room(F, k) > 0 && sells.includes(k) ? 'stall' : k === 'wheat' && F.built.mill ? 'mill' : k === 'flour' && F.built.bakery ? 'bakeF' : k === 'egg' && F.built.bakery ? 'bakeE' : k === 'leaf' ? 'still' : k === 'apple' && F.built.pie ? 'pieA' : 'stall';
+    const k = H.stack[H.stack.length - 1], d = FARM.room(F, k) > 0 && sells.includes(k) ? 'stall' : k === 'wheat' && F.built.mill ? 'mill' : k === 'flour' && F.built.bakery ? 'bakeF' : k === 'egg' && F.built.bakery ? 'bakeE' : k === 'leaf' ? 'still' : k === 'apple' && F.built.pie ? 'pieA' : k === 'wool' && F.built.loom ? 'loom' : k === 'fish' && F.built.smoke ? 'smoke' : 'stall';
     H.task = { k, n: 0, dst: d, ph: 'put', got: 0, wait: 0 }; return;
   }
   // 1. what the queue is asking for and the stall hasn't got
@@ -145,6 +169,8 @@ function think(F, H, hi) {
   if (F.built.still && F.inq.still < 8 && avail('leaf') > 0) jobs.push(['leaf', 'still', F.inq.still / 2]);
   if (F.built.pie && F.inq.pieA < 5 && avail('apple') > 0) jobs.push(['apple', 'pieA', F.inq.pieA]);
   if (F.built.pie && F.inq.pieF < 5 && avail('flour') > 0) jobs.push(['flour', 'pieF', F.inq.pieF]);
+  if (F.built.loom && F.inq.loom < 6 && avail('wool') > 0) jobs.push(['wool', 'loom', F.inq.loom]);
+  if (F.built.smoke && F.inq.smoke < 6 && avail('fish') > 0) jobs.push(['fish', 'smoke', F.inq.smoke]);
   if (jobs.length) { jobs.sort((a, b) => a[2] - b[2]); const [k, d] = jobs[0]; return go(k, Math.min(carry, avail(k)), d); }
   // 4. top the shelves right up
   const fill = sells.filter(k => FARM.room(F, k) - (coming[k] || 0) > 0 && avail(k) > 0);
@@ -153,7 +179,7 @@ function think(F, H, hi) {
 }
 function dropInto(F, k, dst) {
   if (dst === 'stall') { if (FARM.room(F, k) > 0 && FARM.PRICE[k] != null) { F.shelf[k] = (F.shelf[k] || 0) + 1; return true; } return false; }
-  const q = dst === 'bakeF' || dst === 'bakeE' ? (k === 'flour' ? 'bakeF' : k === 'egg' ? 'bakeE' : null) : dst === 'pieA' || dst === 'pieF' ? (k === 'apple' ? 'pieA' : k === 'flour' ? 'pieF' : null) : dst === 'mill' ? (k === 'wheat' ? 'mill' : null) : dst === 'still' ? (k === 'leaf' ? 'still' : null) : null;
+  const q = dst === 'bakeF' || dst === 'bakeE' ? (k === 'flour' ? 'bakeF' : k === 'egg' ? 'bakeE' : null) : dst === 'pieA' || dst === 'pieF' ? (k === 'apple' ? 'pieA' : k === 'flour' ? 'pieF' : null) : dst === 'mill' ? (k === 'wheat' ? 'mill' : null) : dst === 'loom' ? (k === 'wool' ? 'loom' : null) : dst === 'smoke' ? (k === 'fish' ? 'smoke' : null) : dst === 'still' ? (k === 'leaf' ? 'still' : null) : null;
   if (!q || F.inq[q] >= INQ_CAP[q]) return false;
   F.inq[q]++; return true;
 }
@@ -168,7 +194,7 @@ function moveHand(F, H, hi, dt, ev) {
       const pos = r.map(i => T.k === 'wheat' ? FARM.patchPos(F, i) : T.k === 'leaf' ? FARM.herbPos(i) : FARM.treePos(i)); pos.sort((a, b) => d2(a[0], a[1], H.x, H.y) - d2(b[0], b[1], H.x, H.y)); tg = pos[0]; }
     else tg = S[TRAYK[T.k]];
   } else tg = S[DST[T.dst]];
-  const dx = tg[0] - H.x, dy = tg[1] - H.y, dist = Math.hypot(dx, dy), sp = 88 * dt;
+  const dx = tg[0] - H.x, dy = tg[1] - H.y, dist = Math.hypot(dx, dy), sp = (F.built.handboots ? 125 : 88) * dt;
   H.walk = dist > 5;
   if (dist > 5) { const s = Math.min(sp, dist); H.x += dx / dist * s; H.y += dy / dist * s; H.face = dx < 0 ? -1 : 1; return; }
   if (!T) return;
@@ -176,7 +202,7 @@ function moveHand(F, H, hi, dt, ev) {
   if (T.ph === 'get') {
     const r = ripe(F, T.k);
     if (r) { const i = r.find(i => { const p = T.k === 'wheat' ? FARM.patchPos(F, i) : T.k === 'leaf' ? FARM.herbPos(i) : FARM.treePos(i); return near([H.x, H.y], p[0], p[1], 8); });
-      if (i != null) { if (T.k === 'wheat') F.patches[i] = 7; else if (T.k === 'leaf') F.herbs[i] = 12; else F.trees[i] = 9; H.stack.push(T.k); T.got++; ev.push({ t: 'cut', k: T.k, x: tg[0], y: tg[1], hand: true }); } }
+      if (i != null) { { const rg = FARM.regrow(F); if (T.k === 'wheat') F.patches[i] = rg.wheat; else if (T.k === 'leaf') F.herbs[i] = rg.leaf; else F.trees[i] = rg.apple; } H.stack.push(T.k); T.got++; ev.push({ t: 'cut', k: T.k, x: tg[0], y: tg[1], hand: true }); } }
     else if (F.tray[T.k] > 0 && T.got < T.n) { F.tray[T.k]--; H.stack.push(T.k); T.got++; }
     else T.got = T.n;
     if (T.got >= T.n) T.ph = H.stack.length ? 'put' : (H.task = null, 'get');
@@ -190,7 +216,7 @@ function moveHand(F, H, hi, dt, ev) {
 // One tick of the world. ev collects what happened for the screen. live: customers, carts and farmhands move.
 FARM.step = function (F, dt, ev, live) {
   const T = F.tm, add = (k, cap, n) => { F.tray[k] = Math.min(cap, F.tray[k] + n); };
-  T.hen = (T.hen || 0) + dt; const henT = F.built.hens2 ? 3.2 : 6;
+  T.hen = (T.hen || 0) + dt; const henT = F.built.hens3 ? 2 : F.built.hens2 ? 3.2 : 6;
   while (T.hen >= henT) { T.hen -= henT; add('egg', 18, 1); }
   for (const a of [F.patches, F.herbs, F.trees]) for (let i = 0; i < a.length; i++) a[i] = Math.max(0, a[i] - dt);
   const work = (key, t, can, doIt) => { if (!can()) { T[key] = 0; return; } T[key] = (T[key] || 0) + dt; while (T[key] >= t && can()) { T[key] -= t; doIt(); } };
@@ -201,26 +227,32 @@ FARM.step = function (F, dt, ev, live) {
   if (sl) work('still', FARM.BREW_T[sl], () => F.inq.still >= FARM.LEAF && F.pots.length < 2 + sl, () => {
     F.inq.still -= FARM.LEAF; const w = FARM.BREW[sl], tot = w.reduce((a, b) => a + b[1], 0); let r = Math.random() * tot, id = w[0][0];
     for (const [k, n] of w) { r -= n; if (r <= 0) { id = k; break; } } F.pots.push(id); });
+  const farmT = (key, k, t, cap) => { T[key] = (T[key] || 0) + dt; while (T[key] >= t) { T[key] -= t; add(k, cap, 1); } };
+  if (F.built.pasture) farmT('sheep', 'wool', 4, 16);
+  if (F.built.pond) farmT('pond', 'fish', 3.5, 16);
+  if (F.built.hives) farmT('bees', 'honey', 5, 14);
+  if (F.built.loom) work('loom', 4, () => F.inq.loom > 0 && F.tray.cloth < 12, () => { F.inq.loom--; F.tray.cloth++; });
+  if (F.built.smoke) work('smoke', 4, () => F.inq.smoke > 0 && F.tray.smoked < 12, () => { F.inq.smoke--; F.tray.smoked++; });
   if (F.built.pie) work('pie', 4, () => F.inq.pieA > 0 && F.inq.pieF > 0 && F.tray.pie < 10, () => { F.inq.pieA--; F.inq.pieF--; F.tray.pie++; });
   if (!live) return;
   // the cart yard: a cart rolls in wanting a load of one thing
   if (F.built.cart && !F.cart) { F.cartT -= dt; if (F.cartT <= 0) { const k = pick(FARM.sells(F)); F.cart = { k, n: 4 + Math.floor(Math.random() * (FARM.PRICE[k] > 10 ? 3 : 6)), got: 0, x: 470 }; } }
   if (F.cart && !F.cart.leaving && F.cart.x > FARM.SPOT.cart[0]) F.cart.x = Math.max(FARM.SPOT.cart[0], F.cart.x - 160 * dt);
-  if (F.cart && F.cart.leaving) { F.cart.x -= 200 * dt; if (F.cart.x < -80) { F.cart = null; F.cartT = 14; } }
+  if (F.cart && F.cart.leaving) { F.cart.x -= 200 * dt; if (F.cart.x < -80) { F.cart = null; F.cartT = F.built.cart2 ? 6 : 14; } }
   // customers queue at the stall, each wanting a few of one thing
   F.cust = F.cust || []; T.cust = (T.cust || 0) - dt;
   const lv = FARM.stallLv(F), queue = F.cust.filter(c => !c.out);
   if (T.cust <= 0 && queue.length < 3 + lv) {
-    T.cust = [2, 1.5, 1][lv] + Math.random() * [3, 2.5, 2][lv];
+    T.cust = [2, 1.5, 1, 0.8][lv] + Math.random() * [3, 2.5, 2, 1.6][lv];
     const ks = FARM.sells(F), stocked = ks.filter(k => (F.shelf[k] || 0) > 0);
     let k = stocked.length && Math.random() < 0.75 ? pick(stocked) : pick(ks);
     if ((F.intro || 0) < 3) k = 'egg';
     F.cust.push({ x: FARM.SPOT.enter[0], y: FARM.SPOT.enter[1], k, n: 1 + Math.floor(Math.random() * (FARM.PRICE[k] > 10 ? 2 : 3)), wait: 0, look: Math.floor(Math.random() * 6) });
   }
   let qi = 0;
-  const sell = (c, n) => { F.shelf[c.k] -= n; const pay = FARM.PRICE[c.k] * n; F.pile += pay; F.sold += n; c.out = 'happy'; ev.push({ t: 'sale', n: pay, x: c.x, y: c.y }); };
+  const sell = (c, n) => { F.shelf[c.k] -= n; const pay = Math.round(FARM.PRICE[c.k] * n * (F.built.sign ? 1.25 : 1)); F.pile += pay; F.sold += n; c.out = 'happy'; ev.push({ t: 'sale', n: pay, x: c.x, y: c.y }); };
   for (const c of F.cust) {
-    const slot = c.out ? -1 : qi++, tgt = c.out ? FARM.SPOT.exit : FARM.SPOT.shopQ[Math.min(slot, 4)];
+    const slot = c.out ? -1 : qi++, tgt = c.out ? FARM.SPOT.exit : FARM.SPOT.shopQ[Math.min(slot, 5)];
     const dx = tgt[0] - c.x, dy = tgt[1] - c.y, dist = Math.hypot(dx, dy), sp = 90 * dt;
     c.walk = dist > 1; if (dist > sp) { c.x += dx / dist * sp; c.y += dy / dist * sp; c.face = dx < 0 ? -1 : 1; } else { c.x = tgt[0]; c.y = tgt[1]; }
     if (slot === 0 && dist < 2) {
@@ -236,10 +268,11 @@ FARM.step = function (F, dt, ev, live) {
   }
   F.cust = F.cust.filter(c => !(c.out && c.x < -40));
   F.hands.forEach((H, i) => moveHand(F, H, i, dt, ev));
+  if (F.built.till && F.pile > 0) { T.till = (T.till || 0) + dt; if (T.till > 1) { T.till = 0; const n = F.pile; F.pile = 0; F.coins += n; ev.push({ t: 'coins', n, till: true }); } } // the till boy carries the takings
 };
 // The player: move, then whatever is underfoot happens, one item a tick.
 FARM.player = function (F, dt, mv, ev) {
-  const P = F.pos, sp = 150;
+  const P = F.pos, sp = FARM.speed(F);
   if (mv) { P[0] = Math.max(14, Math.min(FARM.WW - 14, P[0] + mv[0] * sp * dt)); P[1] = Math.max(80, Math.min(FARM.WH - 14, P[1] + mv[1] * sp * dt)); if (Math.abs(mv[0]) > 0.1) F.face = mv[0] < 0 ? -1 : 1; }
   F.tick = (F.tick || 0) + dt; if (F.tick < 0.085) return; F.tick = 0;
   const st = F.stack, cap = FARM.cap(F), S = FARM.SPOT;
@@ -250,15 +283,19 @@ FARM.player = function (F, dt, mv, ev) {
   if (F.built.bakery && near(P, ...S.bakeOut) && take('bread')) return;
   if (F.built.cows && near(P, ...S.milkTray) && take('milk')) return;
   if (F.built.pie && near(P, ...S.pieOut) && take('pie')) return;
+  for (const [b, k, at] of [['pasture', 'wool', 'woolTray'], ['loom', 'cloth', 'loomOut'], ['pond', 'fish', 'fishTray'], ['smoke', 'smoked', 'smokeOut'], ['hives', 'honey', 'honeyTray']]) if (F.built[b] && near(P, ...S[at]) && take(k)) return;
   if (F.built.still && near(P, ...S.stillOut) && F.pots.length) { ev.push({ t: 'potion', id: F.pots.shift() }); return; }
   const cut = (arr, posOf, k, t, r) => { if (st.length >= cap) return false; for (let i = 0; i < arr.length; i++) { const [x, y] = posOf(i); if (arr[i] <= 0 && near(P, x, y, r)) { arr[i] = t; st.push(k); ev.push({ t: 'cut', k, x, y }); return true; } } return false; };
-  if (cut(F.patches, i => FARM.patchPos(F, i), 'wheat', 7, 22)) return;
-  if (F.built.still && cut(F.herbs, FARM.herbPos, 'leaf', 12, 20)) return;
-  if (F.built.orchard && cut(F.trees, FARM.treePos, 'apple', 9, 24)) return;
+  const rg = FARM.regrow(F);
+  if (cut(F.patches, i => FARM.patchPos(F, i), 'wheat', rg.wheat, 22)) return;
+  if (F.built.still && cut(F.herbs, FARM.herbPos, 'leaf', rg.leaf, 20)) return;
+  if (F.built.orchard && cut(F.trees, FARM.treePos, 'apple', rg.apple, 24)) return;
   if (near(P, ...S.counterDrop) && drop(k => FARM.PRICE[k] != null && FARM.room(F, k) > 0, k => { F.shelf[k] = (F.shelf[k] || 0) + 1; })) return;
   if (F.built.mill && near(P, ...S.millIn) && drop(k => k === 'wheat' && F.inq.mill < INQ_CAP.mill, () => F.inq.mill++)) return;
   if (F.built.bakery && near(P, ...S.bakeIn) && drop(k => (k === 'flour' && F.inq.bakeF < 10) || (k === 'egg' && F.inq.bakeE < 10), k => { if (k === 'flour') F.inq.bakeF++; else F.inq.bakeE++; })) return;
   if (F.built.still && near(P, ...S.stillIn) && drop(k => k === 'leaf' && F.inq.still < INQ_CAP.still, () => F.inq.still++)) return;
+  if (F.built.loom && near(P, ...S.loomIn) && drop(k => k === 'wool' && F.inq.loom < INQ_CAP.loom, () => F.inq.loom++)) return;
+  if (F.built.smoke && near(P, ...S.smokeIn) && drop(k => k === 'fish' && F.inq.smoke < INQ_CAP.smoke, () => F.inq.smoke++)) return;
   if (F.built.pie && near(P, ...S.pieIn) && drop(k => (k === 'apple' && F.inq.pieA < 10) || (k === 'flour' && F.inq.pieF < 10), k => { if (k === 'apple') F.inq.pieA++; else F.inq.pieF++; })) return;
   if (F.cart && !F.cart.leaving && F.cart.x <= S.cart[0] + 1 && near(P, ...S.cartDrop) && drop(k => k === F.cart.k, () => { F.cart.got++; })) {
     if (F.cart.got >= F.cart.n) { F.carts++; ev.push({ t: 'cart', k: F.cart.k, n: F.cart.n, crate: F.carts % 5 === 0, tome: F.carts % 12 === 0 }); F.cart.leaving = true; }
@@ -307,6 +344,11 @@ function item(g, k, x, y, z) {
     case 'ore': g.fillStyle = '#6a6a72'; g.beginPath(); g.moveTo(-7, 4); g.lineTo(-5, -4); g.lineTo(1, -7); g.lineTo(7, -2); g.lineTo(6, 5); g.closePath(); g.fill(); g.fillStyle = '#e8803a'; g.fillRect(-2, -3, 3, 2); g.fillRect(2, 1, 2, 2); g.fillStyle = '#9a9aa2'; g.fillRect(-4, -2, 2, 2); break;
     case 'crate': g.fillStyle = '#a8743a'; g.fillRect(-7, -6, 14, 12); g.strokeStyle = '#6a4220'; g.lineWidth = 1.5; g.strokeRect(-7, -6, 14, 12); g.beginPath(); g.moveTo(-7, -6); g.lineTo(7, 6); g.stroke(); g.fillStyle = '#ffd34a'; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill(); break;
     case 'tome': g.fillStyle = '#6a3a8a'; rr(g, -6, -7, 12, 14, 2); g.fill(); g.fillStyle = '#efe4cc'; g.fillRect(4, -6, 2, 12); g.fillStyle = '#ffd34a'; g.beginPath(); g.moveTo(0, -4); g.lineTo(2, 0); g.lineTo(0, 4); g.lineTo(-2, 0); g.closePath(); g.fill(); break;
+    case 'boot': g.fillStyle = '#7a4a22'; g.beginPath(); g.moveTo(-4, -8); g.lineTo(2, -8); g.lineTo(2, 2); g.lineTo(8, 3); g.lineTo(8, 7); g.lineTo(-4, 7); g.closePath(); g.fill(); g.fillStyle = '#c8a050'; g.fillRect(-4, -8, 6, 2); break;
+    case 'wool': g.fillStyle = '#f4f0e8'; for (const [a, b] of [[-4, 0], [0, -3], [4, 0], [0, 2], [-2, -1], [2, -1]]) { g.beginPath(); g.arc(a, b, 3.6, 0, 7); g.fill(); } g.strokeStyle = 'rgba(120,100,80,.3)'; g.lineWidth = .6; g.beginPath(); g.arc(0, 0, 6.5, 0, 7); g.stroke(); break;
+    case 'cloth': g.fillStyle = '#3a6ac8'; rr(g, -7, -5, 14, 10, 2); g.fill(); g.fillStyle = '#5a8ae8'; g.fillRect(-7, -5, 14, 3); g.strokeStyle = '#ffd34a'; g.lineWidth = 1; g.beginPath(); g.moveTo(-7, 1); g.lineTo(7, 1); g.stroke(); break;
+    case 'fish': case 'smoked': g.fillStyle = k === 'fish' ? '#7aa8c8' : '#a8642a'; g.beginPath(); g.ellipse(-1, 0, 6, 3.6, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(4, 0); g.lineTo(8, -3.5); g.lineTo(8, 3.5); g.closePath(); g.fill(); g.fillStyle = '#1a1a1a'; g.beginPath(); g.arc(-4.5, -1, .9, 0, 7); g.fill(); if (k === 'smoked') { g.strokeStyle = '#6a3a14'; g.lineWidth = .8; for (const a of [-2, 0, 2]) { g.beginPath(); g.moveTo(a, -3); g.lineTo(a, 3); g.stroke(); } } break;
+    case 'honey': g.fillStyle = '#e8a020'; rr(g, -5, -4, 10, 11, 3); g.fill(); g.fillStyle = '#f4d0a0'; g.fillRect(-6, -7, 12, 3); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(-3, -2, 2, 6); break;
     case 'apple': g.fillStyle = '#d8342a'; g.beginPath(); g.arc(-2, 1, 4.8, 0, 7); g.arc(2, 1, 4.8, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(-3, -1, 1.5, 0, 7); g.fill(); g.fillStyle = '#5a3418'; g.fillRect(-.7, -6, 1.4, 4); g.fillStyle = '#5aa83a'; g.beginPath(); g.ellipse(2.5, -5, 2.6, 1.3, -.4, 0, 7); g.fill(); break;
     case 'pie': g.fillStyle = '#c8c0b0'; g.beginPath(); g.ellipse(0, 2, 9, 4, 0, 0, 7); g.fill(); g.fillStyle = '#d8984a'; g.beginPath(); g.ellipse(0, 0, 8, 3.8, 0, 0, 7); g.fill(); g.strokeStyle = '#a8642a'; g.lineWidth = 1; for (const a of [-4, 0, 4]) { g.beginPath(); g.moveTo(a - 1, -2); g.lineTo(a + 1, 2); g.stroke(); } g.fillStyle = '#b8282a'; g.beginPath(); g.arc(0, 0, 1.4, 0, 7); g.fill(); break;
     case 'egg': g.fillStyle = '#fbf3e0'; g.beginPath(); g.ellipse(0, 0, 5.5, 7, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.ellipse(-2, -2.5, 1.5, 2.3, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(120,90,50,.35)'; g.lineWidth = .8; g.beginPath(); g.ellipse(0, 0, 5.5, 7, 0, 0, 7); g.stroke(); break;
@@ -437,13 +479,16 @@ FARM.show = function (S, o) {
     g.fillStyle = '#5f9e3e'; g.fillRect(-300, -300, FARM.WW + 600, FARM.WH + 600);
     g.fillStyle = '#6aab47'; for (let i = 0; i < 60; i++) { const x = (i * 97) % FARM.WW, y = (i * 211) % FARM.WH; g.beginPath(); g.ellipse(x, y, 22, 9, 0, 0, 7); g.fill(); }
     const orch = F.built.orchard;
-    if (!orch) { g.fillStyle = '#4a7e30'; g.fillRect(-300, 890, FARM.WW + 600, 600); g.fillStyle = '#3e6e28'; for (let i = 0; i < 26; i++) { const x = (i * 71) % FARM.WW, y = 910 + (i * 53) % 230; g.beginPath(); g.arc(x, y, 12 + i % 3 * 4, 0, 7); g.arc(x + 10, y + 4, 9, 0, 7); g.fill(); } }
+    const south = F.built.pasture;
+    if (!south) { g.fillStyle = '#4a7e30'; g.fillRect(-300, 1140, FARM.WW + 600, 900); g.fillStyle = '#3e6e28'; for (let i = 0; i < 40; i++) { const x = (i * 67) % FARM.WW, y = 1160 + (i * 61) % 520; g.beginPath(); g.arc(x, y, 12 + i % 3 * 4, 0, 7); g.arc(x + 10, y + 4, 9, 0, 7); g.fill(); } }
+    if (!orch) { g.fillStyle = '#4a7e30'; g.fillRect(-300, 890, FARM.WW + 600, 250); g.fillStyle = '#3e6e28'; for (let i = 0; i < 26; i++) { const x = (i * 71) % FARM.WW, y = 910 + (i * 53) % 230; g.beginPath(); g.arc(x, y, 12 + i % 3 * 4, 0, 7); g.arc(x + 10, y + 4, 9, 0, 7); g.fill(); } }
     const wag = FARM.wagonOpen(F);
-    if (wag && !orch) { g.fillStyle = '#5f9e3e'; g.fillRect(0, 1050, FARM.WW, 200); }
-    g.fillStyle = '#d8a76a'; rr(g, 180, 110, 60, orch || wag ? FARM.WH - 150 : 760, 26); g.fill(); if (wag) { rr(g, 30, 1076, 360, 38, 19); g.fill(); } if (orch) { rr(g, 30, 870, 360, 36, 18); g.fill(); } rr(g, 30, 430, 360, 40, 20); g.fill(); rr(g, 30, 620, 360, 36, 18); g.fill(); rr(g, 40, 175, 340, 70, 30); g.fill();
+    if (wag && !orch) { g.fillStyle = '#5f9e3e'; g.fillRect(0, 1050, FARM.WW, 90); }
+    g.fillStyle = '#d8a76a'; rr(g, 180, 110, 60, south ? FARM.WH - 160 : orch || wag ? 1010 : 760, 26); g.fill(); if (south) { rr(g, 30, 1330, 360, 36, 18); g.fill(); rr(g, 30, 1520, 360, 36, 18); g.fill(); } if (wag) { rr(g, 30, 1076, 360, 38, 19); g.fill(); } if (orch) { rr(g, 30, 870, 360, 36, 18); g.fill(); } rr(g, 30, 430, 360, 40, 20); g.fill(); rr(g, 30, 620, 360, 36, 18); g.fill(); rr(g, 40, 175, 340, 70, 30); g.fill();
     g.fillStyle = '#6a6a72'; g.fillRect(-300, 30, FARM.WW + 600, 56); g.fillStyle = '#e8e0c8'; for (let x = -300; x < FARM.WW + 300; x += 40) g.fillRect(x, 56, 20, 3);
     g.strokeStyle = '#8a5a2a'; g.lineWidth = 3; const fence = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); const n = Math.hypot(x2 - x1, y2 - y1) / 16; g.fillStyle = '#7a4a1a'; for (let i = 0; i <= n; i++) g.fillRect(x1 + (x2 - x1) * i / n - 1.5, y1 + (y2 - y1) * i / n - 7, 3, 8); };
     fence(0, 95, 160, 95); fence(260, 95, FARM.WW, 95); fence(4, 95, 4, FARM.WH); fence(FARM.WW - 4, 95, FARM.WW - 4, FARM.WH);
+    if (!south) { fence(4, 1140, 176, 1140); fence(244, 1140, FARM.WW - 4, 1140); g.font = '700 9px Cinzel, serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,240,210,.7)'; g.fillText('Wild meadow', 300, 1190); }
     if (!orch) { fence(4, 886, 176, 886); fence(244, 886, FARM.WW - 4, 886); g.font = '700 9px Cinzel, serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,240,210,.7)'; g.fillText('Overgrown', 300, 930); }
     // wheat field
     const fd = FARM.SPOT.field; g.fillStyle = '#7a4a24'; rr(g, fd.x - 4, fd.y - 4, fd.cols * fd.s + 8, Math.ceil(F.patches.length / fd.cols) * fd.s + 8, 6); g.fill();
@@ -509,6 +554,19 @@ FARM.show = function (S, o) {
         g.fillStyle = '#3e8a30'; g.beginPath(); g.arc(x, y - 10, 15, 0, 7); g.arc(x - 9, y - 4, 10, 0, 7); g.arc(x + 9, y - 4, 10, 0, 7); g.fill();
         if (F.trees[i] <= 0) for (let j = 0; j < 4; j++) item(g, 'apple', x + [-8, 6, -2, 9][j], y + [-12, -14, -4, -4][j] + Math.sin(t * 2 + i + j) * .5, .6);
         else { g.fillStyle = `rgba(200,240,150,${.3 + .5 * k})`; for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(x + [-7, 6, 0][j], y + [-11, -9, -2][j], 1.6 + k * 1.5, 0, 7); g.fill(); } } } }]); }
+    if (F.built.pasture) draws.push([SP.pasture.y + 30, () => { const c = SP.pasture; g.strokeStyle = '#8a5a2a'; g.lineWidth = 2.5; g.strokeRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
+      for (let i = 0; i < 3; i++) { const x = c.x - 34 + i * 32 + Math.sin(t * .6 + i * 2) * 6, y = c.y - 8 + (i % 2) * 14; g.fillStyle = '#f4f0e8'; for (const [a, b] of [[-5, 0], [0, -3], [5, 0], [0, 3]]) { g.beginPath(); g.arc(x + a, y + b, 5, 0, 7); g.fill(); } g.fillStyle = '#3a3030'; g.beginPath(); g.arc(x + 9, y - 2, 3.4, 0, 7); g.fill(); g.fillRect(x - 5, y + 5, 2, 5); g.fillRect(x + 3, y + 5, 2, 5); }
+      tray(g, SP.woolTray[0], SP.woolTray[1], 'wool', F.tray.wool, 12); }]);
+    if (F.built.loom) draws.push([SP.loom.y + 33, () => { building(g, SP.loom, '#d8c8e8', '#4a3a7a', 'Loom', t, F.inq.loom > 0); tray(g, SP.loomIn[0], SP.loomIn[1], 'wool', F.inq.loom, 12); tray(g, SP.loomOut[0], SP.loomOut[1], 'cloth', F.tray.cloth, 12); }]);
+    if (F.built.pond) draws.push([SP.pond.y + 30, () => { const c = SP.pond; g.fillStyle = '#7a5a34'; g.beginPath(); g.ellipse(c.x, c.y, c.w / 2 + 4, c.h / 2 + 4, 0, 0, 7); g.fill(); g.fillStyle = '#3a7ab8'; g.beginPath(); g.ellipse(c.x, c.y, c.w / 2, c.h / 2, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const r0 = ((t * 8 + i * 12) % 30); g.globalAlpha = 1 - r0 / 30; g.beginPath(); g.ellipse(c.x - 20 + i * 20, c.y + (i - 1) * 8, r0, r0 * .5, 0, 0, 7); g.stroke(); } g.globalAlpha = 1;
+      tray(g, SP.fishTray[0], SP.fishTray[1], 'fish', F.tray.fish, 12); }]);
+    if (F.built.smoke) draws.push([SP.smoke.y + 33, () => { building(g, SP.smoke, '#6a5a4a', '#2a2a2a', 'Smokehouse', t, F.inq.smoke > 0);
+      if (F.inq.smoke > 0 && Math.random() < .25) { const [sx, sy] = toScreen(SP.smoke.x - 20, SP.smoke.y - 34); st.burst(sx, sy, 1, { col: '160,160,160', ang: -Math.PI / 2, spread: .3, v0: 20, v1: 50, grav: -20, l0: 1, l1: 2 }); }
+      tray(g, SP.smokeIn[0], SP.smokeIn[1], 'fish', F.inq.smoke, 12); tray(g, SP.smokeOut[0], SP.smokeOut[1], 'smoked', F.tray.smoked, 12); }]);
+    if (F.built.hives) draws.push([SP.hives.y + 26, () => { const c = SP.hives; for (let i = 0; i < 3; i++) { const x = c.x - 36 + i * 36, y = c.y; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x, y + 14, 12, 4, 0, 0, 7); g.fill(); g.fillStyle = '#e8c070'; rr(g, x - 10, y - 12, 20, 24, 4); g.fill(); g.fillStyle = '#c89a40'; for (let j = 0; j < 3; j++) g.fillRect(x - 10, y - 8 + j * 7, 20, 2); g.fillStyle = '#4a2a14'; g.fillRect(x - 3, y + 6, 6, 4); }
+      g.fillStyle = '#2a1a10'; for (let i = 0; i < 8; i++) { const a = t * 2 + i * .8; g.beginPath(); g.arc(c.x + Math.cos(a) * (30 + i * 3), c.y - 16 + Math.sin(a * 1.7) * 10, 1.4, 0, 7); g.fill(); }
+      tray(g, SP.honeyTray[0], SP.honeyTray[1], 'honey', F.tray.honey, 12); }]);
     if (F.built.pie) draws.push([SP.pieHouse.y + 33, () => { const on = F.inq.pieA && F.inq.pieF; building(g, SP.pieHouse, '#f0dcb8', '#7a4a8a', 'Pie house', t, on);
       const pi = SP.pieIn; g.fillStyle = '#7a4a22'; rr(g, pi[0] - 20, pi[1] - 12, 40, 24, 4); g.fill(); for (let i = 0; i < Math.min(F.inq.pieA, 5); i++) item(g, 'apple', pi[0] - 12 + i * 6, pi[1] - 3, .5); for (let i = 0; i < Math.min(F.inq.pieF, 5); i++) item(g, 'flour', pi[0] - 12 + i * 6, pi[1] + 6, .45);
       tray(g, SP.pieOut[0], SP.pieOut[1], 'pie', F.tray.pie, 10); }]);
@@ -523,8 +581,8 @@ FARM.show = function (S, o) {
     for (const c of F.cust || []) draws.push([c.y, () => { person(g, c.x, c.y, LOOK[c.look], c.face || -1, c.walk, t + c.look);
       if (!c.out) bubble(g, c.x, c.y - 48, c.k, '×' + c.n, front === c && c.wait > 14);
       else { g.font = '13px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.out === 'cross' ? '😠' : '💛', c.x, c.y - 46); } }]);
-    const HL = [['#5a8a3a', '#c8783a', '#f0c8a0'], ['#3a6aa8', '#2a1a10', '#c8946a'], ['#a8783a', '#e8d8b0', '#f0c8a0']];
-    F.hands.forEach((H, i) => draws.push([H.y, () => person(g, H.x, H.y, HL[i % 3], H.face || 1, H.walk, t * .9 + i, H.stack, true)]));
+    const HL = [['#5a8a3a', '#c8783a', '#f0c8a0'], ['#3a6aa8', '#2a1a10', '#c8946a'], ['#a8783a', '#e8d8b0', '#f0c8a0'], ['#a83a5a', '#1a1a1a', '#8a5a3a'], ['#4aa8a0', '#e8c060', '#f4d0b0']];
+    F.hands.forEach((H, i) => draws.push([H.y, () => person(g, H.x, H.y, HL[i % 5], H.face || 1, H.walk, t * .9 + i, H.stack, true)]));
     draws.push([F.pos[1], () => person(g, F.pos[0], F.pos[1], ['#7a2a1e', '#2a1a14', '#e8b890'], F.face || 1, !!(mv[0] || mv[1]), t, F.stack)]);
     draws.sort((a, b) => a[0] - b[0]).forEach(d => d[1]());
     for (let i = flies.length - 1; i >= 0; i--) { const f = flies[i]; f.t += dt * 2.4; if (f.t >= 1) { flies.splice(i, 1); continue; } const e = f.t; item(g, 'coin', f.x0 + (f.x1 - f.x0) * e, f.y0 + (f.y1 - f.y0) * e - Math.sin(e * Math.PI) * 40, 1); }
