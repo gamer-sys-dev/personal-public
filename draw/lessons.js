@@ -311,6 +311,115 @@ L('kawaii', 'Make it cute', 'Tips', 1, ['cute', 'kawaii', 'tip', 'tips', 'chibi'
   ['Now try it on anything: a cloud, a cactus, a phone, even a sock.', [star(330, 80, 14, 4, 0.35), star(70, 120, 10, 4, 0.35)]]
 ]);
 
+// ---------------- batch two ----------------
+L('dragon', 'Dragon', 'Fantasy', 2, ['dragon', 'dragons', 'dino', 'monster', 'fantasy', 'wings', 'fire'], [
+  ['A wide oval for the head.', [E(200, 140, 80, 65)]],
+  ['A rounder snout at the bottom of the head, with two nostrils.', [E(200, 178, 46, 28), ...both('*' + C(186, 172, 4))]],
+  ['Curved horns on top, frilly ears at the sides and spikes down the middle.', [...both('M156 92C146 62 150 42 164 30C162 56 168 74 176 84', 'M124 122L88 104L114 144'), 'M188 80L200 62L212 80']],
+  ['Big eyes and a smile on the snout.', [...eyes(166, 132, 10, 13), 'M180 188Q200 202 220 188']],
+  ['A round body with a stripy tummy.', [...both('M150 196C118 240 116 320 150 350L200 350'), E(200, 292, 38, 50), 'M166 272L234 272M164 296L236 296M168 320L232 320']],
+  ['Bat wings on each side and a tail with a pointy tip.', [...both('M140 232C90 200 60 210 50 240C70 236 80 248 76 262C92 254 104 262 104 276C120 266 134 268 142 278'), 'M240 345C300 360 340 330 345 290', 'M332 296L346 270L360 300Z']]
+]);
+L('dinosaur', 'Dinosaur', 'Animals', 2, ['dinosaur', 'dino', 'stegosaurus', 'dinosaurs', 'animal', 'jurassic'], [
+  ['A big hump for the body, flat along the bottom.', ['M80 290C80 200 160 160 230 175C280 186 310 230 316 290Z']],
+  ['A long neck going up to a round head.', ['M104 222C90 196 70 168 62 140C54 110 82 90 106 100C126 108 130 132 120 152C126 176 140 198 152 208']],
+  ['A tail that tapers to a point.', ['M300 248C330 256 360 272 380 300C350 300 320 292 310 286']],
+  ['Four chunky legs. You can only see two from the side.', ['M110 290L110 332Q110 342 120 342L140 342Q150 342 150 332L150 290', 'M250 290L250 332Q250 342 260 342L280 342Q290 342 290 332L290 290']],
+  ['Spiky plates along the back.', ['M136 194L150 160L166 186', 'M176 176L192 140L208 172', 'M220 174L236 140L250 180', 'M262 192L280 160L290 204']],
+  ['A face and some spots.', ['*' + C(90, 118, 7), '!' + C(88, 115, 2.5), 'M68 140Q84 150 98 142', E(104, 134, 8, 5), C(200, 240, 11), C(246, 262, 8), C(166, 264, 7)]]
+]);
+L('hamster', 'Hamster', 'Animals', 1, ['hamster', 'hamsters', 'guinea pig', 'mouse', 'pet', 'animal'], [
+  ['A big round body. Hamsters are basically a ball!', [E(200, 220, 120, 100)]],
+  ['Two little round ears.', both(arc(132, 136, 22, 22, 150, 390), C(132, 136, 10))],
+  ['Eyes, a tiny nose and a mouth.', [...eyes(162, 204, 9, 11), '*' + E(200, 222, 6, 4), 'M200 226L200 232M200 232Q193 240 186 234M200 232Q207 240 214 234']],
+  ['Puffy cheeks, full of snacks.', [...both('M104 222C96 252 120 272 150 262'), ...blush(140, 240)]],
+  ['Little paws holding a seed, and feet at the bottom.', ['M200 256C212 264 212 290 200 296C188 290 188 264 200 256Z', ...both(E(180, 276, 12, 9), E(152, 318, 20, 10))]]
+]);
+L('butterfly', 'Butterfly', 'Animals', 2, ['butterfly', 'butterflies', 'insect', 'bug', 'wings', 'garden'], [
+  ['A long thin body and a round head.', ['M200 122C212 122 214 142 210 200C208 250 206 280 200 286C194 280 192 250 190 200C186 142 188 122 200 122Z', C(200, 108, 16)]],
+  ['Two big top wings.', both('M194 160C150 80 70 60 60 110C52 160 110 200 194 200')],
+  ['Two smaller bottom wings.', both('M194 212C130 212 90 240 100 290C110 330 170 320 196 252')],
+  ['Curly antennae.', both('M194 94C185 70 170 55 160 50', '*' + C(160, 50, 6))],
+  ['Patterns. Whatever you draw on one wing, copy on the other.', both(C(112, 118, 18), C(150, 168, 10), C(140, 272, 14), heart(170, 232, 7))]
+]);
+L('cactus', 'Cactus', 'Food', 1, ['cactus', 'cacti', 'plant', 'succulent', 'pot', 'flower'], [
+  ['A pot: a rim on top and a shape that gets narrower at the bottom.', ['M120 260L280 260L280 286L120 286Z', 'M130 286L150 370L250 370L270 286']],
+  ['The cactus is a tall rounded shape coming out of the pot.', ['M165 260L165 110C165 70 235 70 235 110L235 260']],
+  ['Two arms, one on each side, at different heights.', ['M165 200L130 200C110 200 104 186 104 170L104 140C104 120 130 120 130 140L130 172L165 172', 'M235 180L268 180C286 180 292 168 292 150L292 128C292 108 268 108 268 128L268 152L235 152']],
+  ['Little spikes in pairs.', ['M180 120l-8 -4M222 130l8 -4M188 158l-8 -4M216 206l8 -4M184 232l-8 -4M114 150l-8 -2M284 138l8 -2']],
+  ['A face and a flower on top.', [...eyes(185, 176, 7, 9), 'M192 192Q200 199 208 192', C(200, 58, 9), C(213, 68, 9), C(209, 84, 9), C(191, 84, 9), C(187, 68, 9), C(200, 72, 6)]]
+]);
+L('mushroom', 'Mushroom house', 'Fantasy', 2, ['mushroom', 'toadstool', 'fairy', 'house', 'home', 'fantasy', 'garden'], [
+  ['A big dome for the roof, with a curved bottom.', ['M60 200C60 100 140 60 200 60C260 60 340 100 340 200Q200 230 60 200Z']],
+  ['The house underneath, a bit wider at the bottom.', ['M140 212L130 350Q200 362 270 350L260 212']],
+  ['A round topped door and a window.', ['M175 352L175 292C175 266 225 266 225 292L225 352', '*' + C(214, 322, 4), C(160, 258, 14), 'M146 258L174 258M160 244L160 272']],
+  ['Spots on the roof.', [E(120, 140, 22, 16), E(200, 100, 26, 18), E(280, 140, 22, 16), E(160, 180, 14, 10), E(246, 182, 14, 10)]],
+  ['Grass along the bottom and a chimney with smoke.', ['M30 350Q60 340 90 352Q120 342 136 352M264 352Q290 340 320 352Q350 342 370 350', 'M258 84L258 52L282 52L282 96', 'M270 42C260 30 282 22 272 8']]
+]);
+L('moon', 'Sleepy moon', 'Fantasy', 1, ['moon', 'night', 'stars', 'sky', 'space', 'sleep', 'bedtime'], [
+  ['A crescent: a big curve, then a smaller curve inside it back to the start.', ['M240 60C150 70 100 140 110 220C120 300 190 350 270 340C200 320 160 260 170 190C176 130 210 85 240 60Z']],
+  ['A sleepy eye and a smile on the fat part.', ['M130 188Q142 198 154 188', 'M134 194L128 202M142 198L140 206', 'M142 240Q152 248 162 240', E(152, 216, 9, 5)]],
+  ['Stars round about.', [star(300, 120, 20), star(330, 220, 12), star(290, 290, 9), star(60, 80, 10)]],
+  ['A fluffy cloud to sleep on.', ['M150 380C128 380 128 348 156 348C156 320 200 316 210 340C222 320 262 328 256 352C284 352 284 382 256 382Z']]
+]);
+L('rose', 'Rose', 'Fashion', 3, ['rose', 'roses', 'flower', 'flowers', 'valentine', 'love', 'garden'], [
+  ['Start in the middle with a small spiral, like a snail shell.', ['M200 150C185 150 180 165 192 172C210 180 222 160 210 145C195 130 168 145 168 168']],
+  ['Wrap two petals round the spiral.', ['M168 168C165 195 190 210 215 200C240 190 245 160 232 140', 'M232 140C225 120 195 112 178 122']],
+  ['Bigger petals round those, open at the top.', ['M150 150C130 180 140 230 200 236C255 232 270 190 255 150', 'M150 150C160 120 180 108 200 110', 'M255 150C252 130 240 118 225 115']],
+  ['A cup of outer petals underneath.', ['M140 160C110 200 130 260 200 268C270 260 290 200 260 160']],
+  ['A stem with a leaf and a thorn.', ['M200 268C198 300 200 340 196 380', 'M198 320C170 300 140 305 130 320C150 335 180 335 198 320Z', 'M198 320L142 318', 'M199 296l10 -6']]
+]);
+L('heels', 'High heels', 'Fashion', 3, ['shoe', 'shoes', 'heels', 'high heels', 'fashion', 'stiletto'], [
+  ['The top of the shoe: from the toe, over the front, then a long low curve up to the back.', ['M60 300Q56 270 100 266C130 263 150 258 170 252', 'M170 252Q240 250 330 196', 'M330 196C345 200 348 222 345 250']],
+  ['The sole: from the toe, curving up under the arch to the back.', ['M60 300Q62 314 84 314C150 314 210 300 260 268C290 250 320 248 345 250']],
+  ['A tall thin heel.', ['M318 250L324 362L338 362L344 250']],
+  ['A bow on the toe and some sparkle.', ['M128 262L110 250L110 274ZM128 262L146 250L146 274Z', C(128, 262, 4), star(70, 220, 12, 4, 0.35), star(250, 330, 10, 4, 0.35)]]
+]);
+L('trainer', 'Trainer', 'Fashion', 2, ['trainer', 'trainers', 'sneaker', 'sneakers', 'shoe', 'shoes', 'sport'], [
+  ['A thick sole with rounded ends.', ['M50 300L340 300Q360 300 360 320Q360 340 340 340L70 340Q50 340 50 320Z']],
+  ['The top of the shoe: low at the toe, rising to the ankle at the back.', ['M60 300C60 262 100 252 140 246L190 210C205 200 225 196 245 198L300 200C326 204 340 230 342 300']],
+  ['A tongue poking up, and a line across the toe.', ['M190 210L184 178C184 166 206 162 212 174L228 200', 'M62 292C80 272 110 264 140 262']],
+  ['Laces across the front.', ['M170 228L200 214M158 240L186 230M146 250L172 244']],
+  ['Add your own design: a star, stripes, anything.', [star(272, 256, 20), 'M60 318L350 318', 'M318 202L346 206L344 250']]
+]);
+L('perfume', 'Perfume', 'Fashion', 2, ['perfume', 'bottle', 'scent', 'makeup', 'beauty', 'spray'], [
+  ['A big round bottle.', [E(200, 268, 95, 88)]],
+  ['A short neck on top.', ['M180 182L180 160L220 160L220 182']],
+  ['A jewel shaped lid.', ['M168 160L176 112L200 92L224 112L232 160Z', 'M200 92L200 160M176 112L224 112']],
+  ['A spray pump with a tube and a squeezy bulb.', ['M228 140C262 128 290 144 304 150', E(326, 156, 22, 18)]],
+  ['A heart label and a shine on the glass.', [heart(200, 270, 26), arc(200, 268, 72, 66, 200, 250)]]
+]);
+L('nose', 'Nose', 'Faces', 3, ['nose', 'noses', 'face', 'portrait', 'realistic'], [
+  ['Artists start a nose with a ball for the tip and two lines for the bridge. Draw them lightly.', ['~' + C(200, 250, 30), '~M186 130L178 240', '~M214 130L222 240']],
+  ['Draw the bottom of the ball for the tip of the nose.', [arc(200, 250, 30, 26, 30, 150)]],
+  ['The sides of the nose curve out round the tip.', both('M172 238C150 244 148 274 172 278')],
+  ['Two nostrils, like little tilted beans.', both('*' + Er(186, 272, 9, 5, -20))],
+  ['One soft line down the side for shadow. Then rub out your guide lines.', ['M190 130C194 170 188 210 178 236']]
+]);
+L('hand', 'Hand', 'Faces', 3, ['hand', 'hands', 'fingers', 'arm', 'person', 'realistic'], [
+  ['The mitten trick: draw a mitten shape first, lightly.', ['~M140 340L140 160C140 110 258 110 258 170L258 340', '~M140 280C110 270 92 236 104 222C114 210 130 222 140 240']],
+  ['Split the top into four fingers. The middle one is the longest.', ['M140 232L140 150C140 128 168 128 168 150L168 232', 'M170 232L170 122C170 100 200 100 200 122L200 232', 'M202 232L202 136C202 114 230 114 230 136L230 232', 'M232 232L232 170C232 150 258 150 258 170L258 232']],
+  ['The palm, the wrist and the thumb.', ['M140 232L140 340', 'M258 232L258 340', 'M140 280C110 270 92 236 104 222C114 210 130 222 140 240']],
+  ['Nails at the tips and lines for the knuckles.', ['M146 146Q154 136 162 146', 'M176 118Q185 108 194 118', 'M208 132Q216 122 224 132', 'M238 166Q245 158 252 166', 'M146 196L162 196M176 182L194 182M208 188L224 188M238 204L252 204']],
+  ['Palm lines, then rub out the mitten.', ['M150 260Q190 250 240 262', 'M146 292Q190 300 220 270']]
+]);
+L('profile', 'Face from the side', 'Faces', 3, ['profile', 'side', 'face', 'portrait', 'girl', 'person', 'people', 'head'], [
+  ['A light circle for the head. The face will come out of the left side.', ['~' + C(210, 170, 90)]],
+  ['The front of the face: forehead, the bump for the eyebrow, then the nose.', ['M150 90C130 110 122 140 125 165', 'M125 165C122 180 110 200 104 210C102 216 110 220 122 220']],
+  ['Lips and chin: in, out for the top lip, in, out for the bottom lip, then the chin.', ['M122 220C126 226 120 232 118 236C124 240 126 244 120 250C126 256 132 258 136 258', 'M136 258C134 272 140 290 160 296C185 300 210 290 230 270']],
+  ['From the side, the eye is a triangle shape. Add lashes and an eyebrow.', ['M150 160L170 156Q162 170 150 164', 'M150 160L142 154M150 162L142 162', 'M140 142Q158 134 176 140']],
+  ['An ear in the middle of the head, and the neck.', ['M240 170C262 160 272 190 262 210C256 222 246 222 242 216', 'M175 296L180 370', 'M250 262C255 300 262 340 280 370']],
+  ['Hair over the top and down the back. Rub out the circle.', ['M150 90C170 50 250 40 290 90C320 130 310 200 290 240', 'M150 90C200 100 230 120 245 160', 'M290 240C300 280 320 320 340 360']]
+]);
+L('fashion', 'Fashion model', 'Fashion', 3, ['fashion', 'model', 'girl', 'person', 'people', 'outfit', 'dress', 'body', 'figure', 'clothes', 'design'], [
+  ['Fashion designers start with a quick figure. A small oval head and a long neck.', ['M178 60C178 30 222 30 222 60C222 84 210 92 200 92C190 92 178 84 178 60Z', 'M193 90L192 104M207 90L208 104']],
+  ['Shoulders, then the body going in to a small waist.', both('M192 104L160 110L152 122', 'M162 114C168 150 172 170 182 190')],
+  ['A dress: a neckline and a skirt that flares out.', ['M172 112Q200 140 228 112', 'M182 190C160 240 140 280 128 300Q200 314 272 300C260 280 240 240 218 190', 'M182 190L218 190']],
+  ['Arms hanging down by her sides.', both('M154 120C146 152 142 182 140 212C138 226 146 230 152 220')],
+  ['Long legs and shoes. Fashion drawings have extra long legs!', both('M176 306L172 376', 'M194 308L190 376', 'M172 376L162 388L192 388L190 376')],
+  ['Hair and a simple face.', [...both('M180 48C164 70 168 100 158 124'), 'M180 48C190 28 214 28 222 46', 'M222 46C234 70 232 100 242 124', ...both('*' + C(191, 60, 2.5)), 'M194 74Q200 78 206 74']]
+]);
+
 const CATS = ['Animals', 'Food', 'Christmas', 'Fashion', 'Fantasy', 'Faces', 'Tips'];
 root.LTD = { LESSONS, CATS, mir };
 })(typeof window !== 'undefined' ? window : globalThis);

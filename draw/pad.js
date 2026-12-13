@@ -20,7 +20,15 @@ class Pad {
     this.guide = document.createElement('div');
     this.guide.className = 'guide';
     this.paint = this.layer(); this.lines = this.layer();
-    this.el.append(this.guide, this.paint, this.lines);
+    this.stage = document.createElement('div');
+    this.stage.className = 'stage';
+    this.stage.append(this.guide, this.paint, this.lines);
+    this.fit = document.createElement('button');
+    this.fit.className = 'fit'; this.fit.textContent = '⤢ Zoom out'; this.fit.type = 'button';
+    this.fit.addEventListener('click', () => this.zoom(1, 0, 0));
+    this.el.append(this.stage, this.fit);
+    this.z = { s: 1, x: 0, y: 0 };
+    this.touches = new Map();
     host.appendChild(this.el);
     this.pc = this.paint.getContext('2d', { willReadFrequently: true });
     this.lc = this.lines.getContext('2d', { willReadFrequently: true });
@@ -36,24 +44,70 @@ class Pad {
   bind() {
     const c = this.lines;
     c.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'pen') this.penSeen = true;
-      if (this.penSeen && e.pointerType === 'touch') return; // resting hand while using a pencil
-      if (this.active != null) return;
       e.preventDefault();
+      if (e.pointerType === 'pen') this.penSeen = true;
+      if (e.pointerType === 'touch') {
+        if (this.penSeen) return; // resting hand while using a pencil
+        this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try { c.setPointerCapture(e.pointerId); } catch (_) {}
+        if (this.touches.size === 2) { this.cancelStroke(); this.startGesture(); return; }
+        if (this.touches.size > 2 || this.gesture) return;
+      }
+      if (this.active != null) return;
       this.active = e.pointerId;
       try { c.setPointerCapture(e.pointerId); } catch (_) {}
       this.start(this.pos(e));
     });
     c.addEventListener('pointermove', e => {
+      if (this.touches.has(e.pointerId)) {
+        this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.gesture) { e.preventDefault(); this.moveGesture(); return; }
+      }
       if (e.pointerId !== this.active) return;
       e.preventDefault();
       const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
       for (const ev of (list.length ? list : [e])) this.move(this.pos(ev));
     });
-    const end = e => { if (e.pointerId !== this.active) return; this.active = null; this.finish(); };
+    const end = e => {
+      this.touches.delete(e.pointerId);
+      if (this.gesture) { if (!this.touches.size) this.gesture = null; return; }
+      if (e.pointerId !== this.active) return;
+      this.active = null; this.finish(e.type === 'pointerup');
+    };
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
     c.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  // two fingers: zoom and move around
+  local(p) { const r = this.el.getBoundingClientRect(); return { x: p.x - r.left, y: p.y - r.top }; }
+  startGesture() {
+    const [a, b] = [...this.touches.values()].map(p => this.local(p));
+    this.gesture = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, z: Object.assign({}, this.z) };
+  }
+  moveGesture() {
+    if (this.touches.size < 2) return;
+    const g = this.gesture, [a, b] = [...this.touches.values()].slice(0, 2).map(p => this.local(p));
+    const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const s = Math.max(1, Math.min(5, g.z.s * d / g.d));
+    const cx = (g.m.x - g.z.x) / g.z.s, cy = (g.m.y - g.z.y) / g.z.s;
+    this.zoom(s, m.x - cx * s, m.y - cy * s);
+  }
+  zoom(s, x, y) {
+    const W = this.el.clientWidth;
+    x = Math.min(0, Math.max(W - W * s, x)); y = Math.min(0, Math.max(W - W * s, y));
+    if (s < 1.03) { s = 1; x = 0; y = 0; }
+    this.z = { s, x, y };
+    this.stage.style.transform = s === 1 ? '' : `translate(${x}px, ${y}px) scale(${s})`;
+    this.fit.classList.toggle('on', s > 1);
+  }
+  cancelStroke() {
+    if (this.active == null) return;
+    this.active = null; this.pendingTap = null;
+    if (this.drawing) {
+      this.drawing = false;
+      const s = this.undoStack.pop();
+      if (s) { if (s.l) this.lc.putImageData(s.l, 0, 0); if (s.p) this.pc.putImageData(s.p, 0, 0); }
+    }
   }
 
   snapshot(which) {
@@ -76,8 +130,7 @@ class Pad {
 
   start(pt) {
     const t = this.tool;
-    if (t === 'fill') { this.snapshot('p'); this.fill(pt.x, pt.y); this.changed(); return; }
-    if (t === 'sticker') { this.snapshot('l'); this.stamp(pt); this.changed(); return; }
+    if (t === 'fill' || t === 'sticker') { this.pendingTap = pt; return; }
     this.snapshot(t === 'pen' ? 'l' : t === 'rubber' ? 'lp' : 'p');
     this.last = pt; this.mid = pt; this.drawing = true;
     this.dot(pt);
@@ -118,7 +171,54 @@ class Pad {
     }
     this.last = pt; this.mid = mid;
   }
-  finish() { if (this.drawing) { this.drawing = false; this.changed(); } }
+  finish(up) {
+    const pt = this.pendingTap; this.pendingTap = null;
+    if (pt && up) {
+      if (this.tool === 'fill') { this.snapshot('p'); this.fill(pt.x, pt.y); }
+      else { this.snapshot('l'); this.stamp(pt); }
+      this.changed(); return;
+    }
+    if (this.drawing) { this.drawing = false; this.changed(); }
+  }
+
+  // Turn a photo of a pencil drawing into lines to colour in.
+  // Adaptive threshold: a pixel is a line if it is darker than the paper around it.
+  fromPhoto(img, strength) {
+    const S = SIZE, t = document.createElement('canvas'); t.width = t.height = S;
+    const x = t.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, S, S);
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, k = Math.min(S / w, S / h) * 0.96;
+    const ix = (S - w * k) / 2, iy = (S - h * k) / 2, iw = w * k, ih = h * k, band = 14;
+    x.drawImage(img, ix, iy, iw, ih);
+    const d = x.getImageData(0, 0, S, S).data, N = S * S, L = new Float32Array(N);
+    for (let i = 0; i < N; i++) L[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+    const W = S + 1, I = new Float64Array(W * W);
+    for (let yy = 0; yy < S; yy++) { let row = 0; for (let xx = 0; xx < S; xx++) { row += L[yy * S + xx]; I[(yy + 1) * W + xx + 1] = I[yy * W + xx + 1] + row; } }
+    const r = 22, c = [22, 14, 8][strength] || 14, on = new Uint8Array(N);
+    for (let yy = 0; yy < S; yy++) {
+      const y0 = Math.max(0, yy - r), y1 = Math.min(S, yy + r + 1);
+      for (let xx = 0; xx < S; xx++) {
+        const x0 = Math.max(0, xx - r), x1 = Math.min(S, xx + r + 1);
+        const mean = (I[y1 * W + x1] - I[y0 * W + x1] - I[y1 * W + x0] + I[y0 * W + x0]) / ((x1 - x0) * (y1 - y0));
+        const v = L[yy * S + xx];
+        if (v < mean - c && v < 225 && xx > ix + band && xx < ix + iw - band && yy > iy + band && yy < iy + ih - band) on[yy * S + xx] = 1;
+      }
+    }
+    // drop specks, then thicken a little so the lines hold the fill
+    const clean = new Uint8Array(N);
+    for (let i = S + 1; i < N - S - 1; i++) {
+      if (!on[i]) continue;
+      const n = on[i - 1] + on[i + 1] + on[i - S] + on[i + S] + on[i - S - 1] + on[i - S + 1] + on[i + S - 1] + on[i + S + 1];
+      if (n >= 2) clean[i] = 1;
+    }
+    const img2 = this.lc.createImageData(S, S), D = img2.data, [ir, ig, ib] = rgb(INK);
+    for (let i = S; i < N - S; i++) {
+      if (clean[i] || clean[i - 1] || clean[i + 1] || clean[i - S] || clean[i + S]) { const q = i * 4; D[q] = ir; D[q + 1] = ig; D[q + 2] = ib; D[q + 3] = 255; }
+    }
+    this.snapshot('l');
+    this.lc.putImageData(img2, 0, 0);
+    this.changed();
+  }
 
   sparkle(pt) {
     const ctx = this.pc, r = this.widths() * 1.6;

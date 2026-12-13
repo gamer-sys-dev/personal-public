@@ -12,8 +12,9 @@ function load() {
   try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && typeof d === 'object') return Object.assign(fresh(), d); } catch (e) {}
   return fresh();
 }
-function fresh() { return { done: {}, wish: [], mode: 'screen', guide: 1, cat: 'All' }; }
+function fresh() { return { done: {}, wish: [], mode: 'paper', guide: 1, cat: 'All', m2: 1 }; }
 let S = load();
+if (!S.m2) { S.mode = 'paper'; S.m2 = 1; save(); }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
@@ -162,8 +163,9 @@ function home() {
       <div class="hbtns"><button class="btn" data-act="gallery">🖼️ <span>My pictures</span></button><button class="btn round" data-act="settings" aria-label="Settings">⚙️</button></div>
     </header>
     <div class="bigacts">
-      <button class="big pinkg" data-act="freedraw"><span>✏️</span>Draw your own</button>
-      <button class="big blueg" data-act="pick"><span>🎨</span>Colouring</button>
+      <button class="big pinkg" data-act="photo"><span>📷</span>Colour my paper drawing</button>
+      <button class="big blueg" data-act="pick"><span>🎨</span>Colouring pages</button>
+      <button class="big purpg" data-act="freedraw"><span>✏️</span>Draw on screen</button>
     </div>
     <div class="search"><span>🔍</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="What do you want to draw?" value="${esc(q)}"></div>
     <div id="results"></div>`;
@@ -206,6 +208,7 @@ function lesson() {
         <div class="dots"></div>
         <p class="tip"></p>
         <div class="lnav"><button class="btn" data-act="prev">◀ Back</button><button class="btn round" data-act="replay" aria-label="Watch again">↻</button><button class="btn pink" data-act="next"></button></div>
+        <button class="link" data-act="allsteps">🧩 See all the steps</button>
       </section>
       ${paper ? '' : `<section class="practice">
         <div class="ptools">
@@ -241,11 +244,13 @@ function finished() {
   const mine = pad && !pad.isBlank();
   modal(`<div class="finpic">${lessonSvg(l, -1)}</div><h2>Brilliant drawing!</h2><p>What next?</p>
     <div class="col">${mine ? '<button class="btn pink" data-m="mine">🎨 Colour my drawing</button>' : ''}
-    <button class="btn ${mine ? '' : 'pink'}" data-m="lesson">🎨 Colour this picture</button>
+    ${S.mode === 'paper' ? '<button class="btn pink" data-m="photo">📷 Colour my paper drawing</button>' : ''}
+    <button class="btn ${mine || S.mode === 'paper' ? '' : 'pink'}" data-m="lesson">🎨 Colour this picture</button>
     <button class="btn" data-m="again">🔁 Draw it again</button>
     <button class="btn" data-m="home">📚 More lessons</button></div>`, a => {
     if (a === 'mine') { const lines = pad.lines.toDataURL('image/png'); go({ name: 'studio', lesson: l.id, lines }); }
     else if (a === 'lesson') go({ name: 'studio', lesson: l.id, outline: true });
+    else if (a === 'photo') takePhoto(l.id);
     else if (a === 'again') go({ name: 'lesson', id: l.id, step: 0 });
     else go({ name: 'home' });
   });
@@ -269,11 +274,15 @@ function studio() {
         <div id="swatches"></div>
       </section></div>`;
   pad = new Pad(document.getElementById('padhost'), { onchange: () => { clearTimeout(saveT); saveT = setTimeout(saveArt, 1200); } });
-  const ready = v.reopen ? Promise.all([pad.loadImage('l', v.reopen.lines), pad.loadImage('p', v.reopen.paint)])
+  if (v.photo) {
+    app.querySelector('.toolbox').insertAdjacentHTML('afterbegin', `<div class="photobar"><span>Lines:</span><div class="seg">${['Fewer', 'Normal', 'More'].map((t, i) => `<button class="${(v.strength ?? 1) === i ? 'on' : ''}" data-act="strength" data-s="${i}">${t}</button>`).join('')}</div><button class="btn" data-act="photo">📷 New photo</button></div>`);
+  }
+  const ready = v.photo ? Promise.resolve(pad.fromPhoto(v.photo, v.strength ?? 1)) : v.reopen ? Promise.all([pad.loadImage('l', v.reopen.lines), pad.loadImage('p', v.reopen.paint)])
     : v.lines ? pad.loadImage('l', v.lines) : Promise.resolve(v.outline && l ? pad.drawPaths(l.steps.flatMap(s => s.p)) : null);
   ready.then(() => { v.lines = null; v.reopen = null; });
-  pad.color = v.outline || v.lines || v.reopen ? '#ff8fab' : INK;
-  setTool(v.outline || v.reopen || v.lines ? 'fill' : 'pen');
+  const colouring = v.outline || v.lines || v.reopen || v.photo;
+  pad.color = colouring ? '#ff8fab' : INK;
+  setTool(colouring ? 'fill' : 'pen');
   setSize(1);
 }
 function setTool(t) {
@@ -300,11 +309,36 @@ function saveArt() {
 function leaveStudio() { if (view.name === 'studio' && pad) { clearTimeout(saveT); saveArt(); } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leaveStudio(); });
 
+// ----- photo of a paper drawing (stays on this device) -----
+const fileIn = document.createElement('input');
+fileIn.type = 'file'; fileIn.accept = 'image/*'; fileIn.hidden = true;
+document.body.appendChild(fileIn);
+let photoFor = null;
+function takePhoto(lessonId) { photoFor = lessonId || null; fileIn.value = ''; fileIn.click(); }
+fileIn.addEventListener('change', () => {
+  const f = fileIn.files && fileIn.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    if (view.name === 'studio' && view.photo) { view.photo = im; view.strength = 1; pad.fromPhoto(im, 1); setStrength(1); }
+    else go({ name: 'studio', lesson: photoFor, photo: im, strength: 1 });
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast('Tap a space to fill it with colour 🎨');
+  };
+  im.onerror = () => toast('That photo could not be opened');
+  im.src = url;
+});
+function setStrength(i) { view.strength = i; app.querySelectorAll('[data-act=strength]').forEach(b => b.classList.toggle('on', +b.dataset.s === i)); }
+
+function allSteps() {
+  const l = byId(view.id);
+  modal(`<h2>${esc(l.name)}: all the steps</h2><div class="allsteps">${l.steps.map((s, i) => `<div><b>${i + 1}</b>${lessonSvg(l, i, '#a79aae')}</div>`).join('')}<div><b>✓</b>${lessonSvg(l, -1)}</div></div><div class="row"><button class="btn pink" data-m="x">Close</button></div>`).classList.add('wide');
+}
+
 // ----- pick something to colour -----
 function pick() {
   app.innerHTML = `<header class="top"><button class="btn" data-act="home">‹ Back</button><h1>Colouring</h1><span class="spacer"></span></header>
-    <p class="lead">Pick a picture to colour in, or start with a blank page.</p>
-    <div class="grid"><button class="lcard blank" data-act="freedraw"><div class="thumb"><span>✏️</span></div><b>Blank page</b></button>
+    <p class="lead">Pick a picture to colour in, take a photo of your own drawing, or start with a blank page.</p>
+    <div class="grid"><button class="lcard blank" data-act="photo"><div class="thumb"><span>📷</span></div><b>My paper drawing</b></button><button class="lcard blank" data-act="freedraw"><div class="thumb"><span>✏️</span></div><b>Blank page</b></button>
     ${LESSONS.filter(l => l.cat !== 'Tips').map(l => `<button class="lcard" data-act="colourthis" data-id="${l.id}"><div class="thumb">${lessonSvg(l, -1)}</div><b>${esc(l.name)}</b></button>`).join('')}</div>`;
 }
 
@@ -364,6 +398,9 @@ app.addEventListener('click', e => {
     case 'gallery': go({ name: 'gallery' }); break;
     case 'settings': go({ name: 'settings' }); break;
     case 'pick': go({ name: 'pick' }); break;
+    case 'photo': takePhoto(view.name === 'studio' ? view.lesson : null); break;
+    case 'strength': if (pad && view.photo) { const i = +b.dataset.s; setStrength(i); pad.fromPhoto(view.photo, i); } break;
+    case 'allsteps': allSteps(); break;
     case 'freedraw': go({ name: 'studio' }); break;
     case 'cat': S.cat = b.dataset.c; save(); results(); break;
     case 'lesson': go({ name: 'lesson', id: b.dataset.id, step: 0 }); break;

@@ -1,5 +1,5 @@
 // Caches the game so it opens without signal. Bump VERSION when files change.
-const VERSION = 'ltd-v1';
+const VERSION = 'ltd-v2';
 const FILES = ['./', 'index.html', 'style.css', 'lessons.js', 'pad.js', 'app.js', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))));
