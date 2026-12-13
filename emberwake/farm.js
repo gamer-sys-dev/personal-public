@@ -50,6 +50,16 @@ FARM.PADS = [
   { id: 'hand3', name: 'Third farmhand', cost: 1800, at: [210, 600], after: ['hand2', 'stall3'], icon: 'hand' },
   { id: 'still4', name: 'Alchemist\'s still', cost: 2500, at: [388, 690], after: ['still3', 'stall3'], icon: 'pot:feather' },
 ];
+// The keep wagon: pads that never run out. Fill one and the wagon takes the coins up to Emberwake for something real;
+// the price then rises (cap stops it running away). The reward itself is paid by game.js (o.supply).
+FARM.SUPPLY = [
+  { id: 'gold', name: 'Gold for the keep', icon: 'goldbag', base: 200, grow: 1, cap: 200, at: [60, 1095] },
+  { id: 'mats', name: 'Forge supplies', icon: 'ore', base: 300, grow: 1.12, cap: 1500, at: [150, 1095] },
+  { id: 'crate', name: 'A crate of gear', icon: 'crate', base: 700, grow: 1.2, cap: 4000, at: [270, 1095] },
+  { id: 'tome', name: 'A Tome of Insight', icon: 'tome', base: 2500, grow: 1.5, cap: 40000, at: [360, 1095] },
+];
+FARM.wagonOpen = F => !!F.built.cart;
+FARM.supplyCost = (F, s) => Math.round(Math.min(s.cap, s.base * Math.pow(s.grow, (F.sent || {})[s.id] || 0)) / 10) * 10;
 FARM.PRICE = { egg: 3, wheat: 2, flour: 6, bread: 14, milk: 9, apple: 4, pie: 24 };
 // The still: what each level brews, by weight. Better stills brew rarer things.
 FARM.BREW = {
@@ -80,7 +90,7 @@ const INQ_CAP = { mill: 14, bakeF: 10, bakeE: 10, still: 12, pieA: 10, pieF: 10 
 // Bring any saved farm up to date (older v2 saves had one counter list, one farmhand and a potion count).
 FARM.fix = function (F) {
   if (Array.isArray(F.counter)) { F.shelf = {}; for (const k of F.counter) F.shelf[k] = Math.min(6, (F.shelf[k] || 0) + 1); delete F.counter; }
-  F.shelf = F.shelf || {};
+  F.shelf = F.shelf || {}; F.sent = F.sent || {}; F.spaid = F.spaid || {};
   if (typeof F.tray.potion === 'number') { F.pots = Array(F.tray.potion).fill('potion'); delete F.tray.potion; }
   F.pots = F.pots || [];
   for (const k of ['egg', 'flour', 'bread', 'milk', 'pie']) F.tray[k] = F.tray[k] || 0;
@@ -261,6 +271,13 @@ FARM.player = function (F, dt, mv, ev) {
     if (F.paid[p.id] >= p.cost) { F.built[p.id] = 1; FARM.fix(F); ev.push({ t: 'built', id: p.id, name: p.name, x: p.at[0], y: p.at[1] }); }
     return;
   }
+  if (F.wlock && !FARM.SUPPLY.some(s => s.id === F.wlock && near(P, s.at[0], s.at[1], 30))) F.wlock = null; // step off to buy again
+  if (FARM.wagonOpen(F)) for (const s of FARM.SUPPLY) if (near(P, s.at[0], s.at[1], 24) && F.coins > 0 && F.wlock !== s.id) {
+    const cost = FARM.supplyCost(F, s), n = Math.min(cost - (F.spaid[s.id] || 0), F.coins, Math.max(1, Math.ceil(cost / 14)));
+    F.coins -= n; F.spaid[s.id] = (F.spaid[s.id] || 0) + n; ev.push({ t: 'pay', n, x: s.at[0], y: s.at[1] });
+    if (F.spaid[s.id] >= cost) { F.spaid[s.id] = 0; F.sent[s.id] = (F.sent[s.id] || 0) + 1; F.wlock = s.id; ev.push({ t: 'supply', id: s.id, name: s.name, x: s.at[0], y: s.at[1] }); }
+    return;
+  }
 };
 // Away from the farm things keep laying and milling (up to half an hour's worth); a night at the keep fills everything.
 FARM.catchUp = function (F, secs) { const ev = []; secs = Math.min(1800, Math.max(0, secs)); for (let i = 0; i < secs; i++) FARM.step(F, 1, ev, false); F.t = now(); };
@@ -286,6 +303,10 @@ function item(g, k, x, y, z) {
       if (id === 'hi_potion') { g.strokeStyle = '#fff3b0'; g.lineWidth = 1; g.beginPath(); g.arc(0, 2, 6.5, 0, 7); g.stroke(); } }
     g.restore(); return; }
   switch (k) {
+    case 'goldbag': g.fillStyle = '#8a5a2a'; g.beginPath(); g.ellipse(0, 2, 7, 6, 0, 0, 7); g.fill(); g.fillRect(-3, -6, 6, 4); g.fillStyle = '#ffd34a'; g.font = 'bold 8px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('G', 0, 2.5); break;
+    case 'ore': g.fillStyle = '#6a6a72'; g.beginPath(); g.moveTo(-7, 4); g.lineTo(-5, -4); g.lineTo(1, -7); g.lineTo(7, -2); g.lineTo(6, 5); g.closePath(); g.fill(); g.fillStyle = '#e8803a'; g.fillRect(-2, -3, 3, 2); g.fillRect(2, 1, 2, 2); g.fillStyle = '#9a9aa2'; g.fillRect(-4, -2, 2, 2); break;
+    case 'crate': g.fillStyle = '#a8743a'; g.fillRect(-7, -6, 14, 12); g.strokeStyle = '#6a4220'; g.lineWidth = 1.5; g.strokeRect(-7, -6, 14, 12); g.beginPath(); g.moveTo(-7, -6); g.lineTo(7, 6); g.stroke(); g.fillStyle = '#ffd34a'; g.beginPath(); g.arc(0, 0, 1.6, 0, 7); g.fill(); break;
+    case 'tome': g.fillStyle = '#6a3a8a'; rr(g, -6, -7, 12, 14, 2); g.fill(); g.fillStyle = '#efe4cc'; g.fillRect(4, -6, 2, 12); g.fillStyle = '#ffd34a'; g.beginPath(); g.moveTo(0, -4); g.lineTo(2, 0); g.lineTo(0, 4); g.lineTo(-2, 0); g.closePath(); g.fill(); break;
     case 'apple': g.fillStyle = '#d8342a'; g.beginPath(); g.arc(-2, 1, 4.8, 0, 7); g.arc(2, 1, 4.8, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(-3, -1, 1.5, 0, 7); g.fill(); g.fillStyle = '#5a3418'; g.fillRect(-.7, -6, 1.4, 4); g.fillStyle = '#5aa83a'; g.beginPath(); g.ellipse(2.5, -5, 2.6, 1.3, -.4, 0, 7); g.fill(); break;
     case 'pie': g.fillStyle = '#c8c0b0'; g.beginPath(); g.ellipse(0, 2, 9, 4, 0, 0, 7); g.fill(); g.fillStyle = '#d8984a'; g.beginPath(); g.ellipse(0, 0, 8, 3.8, 0, 0, 7); g.fill(); g.strokeStyle = '#a8642a'; g.lineWidth = 1; for (const a of [-4, 0, 4]) { g.beginPath(); g.moveTo(a - 1, -2); g.lineTo(a + 1, 2); g.stroke(); } g.fillStyle = '#b8282a'; g.beginPath(); g.arc(0, 0, 1.4, 0, 7); g.fill(); break;
     case 'egg': g.fillStyle = '#fbf3e0'; g.beginPath(); g.ellipse(0, 0, 5.5, 7, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.ellipse(-2, -2.5, 1.5, 2.3, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(120,90,50,.35)'; g.lineWidth = .8; g.beginPath(); g.ellipse(0, 0, 5.5, 7, 0, 0, 7); g.stroke(); break;
@@ -352,6 +373,7 @@ const TILLY = {
   cross: ['Oh, they left. Keep the stall stocked or they wander off.', 'Lost a customer. Tiny gets grumpy when he\'s peckish.'],
   cart: ['Cart\'s off! That\'s real gold, that is.', 'Paid in full! I bit the coins. Habit.'],
   sale: ['Ka-ching!', 'Another happy customer.', 'Sold!'],
+  wagon: ['Off it goes up the hill. Bram had better say thank you.', 'The keep\'s eating well tonight. Well, fighting well.', 'There! That\'s what all the eggs were for.'],
   swap: ['They\'ll settle for something else. Keep it varied.', 'Not what they wanted, but they\'ll take it.'],
   rare: ['Ooh, that one\'s special. Mind you don\'t drop it.', 'The still\'s getting clever. Cleverer than Bram, anyway.'],
 };
@@ -385,7 +407,7 @@ FARM.show = function (S, o) {
     // the camera follows, kept inside the farm
     const vw = W / sc, vh = H / sc;
     cam[0] += (F.pos[0] - cam[0]) * Math.min(1, dt * 6); cam[1] += (F.pos[1] - 30 - cam[1]) * Math.min(1, dt * 6);
-    const cx = vw >= FARM.WW ? FARM.WW / 2 : Math.max(vw / 2, Math.min(FARM.WW - vw / 2, cam[0])), cy = Math.max(vh / 2 - 70, Math.min(FARM.WH - vh / 2 + 80, cam[1]));
+    const cx = vw >= FARM.WW ? FARM.WW / 2 : Math.max(vw / 2, Math.min(FARM.WW - vw / 2, cam[0])), cy = Math.max(vh / 2 - 70, Math.min(FARM.WH - vh / 2 + 190, cam[1]));
     const ox = W / 2 - cx * sc, oy = H / 2 - cy * sc;
     const toScreen = (x, y) => [ox + x * sc, oy + y * sc];
     for (const e of ev) {
@@ -397,6 +419,9 @@ FARM.show = function (S, o) {
       if (e.t === 'built') { const [sx, sy] = toScreen(e.x, e.y); st.burst(sx, sy, 70, { v0: 150, v1: 600 }); st.flash = .35; st.flashCol = '255,235,170'; st.shake = 6; st.pop(e.name.toUpperCase() + '!', '255,225,130', W / 2, H * 0.3, 26); bz([30, 30, 80]); say('built', true); if (F.intro === 3) F.intro = 4; o.save(); }
       if (e.t === 'cross') say('cross');
       if (e.t === 'swap') say('swap');
+      if (e.t === 'supply') { const [sx, sy] = toScreen(e.x, e.y); st.burst(sx, sy, 60, { col: '255,215,90', v0: 150, v1: 500 }); st.flash = .3; st.flashCol = '255,235,170'; st.shake = 5; bz([30, 30, 60]); say('wagon', true);
+        const txt = o.supply ? o.supply(e.id) : ''; o.save(); st.pop('SENT TO THE KEEP!', '255,225,130', W / 2, H * 0.3, 24);
+        if (txt) { const c = st.card(`<p>${txt}</p><button class="big gold">Lovely</button>`); c.querySelector('button').onclick = () => { c.hidden = true; }; } }
       if (e.t === 'potion') { S.bag[e.id] = (S.bag[e.id] || 0) + 1; const rare = e.id === 'hi_potion' || e.id === 'feather'; st.pop('+1 ' + (FARM.POT_NAME[e.id] || 'Potion').toUpperCase(), rare ? '255,210,90' : '255,140,140', W / 2, H * 0.35, rare ? 24 : 20); bz(rare ? [20, 20, 40] : 15); if (rare) { st.burst(W / 2, H * 0.35, 30, { col: '255,210,90', v0: 80, v1: 300 }); say('rare', true); } }
       if (e.t === 'cart') {
         const L = o.partyLvl(), gold = Math.round(FARM.PRICE[e.k] * e.n * 3 * (1 + L / 12)); S.gold += gold;
@@ -413,7 +438,9 @@ FARM.show = function (S, o) {
     g.fillStyle = '#6aab47'; for (let i = 0; i < 60; i++) { const x = (i * 97) % FARM.WW, y = (i * 211) % FARM.WH; g.beginPath(); g.ellipse(x, y, 22, 9, 0, 0, 7); g.fill(); }
     const orch = F.built.orchard;
     if (!orch) { g.fillStyle = '#4a7e30'; g.fillRect(-300, 890, FARM.WW + 600, 600); g.fillStyle = '#3e6e28'; for (let i = 0; i < 26; i++) { const x = (i * 71) % FARM.WW, y = 910 + (i * 53) % 230; g.beginPath(); g.arc(x, y, 12 + i % 3 * 4, 0, 7); g.arc(x + 10, y + 4, 9, 0, 7); g.fill(); } }
-    g.fillStyle = '#d8a76a'; rr(g, 180, 110, 60, orch ? FARM.WH - 150 : 760, 26); g.fill(); if (orch) { rr(g, 30, 870, 360, 36, 18); g.fill(); } rr(g, 30, 430, 360, 40, 20); g.fill(); rr(g, 30, 620, 360, 36, 18); g.fill(); rr(g, 40, 175, 340, 70, 30); g.fill();
+    const wag = FARM.wagonOpen(F);
+    if (wag && !orch) { g.fillStyle = '#5f9e3e'; g.fillRect(0, 1050, FARM.WW, 200); }
+    g.fillStyle = '#d8a76a'; rr(g, 180, 110, 60, orch || wag ? FARM.WH - 150 : 760, 26); g.fill(); if (wag) { rr(g, 30, 1076, 360, 38, 19); g.fill(); } if (orch) { rr(g, 30, 870, 360, 36, 18); g.fill(); } rr(g, 30, 430, 360, 40, 20); g.fill(); rr(g, 30, 620, 360, 36, 18); g.fill(); rr(g, 40, 175, 340, 70, 30); g.fill();
     g.fillStyle = '#6a6a72'; g.fillRect(-300, 30, FARM.WW + 600, 56); g.fillStyle = '#e8e0c8'; for (let x = -300; x < FARM.WW + 300; x += 40) g.fillRect(x, 56, 20, 3);
     g.strokeStyle = '#8a5a2a'; g.lineWidth = 3; const fence = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); const n = Math.hypot(x2 - x1, y2 - y1) / 16; g.fillStyle = '#7a4a1a'; for (let i = 0; i <= n; i++) g.fillRect(x1 + (x2 - x1) * i / n - 1.5, y1 + (y2 - y1) * i / n - 7, 3, 8); };
     fence(0, 95, 160, 95); fence(260, 95, FARM.WW, 95); fence(4, 95, 4, FARM.WH); fence(FARM.WW - 4, 95, FARM.WW - 4, FARM.WH);
@@ -449,6 +476,16 @@ FARM.show = function (S, o) {
       g.strokeText(left, x + 4, y + 11); g.fillText(left, x + 4, y + 11); item(g, 'coin', x - 9, y + 11, 0.55);
       g.font = '700 7.5px Cinzel, serif'; g.strokeText(p.name, x, y - 24); g.fillText(p.name, x, y - 24);
     }
+    if (wag) {
+      g.font = '700 9px Cinzel, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(40,20,10,.55)'; rr(g, 150, 1040, 120, 16, 6); g.fill(); g.fillStyle = '#ffe9b0'; g.fillText('The keep wagon', 210, 1048);
+      for (const sp of FARM.SUPPLY) { const [x, y] = sp.at, cost = FARM.supplyCost(F, sp), paid = (F.spaid[sp.id] || 0) / cost, left = cost - (F.spaid[sp.id] || 0);
+        g.fillStyle = 'rgba(255,230,160,.22)'; rr(g, x - 24, y - 18, 48, 36, 8); g.fill();
+        if (paid > 0) { g.fillStyle = 'rgba(255,215,90,.6)'; rr(g, x - 24, y + 18 - 36 * paid, 48, 36 * paid, 8); g.fill(); }
+        g.strokeStyle = 'rgba(255,215,90,.9)'; g.lineWidth = 2.2; rr(g, x - 24, y - 18, 48, 36, 8); g.stroke();
+        item(g, sp.icon, x, y - 5, 1.3); g.font = '800 9px Alegreya, serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2.5;
+        g.strokeText(left, x + 4, y + 11); g.fillText(left, x + 4, y + 11); item(g, 'coin', x - 11, y + 11, 0.55);
+        g.font = '700 7px Cinzel, serif'; g.strokeText(sp.name, x, y - 24); g.fillText(sp.name, x, y - 24);
+        if (F.sent[sp.id]) { g.font = '700 7px Alegreya, serif'; g.strokeText('sent ' + F.sent[sp.id], x, y + 26); g.fillText('sent ' + F.sent[sp.id], x, y + 26); } } }
     // things sorted by depth so people pass in front of and behind each other
     const draws = [], SP = FARM.SPOT;
     draws.push([SP.coop.y + 30, () => { building(g, SP.coop, '#b8483a', '#7a2a1e', 'Hen coop', t); tray(g, SP.eggTray[0], SP.eggTray[1], 'egg', F.tray.egg, 16);
@@ -493,7 +530,8 @@ FARM.show = function (S, o) {
     for (let i = flies.length - 1; i >= 0; i--) { const f = flies[i]; f.t += dt * 2.4; if (f.t >= 1) { flies.splice(i, 1); continue; } const e = f.t; item(g, 'coin', f.x0 + (f.x1 - f.x0) * e, f.y0 + (f.y1 - f.y0) * e - Math.sin(e * Math.PI) * 40, 1); }
     // the guide arrow while learning, then over any pad you can afford
     let gx = null; if (F.intro === 0) gx = SP.eggTray; else if (F.intro === 1) gx = SP.counterDrop; else if (F.intro === 2) gx = F.pile ? SP.cash : null; else if (F.intro === 3) gx = FARM.PADS[0].at;
-    else { const p = FARM.PADS.find(p => FARM.padOpen(F, p) && F.coins >= p.cost - (F.paid[p.id] || 0)); if (p && !near(F.pos, p.at[0], p.at[1], 60)) gx = p.at; }
+    else { const p = FARM.PADS.find(p => FARM.padOpen(F, p) && F.coins >= p.cost - (F.paid[p.id] || 0)); if (p && !near(F.pos, p.at[0], p.at[1], 60)) gx = p.at;
+      else if (!p && FARM.wagonOpen(F) && !FARM.PADS.some(q => FARM.padOpen(F, q))) { const w = FARM.SUPPLY.find(w => F.coins >= FARM.supplyCost(F, w) - (F.spaid[w.id] || 0)); if (w && !near(F.pos, w.at[0], w.at[1], 60)) gx = w.at; } }
     if (gx) { const by = gx[1] - 34 - Math.abs(Math.sin(t * 4)) * 8; g.fillStyle = '#ffd34a'; g.strokeStyle = '#7a4a10'; g.lineWidth = 2; g.beginPath(); g.moveTo(gx[0], by + 14); g.lineTo(gx[0] - 10, by); g.lineTo(gx[0] - 4, by); g.lineTo(gx[0] - 4, by - 12); g.lineTo(gx[0] + 4, by - 12); g.lineTo(gx[0] + 4, by); g.lineTo(gx[0] + 10, by); g.closePath(); g.fill(); g.stroke(); }
     g.restore();
     // ---------- HUD ----------

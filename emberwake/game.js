@@ -1886,6 +1886,20 @@ ACT.farm = () => {
       if (r.tome) { for (const h of S.roster) S.heroes[h].points += 1; out.push('Tucked under the seat: a Tome of Insight (+1 talent point each)'); }
       return out.join('<br>');
     },
+    // the keep wagon: farm coins turned into something for the party
+    supply: id => {
+      const L = E.partyLevel(S);
+      if (id === 'gold') { const g = Math.round(250 * (1 + L / 12)); S.gold += g; return 'The wagon brings back ' + g + ' gold.'; }
+      if (id === 'mats') {
+        const got = { ore: 3 }, pool = D.AREAS.filter(a => a.mat && (S.areas[a.id] || {}).cleared).map(a => a.mat), m = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'pelt';
+        got[m] = (got[m] || 0) + 2; if (E.ch1Done(S)) got.starsteel = 1; if (S.flags.chapter2_done) got.emberglass = 1;
+        const out = []; for (const k in got) { S.mats[k] = (S.mats[k] || 0) + got[k]; out.push(got[k] + ' ' + D.MATS[k].name); }
+        return 'Forge supplies for Bram: ' + out.join(', ') + '.';
+      }
+      if (id === 'crate') { const g = E.rollLoot(S, L, 0.3); return g ? 'A crate of gear: ' + gearLabel(g) : 'The crate was full of straw. Sorry.'; }
+      if (id === 'tome') { for (const h of S.roster) S.heroes[h].points += 1; return 'A Tome of Insight: +1 talent point for everyone.'; }
+      return '';
+    },
     onDone: () => { save(); render(); } });
 };
 
