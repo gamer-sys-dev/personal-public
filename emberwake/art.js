@@ -20,6 +20,8 @@ root.ART_BG_ZOOM = { lantern_college: 1.4 };
 // Enemies and bosses, keyed by enemy id (not sprite: some chapter two bosses borrow a chapter one sprite). Face right.
 root.ART_FOE = {};
 for (const k of ['old_tusk', 'rook', 'shade', 'drowned', 'hand', 'warden', 'grieve', 'cinder', 'saint', 'vael', 'mother_rime', 'white_stag', 'provost', 'the_hush']) root.ART_FOE[k] = { idle: 'art/boss_' + k + '.webp' };
+// Chapter four: the Hush in borrowed faces
+for (const [k, v] of [['kept_rook', 'rook'], ['kept_warden', 'warden'], ['kept_vael', 'vael'], ['hush_mask', 'the_hush']]) root.ART_FOE[k] = { idle: 'art/boss_' + v + '.webp' };
 for (const k of ['soldier', 'hound', 'acolyte', 'wolf', 'cutthroat', 'archer', 'skeleton', 'wight', 'lurker', 'hag', 'boarling', 'rat', 'briar', 'crows', 'bat', 'slime', 'h_knight', 'h_crossbow', 'cinderling', 'ash_hound', 'deep_lurker', 'court_guard', 'hollow_noble', 'drowned_dead', 'gladiator', 'pitmage', 'shieldbearer', 'beastmaster', 'emberfox', 'rime_villager', 'rime_hound', 'hushmoth', 'hoar_boar', 'rimeguard', 'hush_cantor', 'glacier_slime', 'frost_wight']) root.ART_FOE[k] = { idle: 'art/foe_' + k + '.webp' };
 // Sable (the rival): stand-in until his own art arrives (art/boss_sable.webp, npc_sable)
 root.ART_FOE.sable = { idle: 'art/boss_sable.webp', scale: 0.62 };

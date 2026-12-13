@@ -4,7 +4,7 @@
 const D = window.DATA, W = window.WORLD, E = window.ENGINE, SP = window.SPRITES, RUN = window.RUN, SUI = window.SIEGEUI;
 let stopScene = null;
 const AU = window.AUDIO || { unlock() {}, play() {}, sfx() {}, set() {} };
-const MOOD = { thornwood: 'wood', millroad: 'wood', barrows: 'dark', fenmire: 'dark', tower: 'dark', greyfort_keep: 'dark', kingsbridge_town: 'dark', drowned_temple: 'dark', hollow_court: 'dread', stillwater: 'frost', hoarwood: 'frost', lantern_college: 'frost', still_heart: 'frost' };
+const MOOD = { thornwood: 'wood', millroad: 'wood', barrows: 'dark', fenmire: 'dark', tower: 'dark', greyfort_keep: 'dark', kingsbridge_town: 'dark', drowned_temple: 'dark', hollow_court: 'dread', stillwater: 'frost', hoarwood: 'frost', lantern_college: 'frost', still_heart: 'frost', white_road: 'frost', tower_ice: 'frost', court_ice: 'frost', the_ice: 'frost' };
 const DREAD = ['the_raid', 'wren_hollow', 'tower_boss', 'millroad_boss', 'fenmire_out', 'dream_1', 'dream_2', 'tower_in', 'aldric_stair'];
 const SAD = ['end_lighthouse', 'end_hollow_wall', 'gift_reclaimed', 'raid_after', 'wren_dies', 'aldric_holds', 'hale_redeemed', 'hale_ended', 'warden_end_dark', 'wren_banished'];
 document.addEventListener('pointerdown', () => AU.unlock(), { capture: true });
@@ -112,7 +112,7 @@ const HERO_AGE_TEXT = { aldric: 'four hundred and thirty, give or take', morwen:
 function ageLine(id) {
   if (HERO_AGE_TEXT[id]) return `<p class="small"><span class="muted">Age</span> <b>${HERO_AGE_TEXT[id]}</b></p>`;
   if (HERO_AGE[id] == null) return '';
-  const later = S.flags.chapter2_done ? 2 : E.ch1Done(S) ? 1 : 0;
+  const later = (S.flags.chapter2_done ? 2 : E.ch1Done(S) ? 1 : 0) + (S.flags.c4_on ? 12 : 0);
   return `<p class="small"><span class="muted">Age</span> <b>${HERO_AGE[id] + later}</b></p>`;
 }
 // Scars from Hard fights: shown once there are any, or while Hard is on.
@@ -144,6 +144,7 @@ function campSheet(healed) {
   const row = id => {
     const inParty = S.party.includes(id), nt = E.nextTalk(S, id), done = (S.talked || {})[id], lv = E.trustLevel(S, id) + ' ' + E.trust(S, id) + (E.bond(S, id) ? ' · ' + BOND_WORD[E.bond(S, id)] : '');
     let state, btn = '';
+    if (S.flags.c4_on && !S.flags.c4_unmasked && id === S.flags.fetch) return `<div class="camprow">${img(D.HEROES[id].sprite, 3)}<div class="grow"><div class="spread"><b>${esc(heroName(id))}</b><span class="small muted">${lv}</span></div><div class="small muted">Sits away from the fire, watching the dark. Doesn't want to talk.</div></div><div class="col"></div></div>`;
     if (E.refuses(S, id)) state = '<span style="color:var(--bad)">Won\'t sit with him. Make it right from the keep.</span>';
     else if (!inParty) state = nt && !nt.locked ? '<span style="color:var(--gold)">Has something to say. Bring them along to hear it.</span>' : 'Not with you.';
     else if (done) state = 'You\'ve talked tonight. Rest at the keep and they\'ll talk again.';
@@ -507,7 +508,13 @@ function objective() {
   const c3 = D.AREAS.filter(a => a.c3), c3next = c3.find(a => !S.areas[a.id].cleared);
   const main3 = { stillwater: 'Cross the Stillwater, where the lake froze with the fishermen on it.', hoarwood: 'Go into the Hoarwood and find what the cold wants.',
     lantern_college: 'Find the Lantern College on the northern headland, where Hale studied.', still_heart: 'Walk out onto the frozen sea, to the light under the ice.' };
-  if (S.flags.chapter3_done) lines.push('Chapter Three is done. Every place stays open for training, taming and treasure.');
+  const c4 = D.AREAS.filter(a => a.c4), c4next = c4.find(a => !S.areas[a.id].cleared && E.areaOpen(S, a));
+  const main4 = { white_road: 'Walk the White Road. Something on it is wearing a face.', tower_ice: 'Climb the Tower in Ice. The lamps are lit.',
+    court_ice: 'Find the last of them in the Kept Court.', the_ice: 'Go back out to where he sat.' };
+  if (S.flags.chapter4_done) lines.push('Chapter Four is done. Every place stays open for training, taming and treasure.');
+  else if (S.flags.c4_on && c4next) lines.push(main4[c4next.id]);
+  else if (S.flags.chapter3_done && !S.flags.c4_on) lines.push('A sledge is coming across the ice, out of season.');
+  else if (S.flags.chapter3_done) lines.push('Chapter Three is done. Every place stays open for training, taming and treasure.');
   else if (S.flags.c3_on && c3next) lines.push(main3[c3next.id]);
   else if (S.flags.chapter2_done) lines.push('It\'s snowing at midsummer. Something in the north needs looking at.');
   else if (next && main[next.id]) lines.push(main[next.id]);
@@ -533,6 +540,7 @@ function lineOk(l) {
   const c = l[2], gone = S.flags.gone || [];
   if (l[0] && gone.includes(l[0])) return false;
   if (!c) return true;
+  if (c.includes('&')) return c.split('&').every(x => lineOk([l[0], l[1], x]));
   const neg = c[0] === '!', [kind, val] = (neg ? c.slice(1) : c).split(':');
   const v = kind === 'has' ? S.roster.includes(val) : kind === 'love' ? E.bond(S, val) === 'love' : kind === 'kin' ? E.bond(S, val) === 'kin' : !!S.flags[val];
   return neg ? !v : v;
@@ -556,12 +564,21 @@ function sceneLines(key) {
 // An empty Softened version drops the line when Softened is on.
 function voiced(L) {
   const mild = S && S.opts && S.opts.mild;
-  return L.filter(l => !(mild && l[3] === '')).map(l => [l[0], nameIn(mild && l[3] != null ? l[3] : l[1]), l[2]]);
+  return L.filter(l => !(mild && l[3] === '')).map(l => [l[0] === 'fetch' ? (S.flags.fetch || 'bram') : l[0], nameIn(mild && l[3] != null ? l[3] : l[1]), l[2]]);
 }
 const leadHere = () => !!(S && S.roster && S.roster.includes('hero'));
 // {name} in any story text becomes whatever the player called him at the gate.
 const leadName = () => (S && S.heroName) || 'The prisoner';
-const nameIn = t => tame(String(t).replace(/\{name\}/g, leadName()));
+const nameIn = t => tame(c4Tokens(String(t).replace(/\{name\}/g, leadName())));
+// Chapter four: {fetch} is whoever came onto the ice for him, {k0} and {k1} the first two taken, {kept:area} who is held there.
+function c4Tokens(t) {
+  if (!S || !S.flags || !S.flags.fetch || t.indexOf('{') < 0) return t;
+  const nm = id => id ? D.HEROES[id].name : 'someone', kept = (S.c4 && S.c4.kept) || [];
+  const list = ids => ids.length ? ids.length === 1 ? nm(ids[0]) : ids.slice(0, -1).map(nm).join(', ') + ' and ' + nm(ids[ids.length - 1]) : 'nobody';
+  const he = S.flags.fetch === 'bram' || S.flags.fetch === 'dace' || S.flags.fetch === 'aldric', pr = { them: he ? 'him' : 'her', their: he ? 'his' : 'her', they: he ? 'he' : 'she' };
+  t = t.replace(/\{(them|their|they|Them|Their|They)\}/g, (m, w) => { const x = pr[w.toLowerCase()]; return w[0] === 'T' ? x[0].toUpperCase() + x.slice(1) : x; });
+  return t.replace(/\{fetch\}/g, nm(S.flags.fetch)).replace(/\{k0\}/g, nm(kept[0])).replace(/\{k1\}/g, nm(kept[1])).replace(/\{kept:(\w+)\}/g, (m, a) => list(E.keptIn(S, a)));
+}
 // Strong language is on by default; Settings can soften it everywhere without touching the script.
 const SOFTER = [[/\bthank fuck\b/gi, 'thank God'], [/\bfuck me\b/gi, 'God help me'], [/\bfucking\b/gi, 'bloody'], [/\bfuckers\b/gi, 'bastards'], [/\bfucker\b/gi, 'bastard'], [/\bfuck's sake\b/gi, 'pity\'s sake'], [/\bfuck off\b/gi, 'clear off'], [/\bfucked\b/gi, 'done for'], [/\bfuck\b/gi, 'damn'],
   [/\bshit\b/gi, 'muck'], [/\bpiss off\b/gi, 'clear off'], [/\bbastards\b/gi, 'swine'], [/\bbastard\b/gi, 'swine']];
@@ -744,6 +761,7 @@ const STORY_ACTS = {
   },
   surge3(next) { S.surgeTier = 3; next(); },
   hush_gift(next) { S.flags.hush_gift = true; applyLead(); next(); },
+  c4_unmask(next) { E.c4Unmask(S); save(); next(); },
 };
 function startRaid() {
   if (S.flags.raid_done || document.getElementById('battle') || document.getElementById('ov')) return;
@@ -914,7 +932,7 @@ SCREENS.keep = () => {
   const attack = S.areas.barrows && S.areas.barrows.cleared && !S.flags.raid_done ? `<div class="card defend alert"><b class="serif" style="font-size:1.1rem;color:var(--bad)">Emberwake is under attack!</b>
       <div class="small muted" style="margin-top:4px">Morvane's Hand is in the yard. Rest, gear up, then drive them out.</div><button class="primary big" data-a="raid">Drive them out</button></div>` : '';
   return `<div class="topbar"><h1>Emberwake Keep</h1><span class="goldtxt">${S.gold} g</span></div>
-    ${keepArt()}${c3Card()}${mendCard()}${leadQuestCard()}${attack}${warCard()}${raid}
+    ${keepArt()}${c3Card()}${c4Card()}${mendCard()}${leadQuestCard()}${attack}${warCard()}${raid}
     <p class="muted">${S.buildings.yard || S.buildings.kennels ? 'The keep is waking up. ' + [S.buildings.yard ? 'A training yard' : '', S.buildings.kennels ? 'kennels' : ''].filter(Boolean).join(' and ') + ' where there was rubble.' : 'A ruined keep on the hill. Half a roof, a cold forge and some bedrolls.'}</p>
     <div class="card"><div class="small muted">Next</div>${objective()}</div>
     ${bountyCard()}
@@ -961,7 +979,8 @@ SCREENS.board = () => {
 // The painted map of the land: tap a place to go there. Spots are placed in % of the painting.
 const MAP_SPOTS = { keep: [46, 37], thornwood: [48, 55], millroad: [62, 33], market: [82, 34], barrows: [20, 30], fenmire: [14, 63], tower: [37, 13],
   kingsbridge_town: [78, 58], greyfort_keep: [88, 69], drowned_temple: [80, 85], hollow_court: [54, 5],
-  stillwater: [70, 16], hoarwood: [22, 12], lantern_college: [86, 8], still_heart: [66, 3] };
+  stillwater: [70, 16], hoarwood: [22, 12], lantern_college: [86, 8], still_heart: [66, 3],
+  white_road: [58, 44], tower_ice: [31, 19], court_ice: [47, 8], the_ice: [78, 3] };
 function worldMap() {
   const A = window.ART || {};
   if (!A.world_map) return '';
@@ -976,6 +995,8 @@ function worldMap() {
   if (warOn()) for (const a of D.AREAS.filter(x => x.c2)) { const open = E.areaOpen(S, a), st = S.areas[a.id];
     out.push(open ? spot(a.id, a.name, st.cleared ? 'done' : 'next', 'enter') : spot(a.id, a.name, 'locked', 'mapLocked')); }
   if (S.flags.c3_on) for (const a of D.AREAS.filter(x => x.c3)) { const open = E.areaOpen(S, a), st = S.areas[a.id];
+    out.push(open ? spot(a.id, a.name, st.cleared ? 'done' : 'next', 'enter') : spot(a.id, '???', 'locked', 'mapLocked')); }
+  if (S.flags.c4_on) for (const a of D.AREAS.filter(x => x.c4)) { const open = E.areaOpen(S, a), st = S.areas[a.id];
     out.push(open ? spot(a.id, a.name, st.cleared ? 'done' : 'next', 'enter') : spot(a.id, '???', 'locked', 'mapLocked')); }
   return `<div class="worldmap"><img src="${A.world_map}" alt="">${out.join('')}</div><p class="muted small" style="text-align:center;margin:6px 0 2px">Tap a place to go there. Details below.</p>`;
 }
@@ -1014,7 +1035,16 @@ SCREENS.map = () => {
       <div class="spread small muted" style="margin-top:4px"><span>${ex}% explored</span><span>${D.MATS[a.mat].name} here</span></div>
       <button class="big ${st.cleared ? '' : 'primary'}" data-a="enter" data-v="${a.id}">${ex > 10 ? 'Go back' : 'Go there'}</button></div>`;
   }).join('') : '';
-  return `<div class="topbar"><h1>Where to?</h1><button class="sm" data-a="keep">Keep</button></div>${worldMap()}${c3}${market}${c2}<h2 class="serif" style="margin:14px 0 4px">${warOn() ? 'Chapter one' : ''}</h2>${rows}`;
+  const c4 = S.flags.c4_on ? `<h2 class="serif" style="margin:14px 0 4px">Chapter four</h2>` + D.AREAS.filter(a => a.c4).map((a, i, all) => {
+    const st = S.areas[a.id], open = E.areaOpen(S, a);
+    if (!open) return `<div class="card" style="opacity:.5"><div class="spread"><b class="serif">???</b><span class="pill">Locked</span></div><p class="muted small">${a.id === 'the_ice' ? 'Not yet. Find the last of them first.' : `Clear ${all[i - 1].name} first.`}</p></div>`;
+    const ex = E.explored(S, a.id), art = (window.ART_BG || {})[a.id] || (window.ART_BG || {})[a.bg];
+    return `<div class="card">${art ? `<div class="cardart${(window.ART_BG || {})[a.id] ? '' : ' cold'}" style="background-image:url('${art}')"></div>` : ''}<div class="spread"><b class="serif" style="font-size:1.1rem">${a.name}</b><span class="pill ${st.cleared ? 'good' : 'bad'}">${st.cleared ? 'Cleared' : 'Lv ' + a.lvl[0] + ' to ' + a.lvl[1]}</span></div>
+      <p class="muted">${a.desc}</p><div class="bar xp"><i style="width:${ex}%"></i></div>
+      <div class="spread small muted" style="margin-top:4px"><span>${ex}% explored</span><span>${D.MATS[a.mat].name} here</span></div>
+      <button class="big ${st.cleared ? '' : 'primary'}" data-a="enter" data-v="${a.id}">${ex > 10 ? 'Go back' : 'Go there'}</button></div>`;
+  }).join('') : '';
+  return `<div class="topbar"><h1>Where to?</h1><button class="sm" data-a="keep">Keep</button></div>${worldMap()}${c4}${c3}${market}${c2}<h2 class="serif" style="margin:14px 0 4px">${warOn() ? 'Chapter one' : ''}</h2>${rows}`;
 };
 
 // Node icons, drawn small in white.
@@ -1176,7 +1206,8 @@ SCREENS.party = () => {
       <p class="muted" style="margin-top:10px">Talent points: <b style="color:var(--gold)">${h.points}</b>. Two per level, plus any Tomes of Insight you find.</p></div>`;
   } else if (tab === 'talents') {
     body = `<div class="card"><div class="spread"><b>Talent points</b><span class="pill on">${h.points}</span></div>
-      <p class="muted small">Anyone can learn any tree. Ranks unlock at levels ${D.TALENT_REQ.join(', ')} and cost ${D.TALENT_COST.join(', ')} points. Master all six and the tree <b>evolves</b>: pick one of two paths with three more ranks. Two trees at rank ${D.COMBO_RANK} teach a <b>combo art</b> only that pair can do.</p>
+      ${E.c4(S) ? `<p class="small" style="color:var(--gold)">Four trees at most: ${esc(heroName(id))}'s own ${E.NATIVE[id].map(t => D.TREES[t].name).join(' and ')}, and two you choose${E.chosenTrees(S, id).length ? ` (${E.chosenTrees(S, id).map(t => D.TREES[t].name).join(', ')})` : ''}. ${2 - Math.min(2, E.chosenTrees(S, id).length)} left to choose.</p>` : ''}
+      <p class="muted small">${E.c4(S) ? 'Any tree can be one of the two you choose.' : 'Anyone can learn any tree.'} Ranks unlock at levels ${D.TALENT_REQ.join(', ')} and cost ${D.TALENT_COST.join(', ')} points. Master all six and the tree <b>evolves</b>: pick one of two paths with three more ranks. Two trees at rank ${D.COMBO_RANK} teach a <b>combo art</b> only that pair can do.</p>
       ${Object.keys(D.TREES).filter(tk => !D.TREES[tk].only || D.TREES[tk].only === id).map(tk => {
         const tr = D.TREES[tk], r = h.talents[tk] || 0, n = E.talentNext(S, id, tk), path = h.paths && h.paths[tk];
         const rankLine = (rk, i) => {
@@ -1192,7 +1223,7 @@ SCREENS.party = () => {
           ${tr.paths.map((pp, k) => `<button class="sm gold evobtn" data-a="choosePath" data-v="${tk}:${k}"><b>${pp.name}</b><span class="small">${pp.desc} Learns ${pp.ranks.filter(x => x.skill).map(x => D.SKILLS[x.skill].name).join(' and ')}.</span></button>`).join('')}</div>`
           : r >= 4 && path == null && tr.paths ? `<div class="small muted" style="margin-top:6px">At six ranks this tree evolves into ${tr.paths.map(pp => pp.name).join(' or ')}.</div>` : '';
         const total = path != null ? 9 : 6, ttl = path != null ? ` <span class="small" style="color:${tr.colour}">${tr.paths[path].name}</span>` : '';
-        const btn = n.done ? '<span class="pill good">Mastered</span>' : n.path ? '<span class="pill on">Evolve</span>' : `<button class="sm ${n.ok ? 'gold' : ''}" data-a="learn" data-v="${tk}" ${n.ok ? '' : 'disabled'}>${n.stage && !n.stageOk ? 'Not yet' : h.lvl < n.req ? 'Lv ' + n.req : 'Learn ' + n.cost}</button>`;
+        const btn = n.capped ? '<span class="pill">Full</span>' : n.done ? '<span class="pill good">Mastered</span>' : n.path ? '<span class="pill on">Evolve</span>' : `<button class="sm ${n.ok ? 'gold' : ''}" data-a="learn" data-v="${tk}" ${n.ok ? '' : 'disabled'}>${n.stage && !n.stageOk ? 'Not yet' : h.lvl < n.req ? 'Lv ' + n.req : 'Learn ' + n.cost}</button>`;
         return `<details ${view.open === tk || n.path ? 'open' : ''}><summary><div class="spread">
           <div><b style="color:${tr.colour}">${tr.name}</b>${ttl} <span class="dots" style="color:${tr.colour}">${'●'.repeat(Math.min(r, total))}${'○'.repeat(Math.max(0, total - r))}</span><div class="muted small">${tr.desc}</div></div>
           ${btn}</div></summary>${ranks}${pathBox}${masteryLine(h, tk, r, path)}</details>`;
@@ -1272,8 +1303,8 @@ function gearLabel(g) {
   return `<b class="rar rar${r}" style="color:${R.col}">${esc(E.gearName(g))}${g.temper ? ' ' + '✦'.repeat(g.temper) : ''}</b>${r ? ` <span class="pill" style="color:${R.col};border-color:${R.col}">${R.name}</span>` : ''}`;
 }
 function gearDesc(g) {
-  const d = D.GEAR[g.id];
-  return [statLine(E.gearStats(g)), d.desc].filter(Boolean).join('. ');
+  const d = D.GEAR[g.id], who = E.c4(S) && d.kind ? S.roster.filter(id => E.canWear(S, id, g)).map(heroName).join(' or ') : '';
+  return [E.c4(S) && d.kind ? `${E.KIND_NAME[d.kind][0].toUpperCase() + E.KIND_NAME[d.kind].slice(1)}${who ? ' (' + who + ')' : ''}` : '', statLine(E.gearStats(g)), d.desc].filter(Boolean).join('. ');
 }
 function deltaFor(heroId, slot, uid) {
   const before = E.heroStats(S, heroId);
@@ -1288,8 +1319,9 @@ function deltaFor(heroId, slot, uid) {
   return out.join(' ') || '<span class="muted">no change</span>';
 }
 function slotPicker(heroId, slot) {
-  const items = S.gear.filter(g => D.GEAR[g.id].slot === slot && g.uid !== S.heroes[heroId].equip[slot]);
-  return `<div class="card"><h2>Choose ${slot}</h2>
+  const all = S.gear.filter(g => D.GEAR[g.id].slot === slot && g.uid !== S.heroes[heroId].equip[slot]), items = all.filter(g => E.canWear(S, heroId, g)), unfit = all.length - items.length;
+  const kind = E.c4(S) && slot !== 'charm' ? (slot === 'weapon' ? E.WEAPON : E.ARMOUR)[heroId] : null;
+  return `<div class="card"><h2>Choose ${slot}</h2>${kind ? `<p class="small muted">${esc(heroName(heroId))} only uses ${E.KIND_NAME[kind]}.${unfit ? ` ${unfit} other piece${unfit > 1 ? 's' : ''} in the stores won't suit.` : ''}</p>` : ''}
     ${items.length ? items.map(g => {
       const by = E.equippedBy(S, g.uid);
       return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="spread"><div class="grow">${gearLabel(g)}${by ? ` <span class="pill">${heroName(by)}</span>` : ''}
@@ -1401,7 +1433,8 @@ SCREENS.shop = () => {
   let body = '';
   if (tab === 'buy') {
     const items = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= S.shopTier);
-    const gear = Object.keys(D.GEAR).filter(k => !D.GEAR[k].unique && D.GEAR[k].tier && D.GEAR[k].tier <= S.shopTier);
+    const kinds = new Set(S.roster.map(h => E.WEAPON[h]).concat(S.roster.map(h => E.ARMOUR[h])));
+    const gear = Object.keys(D.GEAR).filter(k => !D.GEAR[k].unique && D.GEAR[k].tier && D.GEAR[k].tier <= S.shopTier && (!E.c4(S) || D.GEAR[k].slot === 'charm' || (D.GEAR[k].kind && kinds.has(D.GEAR[k].kind))));
     body = `<div class="card"><h2>Supplies</h2><div class="list">${items.map(k => {
       const it = D.ITEMS[k];
       return `<div class="spread"><div class="grow"><b>${it.name}</b> <span class="muted small">× ${S.bag[k] || 0}</span><div class="small muted">${it.desc}</div></div>
@@ -1800,7 +1833,7 @@ function boot(obj) {
   if (!S.opts) S.opts = { speed: 1 };
   // first-version war saves: named squads become companies. Never let a failed upgrade stop the game loading.
   if (S.war && WAR) { try { WAR.upgrade(S); } catch (e) { console.error(e); } }
-  E.clampParty(S); if (S.roster.includes('hero')) E.enforceRefusals(S); applyLead(); save();
+  E.clampParty(S); if (S.roster.includes('hero')) E.enforceRefusals(S); E.c4GearAll(S); applyLead(); save();
 }
 ACT.continue = () => {
   const old = load();
@@ -1995,7 +2028,7 @@ function equipPrompt(inst) {
   const slot = D.GEAR[inst.id].slot;
   if (slot === 'beast') { beastPicker(inst); return; }
   overlay(`<div class="sheet"><h2>${gearLabel(inst)}</h2><p class="muted small">${gearDesc(inst)}</p><p>Who should use it?</p>
-    ${S.roster.map(id => `<div class="spread" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${heroName(id)}</b><div class="small">${deltaFor(id, slot, inst.uid)}</div></div>
+    ${S.roster.filter(id => E.canWear(S, id, inst)).map(id => `<div class="spread" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${heroName(id)}</b><div class="small">${deltaFor(id, slot, inst.uid)}</div></div>
       <button class="sm gold" data-a="equipOn" data-v="${id}:${inst.uid}">Equip</button></div>`).join('')}
     <button class="big" data-a="closeOv">Keep it in the bag</button></div>`);
 }
@@ -2576,6 +2609,24 @@ ACT.c3Begin = () => {
     { bg: B.still_heart || B.hollow_court, bgFilter: 'brightness(.45) saturate(.6)', from: [1.3, 0, 0], to: [1.1, 0, 0], fx: ['snow', 'fog'], fxo: { fog: '170,200,230', density: 1.2 },
       tint: 'linear-gradient(180deg, rgba(120,170,220,.25), rgba(0,0,0,.5))', title: 'Chapter Three', sub: 'The Hush', dur: 5200 }].filter(Boolean)).then(go3);
 };
+// Chapter four begins once chapter three is done: a sledge out of season.
+function c4Card() {
+  if (!S.flags.chapter3_done || S.flags.c4_on) return '';
+  return `<div class="card defend alert"><b class="serif" style="font-size:1.1rem;color:#9fd8ff">A sledge out of season</b>
+    <div class="small muted" style="margin-top:4px">It's the dead of winter, and someone is coming across the ice.</div><button class="primary big" data-a="c4Begin">Twelve years later</button></div>`;
+}
+ACT.c4Begin = () => {
+  E.c4Start(S); save();
+  const B = window.ART_BG || {}, a = leadArt(), A = window.ART || {};
+  AU.play('frost');
+  const go4 = () => scene('c4_begins', () => { save(); go('map'); toast('Chapter four. The White Road is open on the map.', 3500); });
+  if (!window.CINE) { go4(); return; }
+  cine([{ bg: B.still_heart || B.hollow_court, bgFilter: 'brightness(.5) saturate(.5)', from: [1.05, 0, 0], to: [1.2, 0, -2], fx: ['snow', 'fog'], fxo: { fog: '170,200,230', density: 1.1 },
+      tint: 'linear-gradient(180deg, rgba(120,170,220,.2), rgba(0,0,0,.5))', text: ['Twelve years.', 'Nothing has moved out here.', 'Until now.'], dur: 6000 },
+    a.eyes ? { bg: a.eyes, bgFilter: 'saturate(.4) brightness(.9)', from: [1.05, 0, 0], to: [1.14, 0, 0], fx: ['snow'], fxo: { density: .7 }, text: ['Someone is coming across the ice.'], dur: 4200 } : null,
+    { bg: B.still_heart || B.hollow_court, bgFilter: 'brightness(.4) saturate(.5)', from: [1.3, 0, 0], to: [1.1, 0, 0], fx: ['snow', 'fog'], fxo: { fog: '170,200,230', density: 1.3 },
+      tint: 'linear-gradient(180deg, rgba(120,170,220,.25), rgba(0,0,0,.55))', title: 'Chapter Four', sub: 'The Kept', dur: 5200 }].filter(Boolean)).then(go4);
+};
 // Starting the war after chapter one.
 ACT.warBegin = () => scene('war_begins', () => scene('kindle_first', () => { WAR.start(S); S.shopTier = Math.max(S.shopTier, 4); save(); ACT.war(); }));
 function warCard() {
@@ -2662,7 +2713,8 @@ async function bigMove(text, kind, who) {
 const BOSS_SUB = { old_tusk: 'Terror of Thornwood', rook: 'Captain of the Mill Road', shade: 'Keeper of the Barrows', drowned: 'Guardian of Fenmire',
   hand: 'Enforcer of the Hollow Tower', warden: 'Master of the Hollow Tower', grieve: 'Marshal of Greyfort', cinder: 'Marshal of Kingsbridge',
   saint: 'Marshal of the Temple', vael: 'Lord of the Hollow Court', mother_rime: 'Keeper of the Stillwater', white_stag: 'Heart of the Hoarwood',
-  provost: 'Last Master of the Lantern College', white_wick: 'The Cold Wick', the_hush: 'The Other Half of the Year' };
+  provost: 'Last Master of the Lantern College', white_wick: 'The Cold Wick', the_hush: 'The Other Half of the Year',
+  kept_rook: 'A Face It Was Given', kept_warden: 'A Face It Was Given', kept_vael: 'A Face It Was Given', hush_mask: 'In a Borrowed Face' };
 function startBattle(specs, c) {
   const boss = c && c.boss && !c.arena && window.CINE && !document.getElementById('cine') && specs.find(sp => D.ENEMIES[sp.t] && D.ENEMIES[sp.t].boss);
   if (boss && !S.flags.seen['arrive_' + boss.t]) {

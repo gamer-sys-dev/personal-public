@@ -248,6 +248,7 @@ E.gearName = g => { const af = g.aff && D.AFFIXES[g.aff];
 // A random piece of shop gear near this level, with a rolled rarity and affix. luck shifts the odds up.
 E.rollLoot = function (S, lvl, luck, rng) {
   rng = rng || Math.random;
+  if (E.c4(S)) return E.rollLoot4(S, lvl, luck, rng);
   const tier = lvl < 5 ? 1 : lvl < 9 ? 2 : lvl < 14 ? 3 : lvl < 20 ? 4 : lvl < 30 ? 5 : 6;
   const pool = Object.keys(D.GEAR).filter(k => { const d = D.GEAR[k]; return !d.unique && d.tier && Math.abs(d.tier - tier) <= (d.tier > tier ? 0 : 1) && d.slot !== 'beast'; });
   if (!pool.length) return null;
@@ -257,6 +258,24 @@ E.rollLoot = function (S, lvl, luck, rng) {
   const keys = Object.keys(D.AFFIXES);
   const aff = rar >= 1 ? keys[Math.floor(rng() * keys.length)] : null;
   const g = E.addGear(S, id); g.rar = rar; if (aff) g.aff = aff;
+  return g;
+};
+// Chapter four loot: only what someone here can use, and less of it. Affixes from Rare up only.
+E.rollLoot4 = function (S, lvl, luck, rng) {
+  const kinds = new Set();
+  for (const h of S.roster) { kinds.add(E.WEAPON[h]); kinds.add(E.ARMOUR[h]); }
+  const hi = lvl >= 43 || (luck || 0) >= 0.3;
+  const pool = Object.keys(D.GEAR).filter(k => { const d = D.GEAR[k]; if (d.unique || d.slot === 'beast') return false;
+    if (d.kind) return kinds.has(d.kind) && (d.tier === 7 || (hi && d.tier === 8));
+    return d.slot === 'charm' && d.tier >= 6; });
+  if (!pool.length) return null;
+  // a weapon about two times in five, armour a third, a charm the rest
+  const x = rng(), want = x < 0.4 ? 'weapon' : x < 0.73 ? 'armour' : 'charm', fit = pool.filter(k => D.GEAR[k].slot === want), from = fit.length ? fit : pool;
+  const id = from[Math.floor(rng() * from.length)];
+  const r = rng() + (luck || 0);
+  const rar = r > 1.25 ? 3 : r > 1.0 ? 2 : r > 0.6 ? 1 : 0;
+  const keys = Object.keys(D.AFFIXES);
+  const g = E.addGear(S, id); g.rar = rar; if (rar >= 2) g.aff = keys[Math.floor(rng() * keys.length)];
   return g;
 };
 // Legendary weapons: hero level, chapter one done, materials and gold, then a trial: three elites of that place at the party's average level +2 (bot on auto wins about 4 in 10).
@@ -317,7 +336,7 @@ E.heroStats = function (S, id) {
   if (sc >= D.SCARS.hardened) for (const k of D.STATS) if (k !== 'crit') st[k] *= sc >= D.SCARS.legend ? 1.12 : 1.06;
   if (sc >= D.SCARS.legend) st.crit += 5;
   // The lead grows with the power in him, stage by stage
-  if (def.lead) { const m = E.STAGE_MULT[(S.heroStage || 1) - 1] || 1; for (const k of D.STATS) if (k !== 'crit') st[k] *= m; }
+  if (def.lead) { const m = (E.STAGE_MULT[(S.heroStage || 1) - 1] || 1) * (S.flags.c4_paid ? 0.9 : 1); for (const k of D.STATS) if (k !== 'crit') st[k] *= m; }
   if (def.lead) for (const p of S.party || []) if (D.BONDS[p] && E.trust(S, p) >= E.BOND_TRUST) skills.push(D.BONDS[p]);
   // Fighting beside him: heroes who trust him hit harder
   else if (S.party && S.party.includes('hero') && S.party.includes(id)) { const b = E.trustBonus(S, id); if (b) { st.str *= 1 + b; st.mag *= 1 + b; } }
@@ -525,6 +544,7 @@ E.pathsReady = (S, id) => Object.keys(D.TREES).filter(t => E.canChoosePath(S, id
 E.talentNext = function (S, id, tree) {
   const h = S.heroes[id], r = h.talents[tree] || 0, T = D.TREES[tree];
   if (T.only && T.only !== id) return { max: true, done: true, notYours: true };
+  if (!E.treeOpen(S, id, tree)) return { max: true, done: true, capped: true };
   if (T.stageReq && r < 6) {
     const sr = T.stageReq[r], ok = (S.heroStage || 1) >= sr;
     return { rank: r, cost: D.TALENT_COST[r], req: D.TALENT_REQ[r], stage: sr, stageOk: ok, ok: ok && h.lvl >= D.TALENT_REQ[r] && h.points >= D.TALENT_COST[r] };
@@ -564,6 +584,7 @@ E.readyToEvolve = (S, id) => E.heroStats(S, id).skills.filter(s => E.canEvolve(S
 
 // ---------- Equipment ----------
 E.equip = function (S, id, slot, uid) {
+  if (uid != null && E.gearOf(S, uid) && !E.canWear(S, id, E.gearOf(S, uid))) return false;
   const before = E.heroStats(S, id);
   if (uid != null) {
     const other = E.equippedBy(S, uid);
@@ -574,6 +595,98 @@ E.equip = function (S, id, slot, uid) {
   h.hp += Math.max(0, after.maxHp - before.maxHp);
   h.mp += Math.max(0, after.maxMp - before.maxMp);
   E.clampParty(S);
+};
+// ---------- Chapter four rules ----------
+// From chapter four every hero learns at most four trees: their own two and two you choose. Each carries one kind of weapon
+// and one weight of armour; charms suit anyone. Being Kept stripped what they'd learned, so they come back respecced.
+E.c4 = S => !!(S && S.flags && S.flags.c4_on);
+E.NATIVE = { hero: ['brand', 'fire'], bram: ['blade', 'guard'], wren: ['hunt', 'frost'], isolde: ['fire', 'light'], hesk: ['wild', 'hunt'], dace: ['shadow', 'blade'], aldric: ['oath', 'guard'], morwen: ['hex', 'frost'] };
+E.TREE_CAP = 4;
+E.chosenTrees = (S, id) => Object.keys(S.heroes[id].talents).filter(t => (S.heroes[id].talents[t] || 0) > 0 && !(E.NATIVE[id] || []).includes(t));
+E.treeOpen = (S, id, tree) => !E.c4(S) || (E.NATIVE[id] || []).includes(tree) || (S.heroes[id].talents[tree] || 0) > 0 || E.chosenTrees(S, id).length < E.TREE_CAP - 2;
+E.WEAPON = { hero: 'chain', bram: 'great', wren: 'bow', isolde: 'staff', hesk: 'spear', dace: 'knives', aldric: 'sword', morwen: 'lantern' };
+E.ARMOUR = { hero: 'medium', bram: 'heavy', wren: 'medium', isolde: 'light', hesk: 'medium', dace: 'medium', aldric: 'heavy', morwen: 'light' };
+E.KIND_NAME = { chain: 'chains', great: 'two-handed weapons', bow: 'bows', staff: 'staves', spear: 'spears', knives: 'knives', sword: 'sword and shield', lantern: 'lantern staves', heavy: 'heavy armour', medium: 'medium armour', light: 'light armour' };
+E.STARTER = { chain: 'north_chain', great: 'north_great', bow: 'north_bow', staff: 'north_staff', spear: 'north_spear', knives: 'north_knives', sword: 'north_sword', lantern: 'north_lantern', heavy: 'north_plate', medium: 'north_coat', light: 'north_robe' };
+E.canWear = (S, id, g) => {
+  if (!E.c4(S) || !g) return true;
+  const d = D.GEAR[g.id];
+  if (d.slot === 'weapon') return d.kind === E.WEAPON[id];
+  if (d.slot === 'armour') return d.kind === E.ARMOUR[id];
+  return true;
+};
+// Everything learned outside their own trees comes back as points. The Brand stays with him.
+E.respec = function (S, id) {
+  const h = S.heroes[id], keep = id === 'hero' ? ['brand'] : [], start = D.HEROES[id].start.talents || {};
+  let refund = 0;
+  for (const t in h.talents) {
+    if (keep.includes(t)) continue;
+    const r = h.talents[t] || 0;
+    for (let i = 0; i < r; i++) refund += i < 6 ? D.TALENT_COST[i] : D.PATH_COST[i - 6];
+    if (start[t]) refund -= D.TALENT_COST[0] * Math.min(r, start[t]);
+  }
+  const nt = {};
+  for (const t of keep) if (h.talents[t]) nt[t] = h.talents[t];
+  for (const t of E.NATIVE[id] || []) if (!nt[t]) nt[t] = 1;
+  h.talents = nt; h.points += Math.max(0, refund);
+  if (h.paths) for (const t in h.paths) if (!keep.includes(t)) delete h.paths[t];
+  const st = E.heroStats(S, id); h.hp = st.maxHp; h.mp = st.maxMp;
+  return refund;
+};
+// Takes off what a hero can't use now and fills an empty weapon or armour slot with plain northern stock.
+E.c4Gear = function (S, id) {
+  const h = S.heroes[id], got = [];
+  for (const slot of ['weapon', 'armour']) {
+    const g = E.gearOf(S, h.equip[slot]);
+    if (g && !E.canWear(S, id, g)) h.equip[slot] = null;
+    if (!h.equip[slot]) { const k = slot === 'weapon' ? E.WEAPON[id] : E.ARMOUR[id], ng = E.addGear(S, E.STARTER[k]); h.equip[slot] = ng.uid; got.push(ng); }
+  }
+  return got;
+};
+E.c4GearAll = S => { if (E.c4(S)) for (const id of S.roster) E.c4Gear(S, id); };
+// Who comes onto the ice for him: the one he's with, else Isolde, else Bram.
+E.c4Fetcher = S => {
+  const here = id => S.roster.includes(id) && !(S.flags.gone || []).includes(id);
+  const pt = E.partner(S);
+  if (pt && here(pt)) return pt;
+  return ['isolde', 'bram', 'wren', 'dace', 'hesk', 'morwen', 'aldric'].find(here) || null;
+};
+E.C4_KEEP_ORDER = ['bram', 'isolde', 'wren', 'dace', 'hesk', 'morwen', 'aldric'];
+E.C4_HOLDS = ['white_road', 'tower_ice', 'court_ice'];
+E.c4Start = function (S) {
+  const f = S.flags, fetch = E.c4Fetcher(S);
+  f.c4_on = true; f.fetch = fetch; if (fetch) f['fetch_' + fetch] = true;
+  if (fetch && E.partner(S) === fetch) f.fetch_love = true;
+  f.c3_light = !f.c3_end || f.c3_end === 'lighthouse';
+  const kept = E.C4_KEEP_ORDER.filter(id => id !== fetch && S.roster.includes(id));
+  for (const id of kept) E.removeHero(S, id);
+  S.c4 = { kept, thawed: [] };
+  S.party = ['hero', fetch].filter(id => id && S.roster.includes(id));
+  for (const id of S.party) { E.respec(S, id); E.c4Gear(S, id); }
+  for (const a of E.C4_HOLDS) if (E.keptIn(S, a).length) f['kept_' + a] = true;
+  S.shopTier = Math.max(S.shopTier, 7);
+};
+// Two of the missing in each place; the last place takes any left over.
+E.keptIn = (S, areaId) => {
+  const k = (S.c4 && S.c4.kept) || [], i = E.C4_HOLDS.indexOf(areaId);
+  return i < 0 ? [] : i === E.C4_HOLDS.length - 1 ? k.slice(2 * i) : k.slice(2 * i, 2 * i + 2);
+};
+E.c4Thaw = function (S, areaId) {
+  const out = [];
+  for (const id of E.keptIn(S, areaId)) {
+    if (S.roster.includes(id) || (S.c4.thawed || []).includes(id)) continue;
+    E.rejoinHero(S, id); E.respec(S, id); E.c4Gear(S, id);
+    S.c4.thawed.push(id); out.push(id);
+  }
+  return out;
+};
+// The unmasking: whoever came for him was never there. The Hush wore them. They can't fight again.
+E.c4Unmask = function (S) {
+  const id = S.flags.fetch;
+  S.flags.c4_unmasked = true;
+  if (id && S.roster.includes(id)) E.removeHero(S, id);
+  E.clampParty(S);
+  for (const h of S.roster) if (S.party.length < 3 && !S.party.includes(h)) S.party.push(h);
 };
 E.forgeCost = g => (g.plus >= D.FORGE.length ? null : D.FORGE[g.plus]);
 // ---------- Creature training and gear ----------
@@ -652,7 +765,7 @@ E.forgeWork = function (S, uid, grade) {
   return out;
 };
 // Locks (the lockpicking mini game): more pins further in. Strongboxes turn up after fights when Dace is with you.
-E.lockPins = id => 3 + E.tierOf(id);
+E.lockPins = id => Math.min(5, 3 + E.tierOf(id));
 E.strongboxChance = (S, id, ground) => (S.party.includes('dace') ? (ground ? 0.35 : 0.22) : 0);
 E.openStrongbox = function (S, id, clean, rng) {
   rng = rng || Math.random;
@@ -978,10 +1091,11 @@ E.randomFight = function (S, id, n, rng) {
 };
 // ---------- Hunting grounds ----------
 // How far into the game a place is: 0 chapter one, 1 chapter two, 2 chapter three.
-E.tierOf = id => { const a = E.area(id); return !a ? 0 : a.c3 ? 2 : a.c2 ? 1 : 0; };
+E.tierOf = id => { const a = E.area(id); return !a ? 0 : a.c4 ? 3 : a.c3 ? 2 : a.c2 ? 1 : 0; };
 E.hard = S => !!(S.opts && S.opts.hard);
 // Per chapter: how often foes gang up on the weakest, the lowest level an ordinary foe can be against the party, extra elite chance.
-E.TUNE = { focus: [0.2, 0.35, 0.45], floor: [-2, -1, 0], elite: [0.02, 0.06, 0.1] };
+E.TUNE = { focus: [0.2, 0.35, 0.45, 0.55], floor: [-2, -1, 0, 1], elite: [0.02, 0.06, 0.1, 0.12] };
+E.C4_FOE = { foe: { hp: 3, pow: 1.9, def: 1.15 }, boss: { hp: 3, pow: 1.55, def: 1.15 } };
 E.HARD_PAY = 1.5;
 // Scars: every hero standing at the end of a Hard win earns them. Bosses and apexes count most.
 E.gainScars = function (S, B, out) {
@@ -1271,6 +1385,8 @@ class Battle {
     if (o.pow) { st.str *= o.pow; st.mag *= o.pow; }
     if (o.spd) st.spd *= o.spd;
     if (this.hard && !o.horde) { st.maxHp = Math.round(st.maxHp * 1.15); st.str *= 1.08; st.mag *= 1.08; }
+    // chapter four: the Kept don't go down easily
+    if (this.tier >= 3 && !o.horde) { const k = tpl.boss || o.boss ? E.C4_FOE.boss : E.C4_FOE.foe; st.maxHp = Math.round(st.maxHp * k.hp); st.str *= k.pow; st.mag *= k.pow; st.def *= k.def; st.res *= k.def; }
     let name = o.name || tpl.name;
     if (o.guard) { st.maxHp = Math.round(st.maxHp * 1.5); st.def *= 1.3; }
     const el = o.elite && D.ELITES[o.elite];
@@ -1875,9 +1991,9 @@ E.finishBattle = function (S, B) {
   out.loot = [];
   if (!B.opts.allies && !B.opts.noLoot) {
     const best = B.dead.reduce((m, e) => Math.max(m, e.apex ? 3 : e.isBoss ? 2 : e.elite ? 1 : 0), 0);
-    const chance = [0.08, 0.45, 1, 1][best] * (hm > 1 ? 1.3 : 1) * (B.hard ? 2 : 1), luck = [0, 0.15, 0.3, 0.4][best] + (hm > 1 ? 0.05 * hm : 0) + (B.hard ? 0.3 : 0);
+    const c4 = E.c4(S), chance = (c4 ? [0.03, 0.25, 1, 1] : [0.08, 0.45, 1, 1])[best] * (hm > 1 ? 1.3 : 1) * (B.hard ? 2 : 1), luck = [0, 0.15, 0.3, 0.4][best] + (hm > 1 ? 0.05 * hm : 0) + (B.hard ? 0.3 : 0);
     if (rng() < chance) { const g = E.rollLoot(S, Math.round(avgLvl), luck, rng); if (g) out.loot.push(g.uid); }
-    if (best >= 2 && rng() < 0.35) { const g = E.rollLoot(S, Math.round(avgLvl), luck, rng); if (g) out.loot.push(g.uid); }
+    if (best >= 2 && !c4 && rng() < 0.35) { const g = E.rollLoot(S, Math.round(avgLvl), luck, rng); if (g) out.loot.push(g.uid); }
     // On Hard a boss or apex always leaves something Epic or better, a level or two above the fight
     if (B.hard && best >= 2) { const g = E.rollLoot(S, Math.round(avgLvl) + 2, luck + 0.3, rng); if (g) { g.rar = Math.max(3, g.rar); if (!g.aff) { const ks = Object.keys(D.AFFIXES); g.aff = ks[Math.floor(rng() * ks.length)]; } out.loot.push(g.uid); } }
   }
@@ -1991,6 +2107,7 @@ E.defeatPenalty = function (S) {
 // After a boss win: unlocks the next area, shop tiers and surge. Returns story scenes to show.
 // Chapter two areas open from the war: hold the region on the war map (and for the Court, the Gate must be open).
 E.areaOpen = function (S, a) {
+  if (a.c4) { if (!S.flags.c4_on) return false; const c4 = D.AREAS.filter(x => x.c4), i = c4.indexOf(a); if (a.id === 'the_ice') return !!S.flags.c4_unmasked; return i === 0 || !!(S.areas[c4[i - 1].id] || {}).cleared; }
   if (a.c3) { if (!S.flags.c3_on) return false; const c3 = D.AREAS.filter(x => x.c3), i = c3.indexOf(a); return i === 0 || !!(S.areas[c3[i - 1].id] || {}).cleared; }
   if (!a.c2) return E.areaIndex(a.id) < S.unlocked;
   if (!S.war || !S.war.on || !S.war.regions[a.opens] || S.war.regions[a.opens].owner !== 'p') return false;
@@ -2001,6 +2118,13 @@ E.clearArea = function (S, areaId) {
   if (i < 0) return [];
   S.areas[areaId] = S.areas[areaId] || { cleared: false };
   const A = D.AREAS[i];
+  if (A.c4) {
+    S.areas[areaId].cleared = true;
+    if (areaId === 'the_ice') { S.flags.chapter4_done = true; return ['the_ice_out', 'c4_rescue', 'chapter4_end']; }
+    const back = E.c4Thaw(S, areaId), out = [areaId + '_out'].concat(back.map(id => 'thaw_' + id));
+    if (areaId === 'court_ice') out.push('c4_unmask');
+    return out;
+  }
   if (A.c3) {
     S.areas[areaId].cleared = true;
     if (areaId === 'stillwater') S.shopTier = Math.max(S.shopTier, 6);
