@@ -929,6 +929,7 @@ SCREENS.keep = () => {
       ${S.buildings.yard ? '<button data-a="yard">Training yard</button>' : ''}
       <button data-a="shop">${shopName}</button>
       <button data-a="forge">Bram's forge</button>
+      ${window.FARM && FARM.open(S) ? `<button data-a="farm" class="${FARM.waiting(S) || !S.farm ? 'gold' : ''}">The farm${S.farm ? (FARM.waiting(S) ? ' ● ' + FARM.waiting(S) : '') : ' ●'}</button>` : ''}
       ${E.trialOpen(S) ? `<button data-a="trial" class="${(S.trial && S.trial.run) ? 'gold' : ''}">The Proving Stair${(S.trial && S.trial.run) ? ' ●' : ''}</button>` : ''}
       <button data-a="bag">Bag</button>
       ${leadHere() && window.SCENES ? '<button data-a="memories">Memories</button>' : ''}
@@ -1858,6 +1859,7 @@ ACT.yard = () => go('yard');
 ACT.creatures = () => go('creatures', { from: view.name === 'creatures' ? view.from : view.name, fromId: view.id, fromTab: view.tab });
 ACT.rest = () => {
   E.restParty(S);
+  if (window.FARM) FARM.night(S);
   if (!warOn()) { toast('The party rests. Everyone is back to full, and foraging spots have grown back.'); render(); return; }
   const rep = WAR.day(S);
   // Generals and the wounded can't fight in the party.
@@ -1873,6 +1875,20 @@ ACT.back = () => {
 };
 ACT.shop = () => go('shop', { tab: 'buy' });
 ACT.forge = () => go('forge');
+// The farm behind the keep (farm.js): opens after the Mill Road.
+ACT.farm = () => {
+  const A = window.ART || {};
+  FARM.show(S, { bg: miniBg(), face: A.npc_tilly || null,
+    save, partyLvl: () => E.partyLevel(S),
+    pay: r => {
+      const out = [];
+      if (r.crate) { const g = E.rollLoot(S, E.partyLevel(S), 0.25); if (g) out.push('The carter left a crate: ' + gearLabel(g)); }
+      if (r.tome) { for (const h of S.roster) S.heroes[h].points += 1; out.push('Tucked under the seat: a Tome of Insight (+1 talent point each)'); }
+      return out.join('<br>');
+    },
+    onDone: () => { save(); render(); } });
+};
+
 ACT.settings = () => go('settings');
 ACT.phero = v => { view.hero = v; view.slot = null; render(); };
 ACT.ptab = v => { view.tab = v; view.slot = null; if (!view.hero) view.hero = S.party[0]; render(); };
