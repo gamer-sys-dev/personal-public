@@ -335,14 +335,14 @@ L('hamster', 'Hamster', 'Animals', 1, ['hamster', 'hamsters', 'guinea pig', 'mou
   ['Puffy cheeks, full of snacks.', [...both('M104 222C96 252 120 272 150 262'), ...blush(140, 240)]],
   ['Little paws holding a seed, and feet at the bottom.', ['M200 256C212 264 212 290 200 296C188 290 188 264 200 256Z', ...both(E(180, 276, 12, 9), E(152, 318, 20, 10))]]
 ]);
-L('butterfly', 'Butterfly', 'Animals', 2, ['butterfly', 'butterflies', 'insect', 'bug', 'wings', 'garden'], [
+L('butterfly', 'Butterfly', 'Nature', 2, ['butterfly', 'butterflies', 'insect', 'bug', 'wings', 'garden'], [
   ['A long thin body and a round head.', ['M200 122C212 122 214 142 210 200C208 250 206 280 200 286C194 280 192 250 190 200C186 142 188 122 200 122Z', C(200, 108, 16)]],
   ['Two big top wings.', both('M194 160C150 80 70 60 60 110C52 160 110 200 194 200')],
   ['Two smaller bottom wings.', both('M194 212C130 212 90 240 100 290C110 330 170 320 196 252')],
   ['Curly antennae.', both('M194 94C185 70 170 55 160 50', '*' + C(160, 50, 6))],
   ['Patterns. Whatever you draw on one wing, copy on the other.', both(C(112, 118, 18), C(150, 168, 10), C(140, 272, 14), heart(170, 232, 7))]
 ]);
-L('cactus', 'Cactus', 'Food', 1, ['cactus', 'cacti', 'plant', 'succulent', 'pot', 'flower'], [
+L('cactus', 'Cactus', 'Nature', 1, ['cactus', 'cacti', 'plant', 'succulent', 'pot', 'flower'], [
   ['A pot: a rim on top and a shape that gets narrower at the bottom.', ['M120 260L280 260L280 286L120 286Z', 'M130 286L150 370L250 370L270 286']],
   ['The cactus is a tall rounded shape coming out of the pot.', ['M165 260L165 110C165 70 235 70 235 110L235 260']],
   ['Two arms, one on each side, at different heights.', ['M165 200L130 200C110 200 104 186 104 170L104 140C104 120 130 120 130 140L130 172L165 172', 'M235 180L268 180C286 180 292 168 292 150L292 128C292 108 268 108 268 128L268 152L235 152']],
@@ -362,7 +362,7 @@ L('moon', 'Sleepy moon', 'Fantasy', 1, ['moon', 'night', 'stars', 'sky', 'space'
   ['Stars round about.', [star(300, 120, 20), star(330, 220, 12), star(290, 290, 9), star(60, 80, 10)]],
   ['A fluffy cloud to sleep on.', ['M150 380C128 380 128 348 156 348C156 320 200 316 210 340C222 320 262 328 256 352C284 352 284 382 256 382Z']]
 ]);
-L('rose', 'Rose', 'Fashion', 3, ['rose', 'roses', 'flower', 'flowers', 'valentine', 'love', 'garden'], [
+L('rose', 'Rose', 'Nature', 3, ['rose', 'roses', 'flower', 'flowers', 'valentine', 'love', 'garden'], [
   ['Start in the middle with a small spiral, like a snail shell.', ['M200 150C185 150 180 165 192 172C210 180 222 160 210 145C195 130 168 145 168 168']],
   ['Wrap two petals round the spiral.', ['M168 168C165 195 190 210 215 200C240 190 245 160 232 140', 'M232 140C225 120 195 112 178 122']],
   ['Bigger petals round those, open at the top.', ['M150 150C130 180 140 230 200 236C255 232 270 190 255 150', 'M150 150C160 120 180 108 200 110', 'M255 150C252 130 240 118 225 115']],
@@ -420,6 +420,6 @@ L('fashion', 'Fashion model', 'Fashion', 3, ['fashion', 'model', 'girl', 'person
   ['Hair and a simple face.', [...both('M180 48C164 70 168 100 158 124'), 'M180 48C190 28 214 28 222 46', 'M222 46C234 70 232 100 242 124', ...both('*' + C(191, 60, 2.5)), 'M194 74Q200 78 206 74']]
 ]);
 
-const CATS = ['Animals', 'Food', 'Christmas', 'Fashion', 'Fantasy', 'Faces', 'Tips'];
+const CATS = ['Animals', 'Food', 'Christmas', 'Fashion', 'Fantasy', 'Nature', 'Faces', 'Tips'];
 root.LTD = { LESSONS, CATS, mir };
 })(typeof window !== 'undefined' ? window : globalThis);
