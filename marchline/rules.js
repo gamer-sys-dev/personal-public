@@ -72,8 +72,13 @@ ML.offerOrders = (seed) => {
 ML.rows = stage => Math.min(16, 8 + Math.floor(stage / 2));
 // enemy squad power at stage and how far up the road (0..1)
 ML.squadPow = (stage, f) => (2 + 3.2 * Math.pow(stage, 1.18)) * (0.7 + 0.8 * f);
-ML.fortDef = stage => Math.round(11 * Math.pow(1.26, stage - 1));
-ML.fortWall = stage => Math.round(18 * Math.pow(1.22, stage - 1));
+ML.fortDef = stage => Math.round(11 * Math.pow(1.29, stage - 1));
+ML.fortWall = stage => Math.round(110 * Math.pow(1.34, stage - 1));
+ML.wallFire = stage => 1.4 * Math.pow(1.28, stage - 1);   // men the wall's archers kill a second
+ML.BATTER = 0.9;         // wall damage a second, per point of power
+ML.RAM = 0.07;           // a ram tap, per point of power
+ML.RAM_GAP = 0.09;       // fastest tapping counts about 11 a second
+ML.FAST = [1.5, 3.5];        // break it in this many seconds for x2, x1.5
 
 function gateGood(r, stage, gamble) {
   const k = r();
@@ -122,7 +127,7 @@ class Run {
     this.save = save; this.order = order; this.seed = seed; this.stage = save.stage;
     const T = id => ML.tierOf(save, id);
     this.tier = {}; ML.BUILD_IDS.forEach(id => this.tier[id] = T(id));
-    let men = 12 + 5 * this.tier.barracks, vets = 2 * this.tier.drill, bows = 2 * this.tier.archery;
+    let men = 14 + 5 * this.tier.barracks, vets = 2 * this.tier.drill, bows = 2 * this.tier.archery;
     if (order === 'muster') men = Math.round(men * 1.6);
     if (order === 'drill') { men = Math.round(men * 0.8); const h = Math.floor(men / 2); vets += h; men -= h; }
     if (order === 'bowmen') { men = Math.round(men * 0.65); bows += 6; }
@@ -229,7 +234,7 @@ class Run {
       }
       this.peak = Math.max(this.peak, this.count());
     }
-    if (this.z >= this.end) { this.z = this.end; this.state = 'storm'; this.sphase = 'def'; this.st = 0; this.log.push({ k: 'fort' }); }
+    if (this.z >= this.end) { this.z = this.end; this.state = 'storm'; this.sphase = 'def'; this.st = 0; this.wallT = 0; this.lastRam = -1; this.log.push({ k: 'fort' }); }
   }
   stormStep(dt) {
     this.st += dt;
@@ -243,21 +248,33 @@ class Run {
       return;
     }
     if (this.sphase === 'wall') {
-      // every second the column hits the wall for a third of its power
-      const hit = this.power() * this.siege * dt * 0.9;
-      f.wall = Math.max(0, f.wall - hit);
-      this.wallHit = (this.wallHit || 0) + hit;
-      if (f.wall <= 0) { this.state = 'won'; this.log.push({ k: 'won' }); this.finish(true); return; }
-      // the wall's archers wear the column down while it batters
-      const loss = (f.wallMax * 0.08 + ML.fortDef(this.stage) * 0.04) * dt * this.lossMult;
+      // the race: the column batters the wall while the wall's archers shoot it down
+      this.wallT += dt;
+      this.hitWall(this.power() * this.siege * dt * ML.BATTER);
+      if (this.state === 'won') return;
+      const loss = ML.wallFire(this.stage) * dt * this.lossMult;
       this.wear = (this.wear || 0) + loss;
-      if (this.wear >= 1) { const n = Math.floor(this.wear); this.wear -= n; this.lose(n * this.mult); }
+      if (this.wear >= 1) { const n = Math.floor(this.wear); this.wear -= n; const l = this.lose(n * this.mult); this.log.push({ k: 'volley', n: l.men + l.bows + l.vets }); }
       if (this.count() <= 0) { this.state = 'lost'; this.log.push({ k: 'lost', why: 'wall' }); }
     }
   }
-  // coins for the run; a loss keeps 60% of what was earned on the road
+  hitWall(hit) {
+    const f = this.fort;
+    f.wall = Math.max(0, f.wall - hit);
+    if (f.wall <= 0 && this.state === 'storm') { this.state = 'won'; this.log.push({ k: 'won' }); this.finish(true); }
+  }
+  // a tap swings the ram: a burst worth a slice of the column's power
+  ram() {
+    if (this.state !== 'storm' || this.sphase !== 'wall' || this.busy > 0 || this.st - this.lastRam < ML.RAM_GAP) return 0;
+    this.lastRam = this.st;
+    const hit = this.power() * this.siege * ML.RAM;
+    this.hitWall(hit);
+    return hit;
+  }
+  speedMult() { const t = this.wallT; return t <= ML.FAST[0] ? 2 : t <= ML.FAST[1] ? 1.5 : 1; }
+  // coins for the run; a win is multiplied by how fast the wall broke, a loss keeps 60% of the road's coins
   finish(won) {
-    if (won) this.coins += (25 + 9 * this.stage + this.count() * 0.4) * this.coinMult;
+    if (won) { this.coins += (25 + 9 * this.stage + this.count() * 0.4) * this.coinMult; this.speed2 = this.speedMult(); this.coins *= this.speed2; }
     return this.payout();
   }
   payout() { return Math.round(this.state === 'won' ? this.coins : this.coins * 0.6); }

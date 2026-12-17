@@ -370,6 +370,14 @@ function handleLog() {
     } else if (l.k === 'defenders') {
       view.from = view.shown; view.to = run.count(); view.tw = 0; view.twT = 1.2;
       shake = 12; buzz([30, 40, 30, 40, 30]);
+    } else if (l.k === 'volley') {
+      // arrows from the wall's archers into the column
+      const wa = view.wallArchers || [];
+      for (let i = 0; i < Math.min(6, 1 + l.n); i++) {
+        const a = wa[Math.floor(Math.random() * wa.length)]; if (!a) break;
+        const t = P(colX() + (Math.random() - 0.5) * 80, 0, 30 + view.push + (Math.random() - 0.3) * 40);
+        arrows.push({ x0: a.x, y0: a.y, x1: t.x, y1: t.y, t: 0, d: 0.35, up: -30, red: 1 });
+      }
     } else if (l.k === 'won') {
       view.endT = 0.01; buzz([40, 60, 80]); shake = 14;
     } else if (l.k === 'lost') {
@@ -466,6 +474,17 @@ function drawFort(z, list) {
     cx.fillStyle = '#a7a29a';
     const nb = 16, bw = (R.x - L.x) / nb;
     for (let i = 0; i < nb; i += 2) cx.fillRect(L.x + i * bw, top.y - bw * 0.6, bw, bw * 0.6);
+    // the wall's archers: they only start shooting once the defenders are down
+    view.wallArchers = [];
+    if (!broken) {
+      const na = Math.min(9, 3 + Math.floor(run.stage / 2));
+      for (let i = 0; i < na; i++) {
+        const wx = -RW * 0.85 + i * RW * 1.7 / Math.max(1, na - 1), q = P(wx, wallH, dz + 6);
+        const live = run.state === 'storm' && run.sphase === 'wall';
+        man(q.x + sh, q.y, 24 * q.s, RED, 'bow', T * 2 + i, { still: true, noShadow: true, lean: live ? Math.sin(T * 9 + i) * 0.6 : 0 });
+        view.wallArchers.push({ x: q.x + sh, y: q.y - 16 * q.s });
+      }
+    }
     // gate
     const gw = 46 * s, gh = h * 0.62;
     cx.fillStyle = '#2a1a0f'; cx.beginPath(); cx.moveTo(W / 2 - camX * s - gw, L.y); cx.lineTo(W / 2 - camX * s - gw, L.y - gh + gw); cx.arc(W / 2 - camX * s, L.y - gh + gw, gw, Math.PI, 0); cx.lineTo(W / 2 - camX * s + gw, L.y); cx.fill();
@@ -580,9 +599,10 @@ function drawRun(dt) {
   cx.strokeStyle = '#3a2a1a'; cx.lineCap = 'round';
   arrows = arrows.filter(a => (a.t += dt) < a.d);
   for (const a of arrows) {
-    const k = a.t / a.d, x = a.x0 + (a.x1 - a.x0) * k, y = a.y0 + (a.y1 - a.y0) * k - Math.sin(k * Math.PI) * 60;
-    const k2 = Math.max(0, k - 0.06), x2 = a.x0 + (a.x1 - a.x0) * k2, y2 = a.y0 + (a.y1 - a.y0) * k2 - Math.sin(k2 * Math.PI) * 60;
-    cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x2, y2); cx.lineTo(x, y); cx.stroke();
+    const arc = a.up !== undefined ? a.up : 60;
+    const k = a.t / a.d, x = a.x0 + (a.x1 - a.x0) * k, y = a.y0 + (a.y1 - a.y0) * k - Math.sin(k * Math.PI) * arc;
+    const k2 = Math.max(0, k - 0.08), x2 = a.x0 + (a.x1 - a.x0) * k2, y2 = a.y0 + (a.y1 - a.y0) * k2 - Math.sin(k2 * Math.PI) * arc;
+    cx.strokeStyle = a.red ? '#5a1010' : '#3a2a1a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x2, y2); cx.lineTo(x, y); cx.stroke();
     if (a.t + dt >= a.d) burst(a.x1, a.y1 - 10, 3, '#ffcf8a', 90, 0.3);
   }
   // clash sparks
@@ -599,6 +619,27 @@ function drawRun(dt) {
     } else view.wallShake = Math.max(0, view.wallShake - dt * 10);
     const q = P(cxw, 18, 70);
     if (Math.random() < 0.7) burst(q.x + (Math.random() - 0.5) * 120 * q.s, q.y, 2, '#fff4c2', 200, 0.3);
+  }
+  // the ram, and the race against the wall
+  if (run.state === 'storm' && run.sphase === 'wall' || run.state === 'won' && view.endT < 1.6) {
+    view.ramK = Math.max(0, (view.ramK || 0) - dt * 6);
+    const wallDz = run.end + 120 - z, reach = wallDz - 6 - (1 - Math.sin(Math.min(1, view.ramK) * Math.PI / 2)) * 34 - Math.sin(T * 5) * 3;
+    const back = P(cxw - 6, 16, 40 + view.push), head = P(cxw, 18, reach);
+    cx.lineCap = 'round';
+    cx.strokeStyle = '#3d2814'; cx.lineWidth = 16 * head.s + 4; cx.beginPath(); cx.moveTo(back.x, back.y); cx.lineTo(head.x, head.y); cx.stroke();
+    cx.strokeStyle = '#7a5434'; cx.lineWidth = 16 * head.s; cx.beginPath(); cx.moveTo(back.x, back.y); cx.lineTo(head.x, head.y); cx.stroke();
+    cx.fillStyle = '#4a4a50'; cx.beginPath(); cx.arc(head.x, head.y, 11 * head.s, 0, 7); cx.fill();
+    cx.fillStyle = '#8a8a92'; cx.beginPath(); cx.arc(head.x - 3 * head.s, head.y - 3 * head.s, 4 * head.s, 0, 7); cx.fill();
+    if (run.state === 'storm' && run.busy <= 0) {
+      const t = run.wallT || 0, m = run.speedMult(), next = m === 2 ? ML.FAST[0] : m === 1.5 ? ML.FAST[1] : 0;
+      const pulse = 1 + 0.08 * Math.sin(T * 12);
+      txt('TAP TO RAM!', W / 2, H * 0.8, 30 * pulse, '#fff');
+      const lab = '\u00d7' + m + ' COINS' + (next ? '  \u2022  ' + Math.max(0, next - t).toFixed(1) + 's' : '');
+      cx.font = '900 15px system-ui, sans-serif';
+      const w = cx.measureText(lab).width + 24;
+      cx.fillStyle = m === 2 ? '#e0a92e' : m === 1.5 ? '#6a8fd8' : 'rgba(0,0,0,.5)'; rrect(W / 2 - w / 2, H * 0.8 + 24, w, 28, 14); cx.fill();
+      txt(lab, W / 2, H * 0.8 + 39, 15, '#fff', { stroke: 'rgba(0,0,0,.3)' });
+    }
   }
   // count badge over the column
   if (view.crowd.length || view.shown > 0) {
@@ -659,6 +700,7 @@ function endRun() {
       <div><b>${won ? a.men + a.vets + a.bows : 0}</b><span>Came home</span></div>
       <div><b>${Math.round(run.kills)}</b><span>Enemies felled</span></div>
     </div>
+    ${won ? `<p class="speed">Wall down in ${run.wallT.toFixed(1)}s${run.speed2 > 1 ? ': coins \u00d7' + run.speed2 : '. Under ' + ML.FAST[1] + 's pays \u00d71.5, under ' + ML.FAST[0] + 's \u00d72.'}</p>` : ''}
     <div class="coinline">+${coins} <i class="coin"></i></div>
     ${unlock}
     <button class="big" data-a="camp">Back to camp</button>
@@ -873,7 +915,7 @@ function help() {
     <p>Your column marches up the road by itself. <b>Drag left or right</b> to steer.</p>
     <p><span class="pill blue">Blue gates</span> add men, multiply them, bring archers or veterans. <span class="pill red">Red gates</span> cost men. When both are red, pick the lesser harm. Gates far off are grey until you're close enough to read them. <span class="pill purple">Mystery</span> gates are a gamble.</p>
     <p>Red squads fight whoever walks into them: bigger number wins, and you lose as many as they had. Squads on one side can be dodged, but they guard chests.</p>
-    <p>At the end, beat the defenders and batter down the wall before its archers wear you away.</p>
+    <p>At the end, beat the defenders, then it's a race: <b>tap to swing the ram</b> while the archers on the wall shoot your men. The faster the wall falls, the more coins: under ${ML.FAST[0]}s doubles them.</p>
     <p>Every run pays coins, even a loss. Build at the camp, but plots are few, so every building is something else you didn't build. Before each march you choose orders, and each one has a price.</p>
     <button class="big" data-a="close">Got it</button>`);
 }
@@ -957,6 +999,15 @@ cv.addEventListener('pointerdown', e => {
     return;
   }
   view.started = true;
+  if (run.state === 'storm') {
+    const hit = run.ram();
+    if (hit) {
+      view.ramK = 1; shake = Math.max(shake, 5); buzz(8);
+      const q = P(colX(), 30, run.end + 112 - run.z);
+      burst(q.x, q.y, 12, '#e8dcc4', 240, 0.5); burst(q.x, q.y, 5, '#fff4c2', 300, 0.3);
+      floatText('-' + Math.round(hit), q.x + (Math.random() - 0.5) * 60, q.y - 20, '#ffe08a', 22);
+    }
+  }
   drag = { x: e.clientX, tx: run.tx, id: e.pointerId };
   try { cv.setPointerCapture(e.pointerId); } catch (er) {}
 });
