@@ -524,7 +524,8 @@ function drawFort(z, list) {
   if (f.def > 0 || view.fortDefShown > 0) {
     if (view.fortDefShown === undefined) view.fortDefShown = f.defMax;
     const fake = view.fortSquad || (view.fortSquad = { d: run.end + 40, side: 0, pow: f.defMax, kind: run.stage >= 6 ? 'brute' : 'foot' });
-    fake.shownPow = view.fortDefShown;
+    if (run.state === 'march') view.fortDefShown = Math.min(view.fortDefShown, f.def);
+    fake.shownPow = view.fortDefShown / (run.foeMult || 1);
     squadFigures(fake, z, list);
   }
 }
@@ -594,7 +595,15 @@ function drawRun(dt) {
     if (tgt && Math.random() < Math.min(0.9, run.army.bows * dt * 3)) {
       const s0 = P(cxw + (Math.random() - 0.5) * 40, 20, 10), s1 = P(tgt.side * RW * 0.5 + (Math.random() - 0.5) * 50, 10, tgt.d - z);
       arrows.push({ x0: s0.x, y0: s0.y, x1: s1.x, y1: s1.y, t: 0, d: 0.45 });
+    } else if (!tgt && run.fort.def > 0 && run.end - z < ML.RANGE + 60 * run.tier.archery && Math.random() < Math.min(0.9, run.army.bows * dt * 3)) {
+      const s0 = P(cxw + (Math.random() - 0.5) * 40, 20, 10), s1 = P((Math.random() - 0.5) * 90, 10, run.end + 40 - z);
+      arrows.push({ x0: s0.x, y0: s0.y, x1: s1.x, y1: s1.y, t: 0, d: 0.45 });
     }
+  }
+  // in the race, your archers shoot at the archers on the wall
+  if (run.army.bows > 0 && run.state === 'storm' && run.sphase === 'wall' && run.busy <= 0 && view.wallArchers && view.wallArchers.length && Math.random() < Math.min(0.9, run.army.bows * dt * 3)) {
+    const a = view.wallArchers[Math.floor(Math.random() * view.wallArchers.length)], s0 = P(cxw + (Math.random() - 0.5) * 60, 20, 20 + view.push);
+    arrows.push({ x0: s0.x, y0: s0.y, x1: a.x + (Math.random() - 0.5) * 10, y1: a.y, t: 0, d: 0.4, up: 40 });
   }
   cx.strokeStyle = '#3a2a1a'; cx.lineCap = 'round';
   arrows = arrows.filter(a => (a.t += dt) < a.d);

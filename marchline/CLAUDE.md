@@ -13,7 +13,7 @@ Player's brief (17 December 2026): Emberwake got samey because choices stopped m
 
 ## How it plays
 
-- A run: the column marches by itself; drag to steer. Rows of gate pairs (blue: +men, x2 or x3, +archers, veterans; red: minus men, divide) and red squads (middle ones can't be dodged; side ones can, but guard chests). Gates further than the sight range show "?"; mystery gates stay purple until passed. Archers shoot the next squad. At the end: defenders, then the wall race (below).
+- A run: the column marches by itself; drag to steer. Rows of gate pairs (blue: +men, x2 or x3, +archers, veterans; red: minus men, divide) and red squads (middle ones can't be dodged; side ones can, but guard chests). Gates further than the sight range show "?"; mystery gates stay purple until passed. Archers shoot the next squad, then the fort's defenders as the column closes in, then the wall's archers during the race (each archer cuts the wall's fire, ML.COVER). At the end: defenders, then the wall race (below).
 - Each attempt has a random seed, so the road can't be learned.
 - Orders before each run (three offered from eight, ML.ORDERS), each with an upside and a downside.
 - Camp: 3 plots, more at forts 4, 8 and 13 (max 6). Nine buildings (ML.BUILD), five tiers, so you can never have everything. Pulling one down refunds half.
@@ -22,7 +22,7 @@ Player's brief (17 December 2026): Emberwake got samey because choices stopped m
 
 ## Balance (scratchpad sim.js, bot that steers well but is wrong 15% of the time, random orders, buys cheapest upgrades)
 
-- With the wall race (bot taps 5 a second): fort 1 about 40%, forts 3 to 9 about 50%, 11 to 13 about 35%, fort 15 onwards a grind (under 20%). Winners break the wall in about 1 to 2 seconds; x2 is common with a big army, x1 is rare.
+- With the wall race and archers at the fort (bot taps 5 a second): fort 1 about 55%, forts 3 to 9 about 55%, 11 to 13 about 40%, fort 15 onwards a grind (under 20%). Winners break the wall in about 1 to 2 seconds; x2 is common with a big army, x1 is rare.
 - Barracks, forge and archery is the strongest plain build; drill, siege and infirmary builds are weaker on average but change how runs play. Treasury trades power for faster growth.
 - Muster and Bowmen orders are the strongest; Drill and Shield wall the weakest. Watch this if he says one order is always right.
 

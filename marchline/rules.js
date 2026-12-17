@@ -32,7 +32,7 @@ ML.SHOT = 0.45;          // enemy power an archer kills a second
 ML.BUILD = {
   barracks: { name: 'Barracks', desc: 'More men march out.', fx: t => '+' + (5 * t) + ' men at the start' },
   forge:    { name: 'Forge', desc: 'Better blades for everyone.', fx: t => '+' + (8 * t) + '% power' },
-  archery:  { name: 'Archery range', desc: 'Bowmen who shoot squads before they reach you.', fx: t => '+' + (2 * t) + ' archers at the start' },
+  archery:  { name: 'Archery range', desc: 'Bowmen who shoot squads before they reach you, the fort\'s defenders and the archers on its wall.', fx: t => '+' + (2 * t) + ' archers at the start' },
   drill:    { name: 'Drill yard', desc: 'Veterans: gold helmets, worth far more than a man.', fx: t => '+' + (2 * t) + ' veterans, each worth ' + (ML.VET + 0.3 * t).toFixed(1) + ' men' },
   shrine:   { name: 'Shrine', desc: 'Blue gates give more. Mystery gates lean kind.', fx: t => 'blue gates +' + (15 * t) + '%, mystery gates ' + (50 + 7 * t) + '% kind' },
   tower:    { name: 'Watchtower', desc: 'Read gates from further away.', fx: t => 'see gates ' + (ML.SIGHT + 220 * t) + ' paces ahead' },
@@ -75,6 +75,7 @@ ML.squadPow = (stage, f) => (2 + 3.2 * Math.pow(stage, 1.18)) * (0.7 + 0.8 * f);
 ML.fortDef = stage => Math.round(11 * Math.pow(1.29, stage - 1));
 ML.fortWall = stage => Math.round(110 * Math.pow(1.34, stage - 1));
 ML.wallFire = stage => 1.4 * Math.pow(1.28, stage - 1);   // men the wall's archers kill a second
+ML.COVER = 0.04;         // each archer of yours cuts the wall's fire a little
 ML.BATTER = 0.9;         // wall damage a second, per point of power
 ML.RAM = 0.07;           // a ram tap, per point of power
 ML.RAM_GAP = 0.09;       // fastest tapping counts about 11 a second
@@ -211,6 +212,11 @@ class Run {
         this.coins += k * 0.35 * this.coinMult;
         if (tgt.pow <= 0.3) { tgt.done = true; tgt.gone = true; this.log.push({ k: 'shot', e: tgt }); if (tgt.chest && Math.sign(this.x) === tgt.side) { this.coins += tgt.chest * this.coinMult; this.log.push({ k: 'chest', e: tgt, v: Math.round(tgt.chest * this.coinMult) }); } }
       }
+      // nothing else in range: shoot the fort's defenders as the column closes in
+      else if (this.fort.def > 0 && this.end - this.z < ML.RANGE + 60 * this.tier.archery) {
+        const k = Math.min(this.fort.def, this.army.bows * ML.SHOT * dt * (1 + 0.1 * this.tier.archery) * this.foeMult);
+        this.fort.def -= k; this.kills += k / this.foeMult; this.coins += k / this.foeMult * 0.35 * this.coinMult;
+      }
     }
     for (const e of this.ev) {
       if (e.done || e.d > this.z || e.d < z0 - 1) continue;
@@ -252,7 +258,9 @@ class Run {
       this.wallT += dt;
       this.hitWall(this.power() * this.siege * dt * ML.BATTER);
       if (this.state === 'won') return;
-      const loss = ML.wallFire(this.stage) * dt * this.lossMult;
+      // your archers shoot back at the wall's archers, which slows their volleys
+      const cover = 1 / (1 + this.army.bows * ML.COVER * (1 + 0.1 * this.tier.archery));
+      const loss = ML.wallFire(this.stage) * cover * dt * this.lossMult;
       this.wear = (this.wear || 0) + loss;
       if (this.wear >= 1) { const n = Math.floor(this.wear); this.wear -= n; const l = this.lose(n * this.mult); this.log.push({ k: 'volley', n: l.men + l.bows + l.vets }); }
       if (this.count() <= 0) { this.state = 'lost'; this.log.push({ k: 'lost', why: 'wall' }); }
