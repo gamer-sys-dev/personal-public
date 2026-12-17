@@ -78,6 +78,17 @@ function man(x, y, h, team, kind, ph, opt) {
   pts.h1 = [sh[0] + Math.sin(a1) * uarm, sh[1] + Math.cos(a1) * uarm];
   pts.h2 = [sh[0] + Math.sin(a2) * uarm, sh[1] + Math.cos(a2) * uarm];
   const strokes = [[pts.hip, pts.k1, pts.f1], [pts.hip, pts.k2, pts.f2], [pts.hip, pts.neck], [sh, pts.h1], [sh, pts.h2]];
+  const rk = opt.rank || 0, look = RANK_LOOK[rk];
+  if (look && look.glow && !fall) {
+    const gr = cx.createRadialGradient(0, -h * 0.5, 1, 0, -h * 0.5, h * 0.75);
+    gr.addColorStop(0, look.glow); gr.addColorStop(1, 'rgba(255,220,120,0)');
+    cx.fillStyle = gr; cx.beginPath(); cx.arc(0, -h * 0.5, h * 0.75, 0, 7); cx.fill();
+  }
+  if (look && look.cape) {
+    const wave = Math.sin(ph * 0.5 + 1) * h * 0.05;
+    cx.fillStyle = look.cape; cx.beginPath(); cx.moveTo(sh[0] - h * 0.07, sh[1]); cx.lineTo(sh[0] + h * 0.07, sh[1]);
+    cx.lineTo(pts.hip[0] + h * 0.16 + wave, hipY + h * 0.16); cx.lineTo(pts.hip[0] - h * 0.12 + wave, hipY + h * 0.2); cx.fill();
+  }
   // outline pass then colour pass, so they read on any ground
   for (const pass of [0, 1]) {
     cx.strokeStyle = pass ? c.limb : c.dark; cx.lineWidth = pass ? lw : lw + Math.max(1.2, h * 0.05);
@@ -102,10 +113,14 @@ function man(x, y, h, team, kind, ph, opt) {
   const g = cx.createRadialGradient(hx - headR * 0.4, hy - headR * 0.4, headR * 0.1, hx, hy, headR);
   g.addColorStop(0, c.hi); g.addColorStop(1, c.fill);
   cx.fillStyle = g; cx.beginPath(); cx.arc(hx, hy, headR, 0, Math.PI * 2); cx.fill();
-  if (kind === 'vet') {
-    // gold helmet and plume
-    cx.fillStyle = GOLD; cx.beginPath(); cx.arc(hx, hy - headR * 0.1, headR * 1.08, Math.PI, 0); cx.fill();
-    cx.fillStyle = '#c2411c'; cx.beginPath(); cx.ellipse(hx - headR * 0.3, hy - headR * 1.35, headR * 0.9, headR * 0.35, -0.5, 0, Math.PI * 2); cx.fill();
+  if (rk > 0 && kind !== 'bow') {
+    // helmet, plume or crown by rank
+    cx.fillStyle = look.helm; cx.beginPath(); cx.arc(hx, hy - headR * 0.1, headR * 1.08, Math.PI, 0); cx.fill();
+    if (look.plume) { cx.fillStyle = look.plume; cx.beginPath(); cx.ellipse(hx - headR * 0.3, hy - headR * (1.35 + look.tall * 0.4), headR * 0.9, headR * (0.35 + look.tall * 0.25), -0.5 - look.tall * 0.3, 0, Math.PI * 2); cx.fill(); }
+    if (look.wings) { cx.fillStyle = '#fff'; for (const sg of [-1, 1]) { cx.beginPath(); cx.moveTo(hx + sg * headR, hy - headR * 0.4); cx.lineTo(hx + sg * headR * 2, hy - headR * 1.5); cx.lineTo(hx + sg * headR * 1.1, hy - headR * 1.0); cx.fill(); } }
+    if (look.crown) { cx.fillStyle = look.crown; cx.beginPath(); cx.moveTo(hx - headR, hy - headR * 0.9); for (let k = 0; k <= 4; k++) { cx.lineTo(hx - headR + k * headR / 2, hy - headR * (k % 2 ? 1.3 : 1.9)); } cx.lineTo(hx + headR, hy - headR * 0.9); cx.fill(); }
+    if (look.shield) { cx.fillStyle = look.shield; cx.beginPath(); cx.arc(pts.h2[0], pts.h2[1], h * 0.12, 0, 7); cx.fill(); cx.strokeStyle = GOLD; cx.lineWidth = Math.max(1, h * 0.025); cx.stroke(); }
+    if (look.sash) { cx.strokeStyle = look.sash; cx.lineWidth = Math.max(1, lw * 0.7); cx.beginPath(); cx.moveTo(sh[0] - h * 0.05, sh[1]); cx.lineTo(pts.hip[0] + h * 0.05, hipY); cx.stroke(); }
   } else if (kind === 'brute') {
     cx.fillStyle = '#3a3a3a'; cx.beginPath(); cx.arc(hx, hy - headR * 0.1, headR * 1.08, Math.PI, 0); cx.fill();
     cx.fillStyle = '#ddd'; cx.beginPath(); cx.moveTo(hx - headR, hy - headR * 0.4); cx.lineTo(hx - headR * 1.5, hy - headR * 1.4); cx.lineTo(hx - headR * 0.6, hy - headR * 0.8); cx.fill();
@@ -118,6 +133,18 @@ function man(x, y, h, team, kind, ph, opt) {
   cx.restore();
 }
 
+// what each rank wears: helmet, plume, cape, glow
+const RANK_LOOK = [
+  null,
+  { helm: GOLD, plume: '#c2411c', tall: 0 },
+  { helm: '#c9d2dc', plume: '#2f6fe0', tall: 0, sash: '#fff' },
+  { helm: '#e8edf2', plume: '#ffffff', tall: 1, shield: '#2f6fe0' },
+  { helm: GOLD, plume: '#c2411c', tall: 1, cape: '#b3261e', shield: '#b3261e' },
+  { helm: GOLD, wings: 1, tall: 0, cape: '#b3261e', glow: 'rgba(255,220,120,.35)' },
+  { helm: GOLD, crown: GOLD, tall: 0, cape: '#6b2fb3', glow: 'rgba(255,200,90,.5)' },
+  { helm: '#fff4c2', crown: '#fff4c2', tall: 0, cape: '#f2e6c4', glow: 'rgba(255,245,200,.75)' },
+];
+const rankScale = r => 1 + 0.04 * r;
 // sunflower spiral: slot i of a crowd, in world units
 const GA = Math.PI * (3 - Math.sqrt(5));
 function slot(i, sp) { const r = sp * Math.sqrt(i + 0.5), a = i * GA; return [Math.cos(a) * r, Math.sin(a) * r * 0.75]; }
@@ -284,7 +311,7 @@ function gateLabel(g) {
   if (g.k === 'add') return ['+' + g.v, 'MEN'];
   if (g.k === 'mul') return ['\u00d7' + g.v, 'EVERYONE'];
   if (g.k === 'bow') return ['+' + g.v, 'ARCHERS'];
-  if (g.k === 'vet') return ['\u2b06', 'VETERANS'];
+  if (g.k === 'vet') return ['\u2b06', 'PROMOTE'];
   if (g.k === 'sub') return ['\u2212' + g.v, 'MEN'];
   if (g.k === 'div') return ['\u00f7' + g.v, 'EVERYONE'];
 }
@@ -300,10 +327,13 @@ function startRun(order) {
   syncCrowd(true);
 }
 // the figures on screen follow the real numbers
+// how many figures of each rank to draw: every rank present shows at least one
 function crowdKinds(n) {
-  const a = run.army, tot = Math.max(1, a.men + a.vets + a.bows);
-  const nv = Math.round(a.vets / tot * n), nb = Math.round(a.bows / tot * n);
-  return { nv, nb };
+  const a = run.army, tot = Math.max(1, run.count());
+  const nb = Math.round(a.bows / tot * n), per = [];
+  let used = nb;
+  for (let i = ML.TOP; i >= 1; i--) { const k = a.r[i] ? Math.max(1, Math.round(a.r[i] / tot * n)) : 0; per[i] = Math.min(k, Math.max(0, n - used)); used += per[i]; }
+  return { per, nb };
 }
 const MAXF = 140;
 function syncCrowd(instant) {
@@ -311,16 +341,18 @@ function syncCrowd(instant) {
   const c = view.crowd;
   while (c.length > n) {
     const f = c.pop();
-    ghosts.push({ x: f.x + colX(), wz: run.z + 30 + f.z, team: BLUE, kind: f.kind, t: 0, dir: Math.random() < 0.5 ? -1 : 1 });
+    ghosts.push({ x: f.x + colX(), wz: run.z + 30 + f.z, team: BLUE, kind: f.kind, rank: f.rank, t: 0, dir: Math.random() < 0.5 ? -1 : 1 });
   }
   while (c.length < n) {
     const i = c.length, [ox, oz] = slot(i, 9.5);
     c.push({ ox, oz, x: instant ? ox : 0, z: instant ? oz : 0, ph: Math.random() * 6.28, kind: 'man' });
   }
   // kinds: veterans at the front, archers at the back
-  const { nv, nb } = crowdKinds(c.length);
+  const { per, nb } = crowdKinds(c.length);
   const order = c.map((f, i) => i).sort((p, q) => c[q].oz - c[p].oz);
-  order.forEach((idx, j) => { c[idx].kind = j < nv ? 'vet' : j >= c.length - nb ? 'bow' : 'man'; });
+  let j = 0;
+  for (let r = ML.TOP; r >= 1; r--) for (let k = 0; k < (per[r] || 0); k++, j++) { const f = c[order[j]]; f.kind = 'man'; f.rank = r; }
+  for (; j < c.length; j++) { const f = c[order[j]]; f.rank = 0; f.kind = j >= c.length - nb ? 'bow' : 'man'; }
 }
 const colX = () => run.x * RW * 0.62;
 
@@ -346,7 +378,7 @@ function handleLog() {
     const cp = P(colX(), 30, 0);
     if (l.k === 'gate') {
       const good = l.d >= 0;
-      const lab = l.d === 0 ? (l.res.k === 'vet' ? 'Veterans!' : '+0') : (l.d > 0 ? '+' + l.d : String(l.d));
+      const lab = l.d === 0 ? (l.res.k === 'vet' ? 'Promoted!' : '+0') : (l.d > 0 ? '+' + l.d : String(l.d));
       floatText(lab, cp.x, cp.y - 50, good ? '#bfe0ff' : '#ffb3a6', 38);
       burst(cp.x, cp.y - 20, 28, good ? '#5aa9ff' : '#ff5a44', 260, 0.7);
       buzz(good ? 12 : 30);
@@ -580,11 +612,11 @@ function drawRun(dt) {
     f.x += (f.ox - f.x) * Math.min(1, dt * 6); f.z += (f.oz - f.z) * Math.min(1, dt * 6);
     const dz = 30 + view.push + f.z, q = P(cxw + f.x, 0, dz);
     const fighting = run.busy > 0 || run.state === 'storm';
-    list.push({ dz, draw: () => man(q.x, q.y, 24 * q.s * (f.kind === 'vet' ? 1.08 : 1), BLUE, f.kind, marching ? T * 11 + f.ph : T * 3 + f.ph, { still: !marching && !fighting, attack: fighting && f.kind !== 'bow' ? T * 15 + f.ph : 0, lean: marching ? 1 : 0 }) });
+    list.push({ dz, draw: () => man(q.x, q.y, 24 * q.s * rankScale(f.rank || 0), BLUE, f.kind, marching ? T * 11 + f.ph : T * 3 + f.ph, { rank: f.rank, still: !marching && !fighting, attack: fighting && f.kind !== 'bow' ? T * 15 + f.ph : 0, lean: marching ? 1 : 0 }) });
   }
   for (const g of ghosts) {
     const dz = g.wz - z, q = P(g.x, 0, dz);
-    list.push({ dz, draw: () => man(q.x, q.y, 24 * q.s, g.team, g.kind === 'brute' ? 'brute' : g.kind, 0, { fall: g.t * 2.2, dir: g.dir, still: true }) });
+    list.push({ dz, draw: () => man(q.x, q.y, 24 * q.s, g.team, g.kind === 'brute' ? 'brute' : g.kind, 0, { fall: g.t * 2.2, dir: g.dir, still: true, rank: g.rank }) });
   }
   list.sort((a, b) => b.dz - a.dz);
   for (const it of list) it.draw();
@@ -657,9 +689,9 @@ function drawRun(dt) {
     const q = P(cxw, 0, 30 + view.push + rad * 0.75), by = Math.max(70, q.y - 30 * q.s - 18);
     badge(q.x, by, n, '#2563d9', 20);
     const a = run.army;
-    if (a.vets || a.bows) {
-      cx.font = '800 12px system-ui, sans-serif';
-      const s = (a.vets ? '\u2605' + a.vets + '  ' : '') + (a.bows ? '\u27b6' + a.bows : '');
+    let top = 0; for (let i = ML.TOP; i >= 1; i--) if (a.r[i]) { top = i; break; }
+    if (top || a.bows) {
+      const s = (top ? '\u2605 ' + ML.RANKS[top].name + ' \u00d7' + a.r[top] + '  ' : '') + (a.bows ? '\u27b6' + a.bows : '');
       txt(s.trim(), q.x, by + 22, 12, '#fff', { w: 800 });
     }
   }
@@ -706,7 +738,7 @@ function endRun() {
     <p class="sub">${won ? 'The banner is yours. Fort ' + save.stage + ' is next.' : (why[view.why] || 'The column broke.') + ' Coins kept from the road: 60%.'}</p>
     <div class="stats">
       <div><b>${run.peak}</b><span>Most men</span></div>
-      <div><b>${won ? a.men + a.vets + a.bows : 0}</b><span>Came home</span></div>
+      <div><b>${won ? run.count() : 0}</b><span>Came home</span></div>
       <div><b>${Math.round(run.kills)}</b><span>Enemies felled</span></div>
     </div>
     ${won ? `<p class="speed">Wall down in ${run.wallT.toFixed(1)}s${run.speed2 > 1 ? ': coins \u00d7' + run.speed2 : '. Under ' + ML.FAST[1] + 's pays \u00d71.5, under ' + ML.FAST[0] + 's \u00d72.'}</p>` : ''}
@@ -791,10 +823,11 @@ function drawCamp(dt) {
     }
   }
   // soldiers drilling around the camp, one per building tier
-  const total = save.plots.reduce((s, p) => s + (p ? p.t : 0), 0) + 3;
-  if (!campMen || campMen.length !== total) {
+  const total = Math.min(16, save.plots.reduce((s, p) => s + (p ? p.t : 0), 0) + 3);
+  if (!campMen || campMen.length !== total || campMen.rank !== save.rank) {
     campMen = []; const r2 = ML.rng(total);
-    for (let i = 0; i < total; i++) campMen.push({ x: W * (0.1 + r2() * 0.8), y: H * (0.34 + r2() * 0.55), tx: 0, ty: 0, ph: r2() * 6, wait: r2() * 3, kind: r2() < 0.15 ? 'vet' : r2() < 0.3 ? 'bow' : 'man' });
+    campMen.rank = save.rank;
+    for (let i = 0; i < total; i++) campMen.push({ x: W * (0.1 + r2() * 0.8), y: H * (0.34 + r2() * 0.55), tx: 0, ty: 0, ph: r2() * 6, wait: r2() * 3, kind: r2() < 0.2 ? 'bow' : 'man', rank: r2() < 0.5 ? Math.floor(r2() * (save.rank + 1)) : 0 });
   }
   campMen.sort((a, b) => a.y - b.y);
   for (const m of campMen) {
@@ -805,7 +838,7 @@ function drawCamp(dt) {
       if (d < 3) { m.tx = 0; m.wait = 1 + Math.random() * 4; }
       else { m.x += dx / d * 26 * dt; m.y += dy / d * 26 * dt; m.ph += dt * 9; }
     }
-    man(m.x, m.y, 26 + (m.y / H) * 14, BLUE, m.kind, m.ph, { still: m.wait > 0 });
+    man(m.x, m.y, (26 + (m.y / H) * 14) * rankScale(m.rank || 0), BLUE, m.kind, m.ph, { still: m.wait > 0, rank: m.kind === 'bow' ? 0 : m.rank });
   }
   drawParts(dt);
 }
@@ -813,7 +846,13 @@ function drawBush(x, y, s) { cx.fillStyle = '#3c7a3c'; cx.beginPath(); cx.arc(x 
 
 // every building drawn in code; tier makes it bigger and grander
 function drawBuilding(id, t, rc, icon) {
-  const x = rc.cx, y = rc.y + rc.h * 0.88, s = rc.w / 170 * (0.82 + t * 0.06);
+  const x = rc.cx, y = rc.y + rc.h * 0.88, s = rc.w / 170 * (0.82 + Math.min(t, 5) * 0.06);
+  if (t > 5 && !icon) {
+    // grand tiers glow
+    const gl = cx.createRadialGradient(x, y - rc.h * 0.3, 4, x, y - rc.h * 0.3, rc.w * 0.6);
+    gl.addColorStop(0, 'rgba(255,215,120,' + (0.08 * (t - 5) + 0.05 * Math.sin(T * 2)) + ')'); gl.addColorStop(1, 'rgba(255,215,120,0)');
+    cx.fillStyle = gl; cx.beginPath(); cx.arc(x, y - rc.h * 0.3, rc.w * 0.6, 0, 7); cx.fill();
+  }
   cx.save(); cx.translate(x, y); cx.scale(s, s);
   cx.fillStyle = 'rgba(0,0,0,.22)'; cx.beginPath(); cx.ellipse(0, 2, 70, 12, 0, 0, 7); cx.fill();
   const wall = (w, h, col, roof, rh) => {
@@ -884,9 +923,11 @@ function drawBuilding(id, t, rc, icon) {
   cx.restore();
   if (icon) return;
   // tier pips
-  for (let i = 0; i < ML.MAX_TIER; i++) {
+  // five pips: gold for tiers 1 to 5, then each turns fiery for tiers 6 to 10
+  for (let i = 0; i < 5; i++) {
     const px = rc.cx - 26 + i * 13, py = rc.y + rc.h + 4;
-    cx.fillStyle = i < t ? GOLD : 'rgba(0,0,0,.35)'; cx.beginPath(); cx.arc(px, py, 4.5, 0, 7); cx.fill();
+    cx.fillStyle = t > i + 5 ? '#ff6a2a' : i < t ? GOLD : 'rgba(0,0,0,.35)'; cx.beginPath(); cx.arc(px, py, 4.5, 0, 7); cx.fill();
+    if (t > i + 5) { cx.strokeStyle = '#ffe08a'; cx.lineWidth = 1.5; cx.stroke(); }
   }
   txt(ML.BUILD[id].name, rc.cx, rc.y + rc.h * 0.25 + 2, 12, '#fff', { w: 800 });
 }
@@ -910,9 +951,10 @@ function campUI() {
       <div class="title">MARCHLINE</div>
       <div class="coins">${save.coins} <i class="coin"></i></div>
     </div>
-    <div class="info">Fort ${save.stage} <span>\u2022 ${used}/${n} plots</span></div>
+    <div class="info">Fort ${save.stage} <span>\u2022 ${used}/${n} plots \u2022 up to ${ML.RANKS[save.rank].name}</span></div>
     <div class="foot">
       <button class="march" data-a="orders">March on Fort ${save.stage}</button>
+      <button class="ghost rk${ML.canRank(save, save.rank + 1) ? ' ready' : ''}" data-a="ranks">\u2605</button>
       <button class="ghost" data-a="help">?</button>
     </div>`;
   if (!save.seen.intro) help();
@@ -923,6 +965,7 @@ function help() {
     <h2>How it works</h2>
     <p>Your column marches up the road by itself. <b>Drag left or right</b> to steer.</p>
     <p><span class="pill blue">Blue gates</span> add men, multiply them, bring archers or veterans. <span class="pill red">Red gates</span> cost men. When both are red, pick the lesser harm. Gates far off are grey until you're close enough to read them. <span class="pill purple">Mystery</span> gates are a gamble.</p>
+    <p><b>\u2b06 Promote</b> gates lift soldiers a rank: recruit, veteran, sergeant and on up to legend. The \u2605 Hall of Ranks at the camp decides how high they can climb.</p>
     <p>Red squads fight whoever walks into them: bigger number wins, and you lose as many as they had. Squads on one side can be dodged, but they guard chests.</p>
     <p>At the end, beat the defenders, then it's a race: <b>tap to swing the ram</b> while the archers on the wall shoot your men. The faster the wall falls, the more coins: under ${ML.FAST[0]}s doubles them.</p>
     <p>Every run pays coins, even a loss. Build at the camp, but plots are few, so every building is something else you didn't build. Before each march you choose orders, and each one has a price.</p>
@@ -946,7 +989,7 @@ function plotSheet(i) {
     const d = sheet(`
       <div class="bhead"><span class="ic"></span><div><h2>${b.name} <small>tier ${p.t}</small></h2><p class="sub">${b.desc}</p></div></div>
       <p class="now">Now: ${b.fx(p.t)}</p>
-      ${p.t < ML.MAX_TIER ? `<p class="next">Next: ${b.fx(p.t + 1)}</p><button class="big" data-a="up" data-i="${i}" ${save.coins < next ? 'disabled' : ''}>Upgrade \u2022 ${next} <i class="coin"></i></button>` : '<p class="next">Fully built.</p>'}
+      ${p.t >= ML.MAX_TIER ? '<p class="next">Fully built.</p>' : !ML.canTier(save, p.t + 1) ? `<p class="next">Next: ${b.fx(p.t + 1)}</p><button class="big" disabled>Tier ${p.t + 1} opens at Fort ${ML.TIER_FORT[p.t + 1]}</button>` : `<p class="next">Next: ${b.fx(p.t + 1)}</p><button class="big" data-a="up" data-i="${i}" ${save.coins < next ? 'disabled' : ''}>Upgrade \u2022 ${next} <i class="coin"></i></button>`}
       <button class="warn" data-a="demo" data-i="${i}">Pull it down (get ${refund} back)</button>
       <button class="plain" data-a="close">Close</button>`);
     d.querySelector('.ic').appendChild(iconCanvas(p.b));
@@ -960,6 +1003,27 @@ function plotSheet(i) {
   d.querySelectorAll('[data-ic]').forEach(el => el.appendChild(iconCanvas(el.dataset.ic)));
 }
 
+// the Hall of Ranks: unlock how high promote gates can lift a soldier
+function rankIcon(r) {
+  const c = document.createElement('canvas'); c.width = 96; c.height = 112; c.className = 'rkicon';
+  const ctx = c.getContext('2d'); ctx.scale(2, 2);
+  const old = cx; cx = ctx;
+  try { man(24, 53, 40 * rankScale(r) * 0.92, BLUE, 'man', 0.6, { still: true, rank: r }); } finally { cx = old; }
+  return c;
+}
+function ranksSheet() {
+  const rows = ML.RANKS.map((k, i) => {
+    const have = i <= save.rank, next = i === save.rank + 1;
+    let right;
+    if (have) right = '<span class="got">\u2713</span>';
+    else if (next && save.stage < k.fort) right = `<span class="lock">Fort ${k.fort}</span>`;
+    else if (next) right = `<button class="buy" data-a="rank" ${save.coins < k.cost ? 'disabled' : ''}>${k.cost} <i class="coin"></i></button>`;
+    else right = `<span class="lock">Fort ${k.fort}</span>`;
+    return `<div class="rkrow${have ? ' have' : ''}"><span class="ic" data-rk="${i}"></span><span class="bt"><b>${k.name}</b><span>Worth ${k.pow} recruits</span></span>${right}</div>`;
+  }).join('');
+  const d = sheet(`<h2>Hall of Ranks</h2><p class="sub">A promote gate lifts four in ten of every rank one step. Each rank you unlock here lets them climb higher.</p><div class="rklist">${rows}</div><button class="plain" data-a="close">Close</button>`);
+  d.querySelectorAll('[data-rk]').forEach(el => el.appendChild(rankIcon(+el.dataset.rk)));
+}
 function ordersSheet() {
   const offer = ML.offerOrders(save.runs + save.stage * 31);
   sheet(`<h2>Orders for Fort ${save.stage}</h2><p class="sub">Pick one. Each has a price, and you won't know the road until you're on it.</p>
@@ -972,6 +1036,12 @@ ui.addEventListener('click', ev => {
   const a = b.dataset.a, i = +b.dataset.i;
   if (a === 'close') closeSheet();
   else if (a === 'help') help();
+  else if (a === 'ranks') ranksSheet();
+  else if (a === 'rank') {
+    const k = save.rank + 1; if (!ML.canRank(save, k)) return;
+    save.coins -= ML.RANKS[k].cost; save.rank = k; store(); campUI(); ranksSheet(); buzz([20, 40, 20]);
+    burst(W / 2, H * 0.5, 60, GOLD, 320, 1.1);
+  }
   else if (a === 'orders') ordersSheet();
   else if (a === 'go') { closeSheet(); startRun(b.dataset.o); }
   else if (a === 'camp') { run = null; campUI(); }
@@ -980,7 +1050,7 @@ ui.addEventListener('click', ev => {
     save.coins -= c; save.plots[i] = { b: b.dataset.b, t: 1 }; store(); campUI();
     const rc = plotRect(i); burst(rc.cx, rc.cy, 40, GOLD, 260, 0.9); buzz(20);
   } else if (a === 'up') {
-    const p = save.plots[i], c = ML.cost(p.t + 1); if (save.coins < c) return;
+    const p = save.plots[i], c = ML.cost(p.t + 1); if (save.coins < c || p.t >= ML.MAX_TIER || !ML.canTier(save, p.t + 1)) return;
     save.coins -= c; p.t++; store(); campUI(); plotSheet(i);
     const rc = plotRect(i); burst(rc.cx, rc.cy, 40, GOLD, 260, 0.9); buzz(20);
   } else if (a === 'demo') {
