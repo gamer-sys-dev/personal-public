@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b4c8c"/><stop offset=".55" stop-color="#6f93c9"/><stop offset="1" stop-color="#f3c98b"/></linearGradient></defs>
+<rect width="512" height="512" rx="96" fill="url(#s)"/>
+<path d="M0 300 Q130 250 256 290 T512 280 V512 H0Z" fill="#4d6b4a"/>
+<path d="M216 300 L296 300 L400 512 L112 512Z" fill="#a58d6a"/>
+<g stroke="#0d1b3a" stroke-width="22" stroke-linecap="round" fill="none">
+<path d="M256 330 L256 400 M256 400 L226 460 M256 400 L290 455 M256 350 L222 392 M256 350 L294 378"/>
+</g>
+<g stroke="#21407f" stroke-width="13" stroke-linecap="round" fill="none">
+<path d="M256 330 L256 400 M256 400 L226 460 M256 400 L290 455 M256 350 L222 392 M256 350 L294 378"/>
+</g>
+<path d="M294 378 L330 318" stroke="#c9d2dc" stroke-width="8" stroke-linecap="round"/>
+<circle cx="256" cy="306" r="30" fill="#0d1b3a"/><circle cx="256" cy="306" r="25" fill="#3d7bf0"/>
+<path d="M229 300 A27 27 0 0 1 283 300Z" fill="#f2c14e"/>
+<ellipse cx="246" cy="268" rx="26" ry="9" transform="rotate(-28 246 268)" fill="#c2411c"/>
+<text x="256" y="160" font-family="system-ui,sans-serif" font-size="110" font-weight="900" text-anchor="middle" fill="#fff" stroke="#0007" stroke-width="10" paint-order="stroke">×2</text>
+</svg>

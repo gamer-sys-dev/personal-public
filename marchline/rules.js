@@ -1,0 +1,276 @@
+// Marchline rules. No DOM, so node can run whole runs for balance (see CLAUDE.md).
+// A run: the column marches up a road by itself. Steer through gate pairs, clash with squads, storm the fort.
+(function (root) {
+'use strict';
+const ML = {};
+
+// ---------- random ----------
+function rng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+ML.rng = rng;
+
+// ---------- tuning ----------
+ML.SPEED = 190;          // road units a second
+ML.ROW = 520;            // road between rows
+ML.SIGHT = 820;          // gates further than this show "?"
+ML.RANGE = 700;          // archer range
+ML.CLASH_T = 0.9;        // seconds a clash takes on screen
+ML.VET = 2.5;            // a veteran is worth this many men
+ML.BOW = 0.7;            // an archer in a melee
+ML.SHOT = 0.45;          // enemy power an archer kills a second
+
+// ---------- the camp ----------
+// Each building has five tiers. Plots are limited, so building one thing means not building another.
+ML.BUILD = {
+  barracks: { name: 'Barracks', desc: 'More men march out.', fx: t => '+' + (5 * t) + ' men at the start' },
+  forge:    { name: 'Forge', desc: 'Better blades for everyone.', fx: t => '+' + (8 * t) + '% power' },
+  archery:  { name: 'Archery range', desc: 'Bowmen who shoot squads before they reach you.', fx: t => '+' + (2 * t) + ' archers at the start' },
+  drill:    { name: 'Drill yard', desc: 'Veterans: gold helmets, worth far more than a man.', fx: t => '+' + (2 * t) + ' veterans, each worth ' + (ML.VET + 0.3 * t).toFixed(1) + ' men' },
+  shrine:   { name: 'Shrine', desc: 'Blue gates give more. Mystery gates lean kind.', fx: t => 'blue gates +' + (15 * t) + '%, mystery gates ' + (50 + 7 * t) + '% kind' },
+  tower:    { name: 'Watchtower', desc: 'Read gates from further away.', fx: t => 'see gates ' + (ML.SIGHT + 220 * t) + ' paces ahead' },
+  siege:    { name: 'Siege yard', desc: 'Rams and ladders: hit the fort\'s walls harder.', fx: t => '+' + (35 * t) + '% damage to walls' },
+  treasury: { name: 'Treasury', desc: 'More coin from every run.', fx: t => '+' + (15 * t) + '% coins' },
+  infirmary:{ name: 'Infirmary', desc: 'Some of the fallen get back up after a clash.', fx: t => (10 * t) + '% of the fallen get up' },
+};
+ML.BUILD_IDS = Object.keys(ML.BUILD);
+ML.MAX_TIER = 5;
+ML.cost = t => Math.round(40 * Math.pow(1.9, t - 1));     // cost of reaching tier t
+ML.spent = t => { let s = 0; for (let i = 1; i <= t; i++) s += ML.cost(i); return s; };
+ML.plots = stage => 3 + (stage >= 4) + (stage >= 8) + (stage >= 13);
+ML.PLOT_AT = [4, 8, 13];
+
+ML.newSave = () => ({ v: 1, coins: 0, stage: 1, best: 1, runs: 0, wins: 0, plots: [null, null, null, null, null, null], seen: {} });
+ML.tierOf = (save, id) => { const p = save.plots.find(p => p && p.b === id); return p ? p.t : 0; };
+
+// ---------- orders: one of three before each run, each with a price ----------
+ML.ORDERS = {
+  muster:  { name: 'Muster', up: '+60% men at the start', down: 'Every enemy is 15% stronger' },
+  drill:   { name: 'Drill', up: 'Half your men start as veterans', down: '20% fewer men' },
+  gamble:  { name: 'Gamble', up: 'Multiply gates hit one higher (x2 becomes x3)', down: 'Minus and divide gates hit twice as hard' },
+  bowmen:  { name: 'Bowmen', up: '+6 archers', down: '35% fewer men' },
+  scouts:  { name: 'Scouts', up: 'See every gate, mystery ones too', down: 'Power -10%' },
+  plunder: { name: 'Plunder', up: 'Coins x1.6', down: 'Every enemy is 20% stronger' },
+  march:   { name: 'Forced march', up: 'Fort walls 30% weaker', down: 'The column marches 30% faster' },
+  shields: { name: 'Shield wall', up: 'Clash losses -40%', down: 'No archers on this run' },
+};
+ML.ORDER_IDS = Object.keys(ML.ORDERS);
+ML.offerOrders = (seed) => {
+  const r = rng(seed * 7919 + 13), ids = ML.ORDER_IDS.slice(), out = [];
+  while (out.length < 3) out.push(ids.splice(Math.floor(r() * ids.length), 1)[0]);
+  return out;
+};
+
+// ---------- the road ----------
+ML.rows = stage => Math.min(16, 8 + Math.floor(stage / 2));
+// enemy squad power at stage and how far up the road (0..1)
+ML.squadPow = (stage, f) => (2 + 3.2 * Math.pow(stage, 1.18)) * (0.7 + 0.8 * f);
+ML.fortDef = stage => Math.round(11 * Math.pow(1.26, stage - 1));
+ML.fortWall = stage => Math.round(18 * Math.pow(1.22, stage - 1));
+
+function gateGood(r, stage, gamble) {
+  const k = r();
+  if (k < 0.42) return { k: 'add', v: Math.max(2, Math.round((3 + 1.6 * stage) * (0.7 + r() * 0.7))) };
+  if (k < 0.66) return { k: 'mul', v: (stage >= 3 && r() < 0.22 ? 3 : 2) + (gamble ? 1 : 0) };
+  if (k < 0.84) return { k: 'bow', v: Math.max(1, Math.round((1.5 + 0.6 * stage) * (0.7 + r() * 0.6))) };
+  return { k: 'vet', v: 40 };
+}
+function gateBad(r, stage, gamble) {
+  const g = gamble ? 2 : 1;
+  if (r() < 0.62) return { k: 'sub', v: Math.max(2, Math.round((2 + 1.3 * stage) * (0.7 + r() * 0.7) * g)) };
+  return { k: 'div', v: 2 * g };
+}
+
+// seed decides the road. Each attempt has its own seed, so roads can't be learned.
+ML.road = (stage, seed, o) => {
+  const r = rng(seed), n = ML.rows(stage), ev = [], gamble = o === 'gamble';
+  let sinceSquad = 0;
+  for (let i = 0; i < n; i++) {
+    const d = 700 + i * ML.ROW, f = i / (n - 1);
+    const squad = i >= 1 && (sinceSquad >= 2 || (sinceSquad >= 1 && r() < 0.4));
+    if (squad) {
+      sinceSquad = 0;
+      const side = r() < 0.55 ? (r() < 0.5 ? -1 : 1) : 0;
+      const pw = ML.squadPow(stage, f) * (0.75 + r() * 0.5) * (side ? 1.25 : 1);
+      ev.push({ t: 'squad', d, side, pow: pw, chest: side ? Math.round(6 + 3 * stage) : 0, kind: r() < 0.3 && stage >= 3 ? 'brute' : 'foot' });
+    } else {
+      sinceSquad++;
+      const k = r();
+      let a, b;
+      if (k < 0.5) { a = gateGood(r, stage, gamble); b = gateBad(r, stage, gamble); }
+      else if (k < 0.82) { a = gateGood(r, stage, gamble); b = gateGood(r, stage, gamble); if (a.k === b.k && a.k !== 'add') b = { k: 'add', v: Math.round((3 + 1.6 * stage) * (0.8 + r() * 0.6)) }; }
+      else { a = gateBad(r, stage, gamble); b = gateBad(r, stage, gamble); if (a.k === 'div' && b.k === 'div') b = gateBad(r, stage, gamble); }
+      if (r() < 0.5) [a, b] = [b, a];
+      if (i >= 2 && r() < 0.16) { const m = r() < 0.5 ? a : b; m.myst = true; m.roll = r(); }
+      ev.push({ t: 'gate', d, g: [a, b] });
+    }
+  }
+  const end = 700 + n * ML.ROW + 200;
+  return { ev, end, len: end };
+};
+
+// ---------- a run ----------
+class Run {
+  constructor(save, order, seed) {
+    this.save = save; this.order = order; this.seed = seed; this.stage = save.stage;
+    const T = id => ML.tierOf(save, id);
+    this.tier = {}; ML.BUILD_IDS.forEach(id => this.tier[id] = T(id));
+    let men = 12 + 5 * this.tier.barracks, vets = 2 * this.tier.drill, bows = 2 * this.tier.archery;
+    if (order === 'muster') men = Math.round(men * 1.6);
+    if (order === 'drill') { men = Math.round(men * 0.8); const h = Math.floor(men / 2); vets += h; men -= h; }
+    if (order === 'bowmen') { men = Math.round(men * 0.65); bows += 6; }
+    if (order === 'shields') bows = 0;
+    this.army = { men, vets, bows };
+    this.vetPow = ML.VET + 0.3 * this.tier.drill;
+    this.mult = (1 + 0.08 * this.tier.forge) * (order === 'scouts' ? 0.9 : 1);
+    this.foeMult = (order === 'plunder' ? 1.2 : 1) * (order === 'muster' ? 1.15 : 1);
+    this.lossMult = order === 'shields' ? 0.6 : 1;
+    this.speed = ML.SPEED * (order === 'march' ? 1.3 : 1);
+    this.sight = order === 'scouts' ? 1e9 : ML.SIGHT + 220 * this.tier.tower;
+    this.blue = 1 + 0.15 * this.tier.shrine;
+    this.kind = 0.5 + 0.07 * this.tier.shrine;
+    this.siege = (1 + 0.35 * this.tier.siege) * (order === 'march' ? 1 / 0.7 : 1);
+    this.coinMult = (1 + 0.15 * this.tier.treasury) * (order === 'plunder' ? 1.6 : 1);
+    this.heal = 0.1 * this.tier.infirmary;
+    const rd = ML.road(this.stage, seed, order);
+    this.ev = rd.ev; this.end = rd.end;
+    this.fort = { def: ML.fortDef(this.stage) * this.foeMult, wall: ML.fortWall(this.stage) * (order === 'march' ? 0.7 : 1) };
+    this.fort.wallMax = this.fort.wall; this.fort.defMax = this.fort.def;
+    this.z = 0; this.x = 0; this.tx = 0; this.t = 0;
+    this.coins = 0; this.kills = 0; this.peak = this.count();
+    this.busy = 0;            // clash time left (column stops)
+    this.state = 'march';     // march, storm, won, lost
+    this.log = [];            // events for the screen to show: {k, ...}
+  }
+  count() { return this.army.men + this.army.vets + this.army.bows; }
+  power() { const a = this.army; return (a.men + a.vets * this.vetPow + a.bows * ML.BOW) * this.mult; }
+  // what a gate would do, for showing and for bots
+  applyGate(g, dry) {
+    const a = dry ? Object.assign({}, this.army) : this.army;
+    let k = g.k, v = g.v;
+    if (g.myst) {
+      // a mystery gate is whatever its roll says: kind is a good add or x2, unkind a subtract
+      if (g.roll < this.kind) { k = g.roll < this.kind / 2 ? 'mul' : 'add'; v = k === 'mul' ? 2 : Math.round((4 + 2 * this.stage)); }
+      else { k = 'sub'; v = Math.round(3 + 1.6 * this.stage); }
+    }
+    const good = k === 'add' || k === 'mul' || k === 'bow' || k === 'vet';
+    const bv = good && k !== 'mul' && k !== 'vet' ? Math.round(v * this.blue) : v;
+    if (k === 'add') a.men += bv;
+    else if (k === 'mul') { a.men = Math.round(a.men * v); a.bows = Math.round(a.bows * (1 + (v - 1) * 0.5)); a.vets = Math.round(a.vets * v); }
+    else if (k === 'bow') { if (this.order !== 'shields') a.bows += bv; else a.men += bv; }
+    else if (k === 'vet') { const p = Math.max(1, Math.round(a.men * (0.4 * this.blue))); const q = Math.min(a.men, p); a.men -= q; a.vets += q; }
+    else if (k === 'sub') { let n = v; const m = Math.min(a.men, n); a.men -= m; n -= m; const b = Math.min(a.bows, n); a.bows -= b; n -= b; a.vets = Math.max(0, a.vets - n); }
+    else if (k === 'div') { a.men = Math.floor(a.men / v); a.bows = Math.floor(a.bows / v); a.vets = Math.floor(a.vets / v); }
+    return { a, k, v: bv };
+  }
+  shown(g, dist) { return this.order === 'scouts' || (!g.myst && dist <= this.sight); }
+  // take a loss worth p power: men fall first, then archers, then veterans
+  lose(p) {
+    const a = this.army, m = this.mult;
+    let need = p / m;
+    const dm = Math.min(a.men, Math.ceil(need)); a.men -= dm; need -= dm;
+    const bp = ML.BOW, db = Math.min(a.bows, Math.ceil(Math.max(0, need) / bp)); a.bows -= db; need -= db * bp;
+    const dv = Math.min(a.vets, Math.ceil(Math.max(0, need) / this.vetPow)); a.vets -= dv;
+    return { men: dm, bows: db, vets: dv };
+  }
+  clash(q) {
+    const P = this.power();
+    if (P <= q) { const lost = { men: this.army.men, bows: this.army.bows, vets: this.army.vets }; this.army = { men: 0, vets: 0, bows: 0 }; return { won: false, lost }; }
+    const lost = this.lose(q * this.lossMult);
+    if (this.heal) { const back = Math.round(lost.men * this.heal); this.army.men += back; lost.back = back; }
+    if (this.count() === 0) return { won: false, lost };
+    return { won: true, lost };
+  }
+  // dt seconds; tx is where the player steers (-1 left to 1 right)
+  step(dt, tx) {
+    if (this.state === 'won' || this.state === 'lost') return;
+    this.t += dt;
+    if (tx !== undefined) this.tx = Math.max(-1, Math.min(1, tx));
+    this.x += (this.tx - this.x) * Math.min(1, dt * 7);
+    if (this.busy > 0) { this.busy -= dt; return; }
+    if (this.state === 'storm') return this.stormStep(dt);
+    const z0 = this.z; this.z += this.speed * dt;
+    // archers
+    if (this.army.bows > 0) {
+      const tgt = this.ev.find(e => e.t === 'squad' && !e.done && e.d - this.z < ML.RANGE + 60 * this.tier.archery && e.d > this.z);
+      if (tgt) {
+        const k = Math.min(tgt.pow, this.army.bows * ML.SHOT * dt * (1 + 0.1 * this.tier.archery));
+        tgt.pow -= k; tgt.shot = (tgt.shot || 0) + k; this.kills += k;
+        this.coins += k * 0.35 * this.coinMult;
+        if (tgt.pow <= 0.3) { tgt.done = true; tgt.gone = true; this.log.push({ k: 'shot', e: tgt }); if (tgt.chest && Math.sign(this.x) === tgt.side) { this.coins += tgt.chest * this.coinMult; this.log.push({ k: 'chest', e: tgt, v: Math.round(tgt.chest * this.coinMult) }); } }
+      }
+    }
+    for (const e of this.ev) {
+      if (e.done || e.d > this.z || e.d < z0 - 1) continue;
+      e.done = true;
+      if (e.t === 'gate') {
+        const i = this.x < 0 ? 0 : 1, g = e.g[i];
+        const before = this.count(), res = this.applyGate(g);
+        e.took = i; e.res = res;
+        this.log.push({ k: 'gate', e, g, res, d: this.count() - before });
+        if (this.count() <= 0) { this.state = 'lost'; this.log.push({ k: 'lost', why: 'gate' }); return; }
+      } else if (e.t === 'squad') {
+        const hit = e.side === 0 || Math.sign(this.x || 0.0001) === e.side && Math.abs(this.x) > 0.08;
+        if (!hit) { e.dodged = true; this.log.push({ k: 'dodge', e }); continue; }
+        const q = e.pow * this.foeMult, before = this.count();
+        const r = this.clash(q);
+        this.kills += e.pow; this.coins += e.pow * 0.35 * this.coinMult;
+        e.res = r; this.busy = ML.CLASH_T;
+        this.log.push({ k: 'clash', e, r, d: this.count() - before });
+        if (!r.won) { this.state = 'lost'; this.log.push({ k: 'lost', why: 'squad' }); return; }
+        if (e.chest) { this.coins += e.chest * this.coinMult; this.log.push({ k: 'chest', e, v: Math.round(e.chest * this.coinMult) }); }
+      }
+      this.peak = Math.max(this.peak, this.count());
+    }
+    if (this.z >= this.end) { this.z = this.end; this.state = 'storm'; this.sphase = 'def'; this.st = 0; this.log.push({ k: 'fort' }); }
+  }
+  stormStep(dt) {
+    this.st += dt;
+    const f = this.fort;
+    if (this.sphase === 'def') {
+      // defenders and the column trade blows over about two seconds
+      const P = this.power(), Q = f.def;
+      if (P <= Q) { f.def -= P; this.army = { men: 0, vets: 0, bows: 0 }; this.state = 'lost'; this.log.push({ k: 'lost', why: 'fort' }); return; }
+      this.lose(Q * this.lossMult); this.kills += Q / this.foeMult; this.coins += Q / this.foeMult * 0.35 * this.coinMult;
+      f.def = 0; this.sphase = 'wall'; this.busy = 1.4; this.log.push({ k: 'defenders' });
+      return;
+    }
+    if (this.sphase === 'wall') {
+      // every second the column hits the wall for a third of its power
+      const hit = this.power() * this.siege * dt * 0.9;
+      f.wall = Math.max(0, f.wall - hit);
+      this.wallHit = (this.wallHit || 0) + hit;
+      if (f.wall <= 0) { this.state = 'won'; this.log.push({ k: 'won' }); this.finish(true); return; }
+      // the wall's archers wear the column down while it batters
+      const loss = (f.wallMax * 0.08 + ML.fortDef(this.stage) * 0.04) * dt * this.lossMult;
+      this.wear = (this.wear || 0) + loss;
+      if (this.wear >= 1) { const n = Math.floor(this.wear); this.wear -= n; this.lose(n * this.mult); }
+      if (this.count() <= 0) { this.state = 'lost'; this.log.push({ k: 'lost', why: 'wall' }); }
+    }
+  }
+  // coins for the run; a loss keeps 60% of what was earned on the road
+  finish(won) {
+    if (won) this.coins += (25 + 9 * this.stage + this.count() * 0.4) * this.coinMult;
+    return this.payout();
+  }
+  payout() { return Math.round(this.state === 'won' ? this.coins : this.coins * 0.6); }
+}
+ML.Run = Run;
+
+// bank a finished run into the save
+ML.bank = (save, run) => {
+  const c = run.payout();
+  save.coins += c; save.runs++;
+  if (run.state === 'won') { save.wins++; save.stage++; save.best = Math.max(save.best, save.stage); }
+  return c;
+};
+
+if (typeof module !== 'undefined') module.exports = ML; else root.ML = ML;
+})(this);
