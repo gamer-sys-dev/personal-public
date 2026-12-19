@@ -344,7 +344,7 @@ function syncCrowd(instant) {
     ghosts.push({ x: f.x + colX(), wz: run.z + 30 + f.z, team: BLUE, kind: f.kind, rank: f.rank, t: 0, dir: Math.random() < 0.5 ? -1 : 1 });
   }
   while (c.length < n) {
-    const i = c.length, [ox, oz] = slot(i, 9.5);
+    const i = c.length, [ox, oz] = slot(i, view.sp || 9.5);
     c.push({ ox, oz, x: instant ? ox : 0, z: instant ? oz : 0, ph: Math.random() * 6.28, kind: 'man' });
   }
   // kinds: veterans at the front, archers at the back
@@ -352,9 +352,9 @@ function syncCrowd(instant) {
   const order = c.map((f, i) => i).sort((p, q) => c[q].oz - c[p].oz);
   let j = 0;
   for (let r = ML.TOP; r >= 1; r--) for (let k = 0; k < (per[r] || 0); k++, j++) { const f = c[order[j]]; f.kind = 'man'; f.rank = r; }
-  for (; j < c.length; j++) { const f = c[order[j]]; f.rank = 0; f.kind = j >= c.length - nb ? 'bow' : 'man'; }
+  for (; j < c.length; j++) { const f = c[order[j]]; f.rank = 0; f.kind = run.mode === 'hold' || j >= c.length - nb ? 'bow' : 'man'; }
 }
-const colX = () => run.x * RW * 0.62;
+const colX = () => run.x * RW * (run.mode === 'hold' ? 1 : 0.62);
 
 function squadView(e) {
   let v = view.squads.get(e);
@@ -723,6 +723,192 @@ function drawHUD() {
 }
 
 
+
+// ---------- Hold the line: drawing ----------
+function startHold() {
+  if (!save.seen.hold) { save.seen.hold = 1; save.hold = Math.max(save.hold || 1, ML.holdStart(save)); store(); }
+  const seed = (Date.now() ^ (save.runs * 2654435761)) >>> 0;
+  run = new ML.Hold(save, seed);
+  view = { crowd: [], shown: run.count(), from: run.count(), to: run.count(), tw: 1, started: false, endT: 0, banked: false, squads: new Map(), hint: true, props: null, push: 0, sp: 9, banner: null, hg: [] };
+  parts = []; floats = []; ghosts = []; arrows = [];
+  mode = 'run'; ui.innerHTML = '';
+  syncCrowd(true);
+}
+function holdLabel(o) {
+  if (o.kind === 'mul') return ['\u00d7' + (Math.round(o.val * 10) / 10).toFixed(1), o.val >= 1];
+  const v = Math.floor(o.val);
+  return [(v >= 0 ? '+' : '\u2212') + Math.abs(v), v >= 0];
+}
+function drawHoldGate(o) {
+  const x0 = (o.x - o.hw) * RW, x1 = (o.x + o.hw) * RW, dz = o.d, hgt = 74;
+  const a = P(x0, 0, dz), b = P(x1, 0, dz), top = P(x0, hgt, dz);
+  if (a.y < HOR) return;
+  const w = b.x - a.x, h = a.y - top.y, [lab, good] = holdLabel(o);
+  cx.save();
+  const gr = cx.createLinearGradient(0, top.y, 0, a.y);
+  if (good) { gr.addColorStop(0, 'rgba(90,170,255,.66)'); gr.addColorStop(1, 'rgba(30,90,220,.52)'); }
+  else { gr.addColorStop(0, 'rgba(255,110,90,.66)'); gr.addColorStop(1, 'rgba(200,30,30,.52)'); }
+  if (dz < 1500) { cx.shadowColor = good ? '#5aa9ff' : '#ff5a44'; cx.shadowBlur = 16 * Math.min(1, a.s); }
+  cx.fillStyle = gr; cx.fillRect(a.x, top.y, w, h); cx.shadowBlur = 0;
+  if (o.flash) { cx.fillStyle = 'rgba(255,255,255,' + o.flash * 0.35 + ')'; cx.fillRect(a.x, top.y, w, h); }
+  cx.fillStyle = 'rgba(255,255,255,.18)'; cx.beginPath(); cx.moveTo(a.x, top.y); cx.lineTo(a.x + w * 0.35, top.y); cx.lineTo(a.x + w * 0.15, a.y); cx.lineTo(a.x, a.y); cx.fill();
+  cx.strokeStyle = 'rgba(255,255,255,.75)'; cx.lineWidth = Math.max(1, 2 * a.s); cx.strokeRect(a.x, top.y, w, h);
+  const pw = 7 * a.s;
+  cx.fillStyle = '#5a3d24'; cx.fillRect(a.x - pw / 2, top.y - pw, pw, h + pw); cx.fillRect(b.x - pw / 2, top.y - pw, pw, h + pw);
+  cx.fillStyle = '#7a5434'; cx.fillRect(a.x - pw, top.y - pw * 1.6, w + pw * 2, pw * 1.4);
+  const pop = 1 + (o.flash || 0) * 0.12;
+  txt(lab, a.x + w / 2, top.y + h * 0.42, Math.max(8, h * 0.42 * pop), '#fff');
+  if (h > 26) txt(o.kind === 'mul' ? 'EVERYONE' : 'ARCHERS', a.x + w / 2, top.y + h * 0.8, Math.max(7, h * 0.13), 'rgba(255,255,255,.92)', { w: 800 });
+  cx.restore();
+}
+function drawCrate(o) {
+  const q = P(o.x * RW, 0, o.d); if (q.y < HOR) return;
+  const s = q.s, w = 34 * s, h = 30 * s, x = q.x, y = q.y;
+  cx.fillStyle = 'rgba(0,0,0,.25)'; cx.beginPath(); cx.ellipse(x, y, w * 0.7, 7 * s, 0, 0, 7); cx.fill();
+  cx.fillStyle = '#8a5a2b'; cx.fillRect(x - w / 2, y - h, w, h);
+  cx.strokeStyle = '#5a3a18'; cx.lineWidth = Math.max(1, 3 * s); cx.strokeRect(x - w / 2, y - h, w, h);
+  cx.beginPath(); cx.moveTo(x - w / 2, y - h); cx.lineTo(x + w / 2, y); cx.moveTo(x + w / 2, y - h); cx.lineTo(x - w / 2, y); cx.stroke();
+  if (o.flash) { cx.fillStyle = 'rgba(255,255,255,' + o.flash * 0.5 + ')'; cx.fillRect(x - w / 2, y - h, w, h); }
+  const icon = { fire: '\ud83d\udd25', volley: '\u27b6\u27b6', ballista: '\u2694', promote: '\u2b06', levy: '+' }[o.up];
+  txt(icon, x, y - h * 1.5, Math.max(10, 18 * s), '#fff');
+  if (o.d < 1300) bar(x, y - h - 6 * s, Math.max(30, w * 1.2), o.hp / o.max, '#ffd34d');
+}
+function bar(x, y, w, f, col) {
+  cx.fillStyle = 'rgba(0,0,0,.55)'; rrect(x - w / 2 - 2, y - 2, w + 4, 8, 4); cx.fill();
+  cx.fillStyle = col; rrect(x - w / 2, y, Math.max(0, w * f), 4, 2); cx.fill();
+}
+const HFOE_LOOK = { foot: [1, 'spear'], runner: [0.9, 'none'], shield: [1.1, 'spear'], brute: [1.4, 'brute'], giant: [3, 'brute'], boss: [4.4, 'brute'] };
+function drawHold(dt) {
+  camera();
+  const h = run;
+  camX += (h.x * RW * 0.35 - camX) * Math.min(1, dt * 4);
+  cx.save();
+  if (shake > 0) { cx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake = Math.max(0, shake - dt * 30); }
+  sky(); ground(0);
+  const list = [];
+  if (!view.props) view.props = propsNear(0);
+  for (const p of view.props) list.push({ dz: p.wz, draw: () => drawProp(p, 0) });
+  // stakes along the line when the palisade is built
+  if (h.tier.palisade) for (let i = -6; i <= 6; i++) { const q = P(i * RW / 6.5, 0, 90), t = P(i * RW / 6.5, 22, 90); list.push({ dz: 90, draw: () => { cx.strokeStyle = '#6b4321'; cx.lineWidth = Math.max(2, 5 * q.s); cx.beginPath(); cx.moveTo(q.x, q.y); cx.lineTo(t.x + 6 * q.s, t.y); cx.stroke(); } }); }
+  for (const o of h.obj) {
+    if (o.dead || o.d > 3200) continue;
+    if (o.o === 'gate') list.push({ dz: o.d, draw: () => drawHoldGate(o) });
+    else if (o.o === 'crate') list.push({ dz: o.d, draw: () => drawCrate(o) });
+    else {
+      const look = HFOE_LOOK[o.kind], q = P(o.x * RW, 0, o.d);
+      if (q.y < HOR) continue;
+      if (o.ph === undefined) o.ph = Math.random() * 6;
+      list.push({ dz: o.d, draw: () => {
+        const ht = 24 * q.s * look[0];
+        if (o.kind === 'shield') { /* a big shield in front */ }
+        man(q.x, q.y, ht, RED, look[1], T * (o.kind === 'runner' ? 16 : 9) + o.ph, { lean: 1 });
+        if (o.kind === 'shield') { cx.fillStyle = '#6b6f78'; cx.beginPath(); cx.ellipse(q.x + ht * 0.12, q.y - ht * 0.45, ht * 0.2, ht * 0.26, 0, 0, 7); cx.fill(); cx.strokeStyle = '#2b0707'; cx.lineWidth = Math.max(1, ht * 0.03); cx.stroke(); }
+        if (o.flash) { cx.fillStyle = 'rgba(255,255,255,' + o.flash * 0.6 + ')'; cx.beginPath(); cx.arc(q.x, q.y - ht * 0.55, ht * 0.35, 0, 7); cx.fill(); }
+        if (o.big || o.kind === 'brute') bar(q.x, q.y - ht * 1.15, Math.max(24, ht * 0.9), o.hp / o.max, '#ff5a44');
+      } });
+    }
+  }
+  // your line
+  const cxw = colX(), b = h.band();
+  view.sp = Math.max(4, b * RW * 1.1 / Math.sqrt(Math.max(1, view.crowd.length)));
+  for (const f of view.crowd) {
+    const [ox, oz] = slot(view.crowd.indexOf(f), view.sp); f.ox = ox; f.oz = oz * 0.8;
+    f.x += (f.ox - f.x) * Math.min(1, dt * 6); f.z += (f.oz - f.z) * Math.min(1, dt * 6);
+    const dz = 20 + f.z, q = P(cxw + f.x, 0, dz);
+    f.sx = q.x; f.sy = q.y - 18 * q.s;
+    list.push({ dz, draw: () => man(q.x, q.y, 24 * q.s * rankScale(f.rank || 0), BLUE, f.kind, T * 3 + f.ph, { rank: f.rank, still: true, attack: f.kind === 'bow' ? 0 : T * 12 + f.ph }) });
+  }
+  for (const g of ghosts) { const q = P(g.x, 0, g.wz); list.push({ dz: g.wz, draw: () => man(q.x, q.y, 24 * q.s * (g.sc || 1), g.team, g.kind === 'brute' ? 'brute' : g.kind, 0, { fall: g.t * 2.2, dir: g.dir, still: true, rank: g.rank }) }); }
+  list.sort((a, c) => c.dz - a.dz);
+  for (const it of list) it.draw();
+  ghosts = ghosts.filter(g => (g.t += dt) < 0.9);
+  // arrows from the line to whatever each lane is hitting
+  if (h.aim && view.crowd.length && h.state === 'hold') {
+    const rate = Math.min(40, 6 + view.crowd.length * 0.5);
+    for (let k = 0; k < rate * dt * 2; k++) {
+      if (Math.random() > rate * dt) continue;
+      const lane = h.aim[Math.floor(Math.random() * h.aim.length)], f = view.crowd[Math.floor(Math.random() * view.crowd.length)];
+      if (!f || f.sx === undefined) continue;
+      const tgt = lane.o ? P(lane.o.x * RW + (Math.random() - 0.5) * 20, lane.o.o === 'gate' ? 40 : 14 * (lane.o.big ? 3 : 1), lane.o.d) : P(lane.x * RW, 10, h.range);
+      arrows.push({ x0: f.sx, y0: f.sy, x1: tgt.x, y1: tgt.y, t: 0, d: 0.28, up: 20, hold: lane.o && lane.o.o });
+    }
+  }
+  cx.lineCap = 'round';
+  arrows = arrows.filter(a => (a.t += dt) < a.d);
+  for (const a of arrows) {
+    const k = a.t / a.d, x = a.x0 + (a.x1 - a.x0) * k, y = a.y0 + (a.y1 - a.y0) * k - Math.sin(k * Math.PI) * a.up;
+    const k2 = Math.max(0, k - 0.12), x2 = a.x0 + (a.x1 - a.x0) * k2, y2 = a.y0 + (a.y1 - a.y0) * k2 - Math.sin(k2 * Math.PI) * a.up;
+    cx.strokeStyle = h.ups.fire ? '#ff8a3d' : '#3a2a1a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x2, y2); cx.lineTo(x, y); cx.stroke();
+    if (a.t + dt >= a.d && Math.random() < 0.4) burst(a.x1, a.y1, 2, a.hold === 'gate' ? '#bfe0ff' : h.ups.fire ? '#ff9a4a' : '#ffcf8a', 80, 0.25);
+  }
+  // the badge over your line
+  if (view.crowd.length) {
+    const q = P(cxw, 0, 20 + b * RW * 0.9), by = Math.max(70, q.y - 30 * q.s - 18);
+    badge(q.x, by, Math.round(view.shown), '#2563d9', 20);
+    const a = h.army; let top = 0; for (let i = ML.TOP; i >= 1; i--) if (a.r[i]) { top = i; break; }
+    if (top) txt('\u2605 ' + ML.RANKS[top].name + ' \u00d7' + a.r[top], q.x, by + 22, 12, '#fff', { w: 800 });
+  }
+  drawParts(dt);
+  // a banner for crates and the boss
+  if (view.banner) {
+    view.banner.t += dt; const bn = view.banner, al = bn.t < 1.6 ? 1 : Math.max(0, 1 - (bn.t - 1.6) / 0.5);
+    cx.globalAlpha = al; txt(bn.s, W / 2, H * 0.4, 28, bn.c); if (bn.sub) txt(bn.sub, W / 2, H * 0.4 + 30, 15, '#fff', { w: 700 }); cx.globalAlpha = 1;
+    if (al <= 0) view.banner = null;
+  }
+  cx.restore();
+  // HUD
+  const pad = 12, top = 10, pw = Math.min(W - 150, 280), px = W / 2 - pw / 2, py = top + 8;
+  cx.fillStyle = 'rgba(0,0,0,.35)'; rrect(px, py, pw, 10, 5); cx.fill();
+  cx.fillStyle = '#ff7a5a'; rrect(px, py, pw * Math.min(1, h.t / h.len), 10, 5); cx.fill();
+  txt('\u2620', px + pw + 8, py + 5, 14, '#fff', { stroke: false });
+  txt('Night ' + h.night, pad, top + 13, 16, '#fff', { align: 'left' });
+  txt('\u25cf ' + Math.round(h.coins), W - pad, top + 13, 16, GOLD, { align: 'right' });
+  const ups = Object.keys(h.ups).map(u => ({ fire: '\ud83d\udd25', volley: '\u27b6', ballista: '\u2694', promote: '\u2b06', levy: '+' }[u] + (h.ups[u] > 1 ? h.ups[u] : ''))).join(' ');
+  if (ups) txt(ups, pad, top + 36, 14, '#fff', { align: 'left', w: 700 });
+  const boss = h.obj.find(o => !o.dead && o.kind === 'boss');
+  if (boss) {
+    const bw = Math.min(W - 40, 320);
+    txt('THE WARLORD', W / 2, top + 40, 14, '#ffd0c4', { w: 900 });
+    bar(W / 2, top + 52, bw, boss.hp / boss.max, '#ff3b2a');
+  }
+  view.quit = { x: W - 44, y: top + 26, w: 40, h: 34 };
+  if (h.state === 'hold') { cx.fillStyle = 'rgba(0,0,0,.3)'; rrect(W - 40, top + 28, 30, 26, 8); cx.fill(); txt('\u2715', W - 25, top + 41, 14, '#fff', { stroke: false }); }
+  if (view.hint) {
+    const a = 0.75 + 0.25 * Math.sin(T * 3);
+    cx.globalAlpha = a; txt('\u2194  Drag to aim', W / 2, H * 0.93, 22, '#fff'); cx.globalAlpha = 1;
+    if (!view.started) txt('Shoot gates to grow them, then stand under the good ones', W / 2, H * 0.93 + 28, 13, 'rgba(255,255,255,.9)', { w: 700 });
+  }
+}
+function handleHoldLog() {
+  const h = run;
+  for (const l of h.log) {
+    const cp = P(colX(), 30, 20);
+    if (l.k === 'kill') {
+      const o = l.o, look = HFOE_LOOK[o.kind];
+      ghosts.push({ x: o.x * RW, wz: o.d, team: RED, kind: look[1], sc: look[0], t: 0, dir: Math.random() < 0.5 ? -1 : 1 });
+      if (o.big) { const q = P(o.x * RW, 40, o.d); burst(q.x, q.y, 50, '#ffd34d', 300, 1); shake = 14; buzz([40, 50, 80]); floatText('+' + Math.round(o.coin * h.coinMult) + ' coins', q.x, q.y - 40, GOLD, 26); }
+    } else if (l.k === 'breach') {
+      shake = Math.max(shake, l.o.big ? 16 : 7); buzz(l.o.big ? 120 : 30);
+      if (l.n) floatText('\u2212' + l.n, cp.x, cp.y - 50, '#ffb3a6', 30);
+      burst(cp.x, cp.y, 14, '#ff5a44', 220, 0.5);
+      view.from = view.shown; view.to = h.count(); view.tw = 0; view.twT = 0.3;
+    } else if (l.k === 'gate') {
+      const good = l.d >= 0;
+      floatText((good ? '+' : '') + l.d, cp.x, cp.y - 60, good ? '#bfe0ff' : '#ffb3a6', 38);
+      burst(cp.x, cp.y - 20, 30, good ? '#5aa9ff' : '#ff5a44', 260, 0.7); buzz(good ? 15 : 40);
+      view.from = view.shown; view.to = h.count(); view.tw = 0; view.twT = 0.35;
+    } else if (l.k === 'crate') {
+      const q = P(l.o.x * RW, 20, l.o.d); burst(q.x, q.y, 36, GOLD, 280, 0.9); buzz(20);
+      view.banner = { s: ML.HCRATES[l.u].name + '!', sub: ML.HCRATES[l.u].desc, c: '#ffe08a', t: 0 };
+      view.from = view.shown; view.to = h.count(); view.tw = 0; view.twT = 0.4;
+    } else if (l.k === 'boss') {
+      view.banner = { s: 'THE WARLORD COMES', sub: 'Everything you have, now', c: '#ff8a7a', t: 0 }; shake = 10; buzz([60, 40, 60]);
+    } else if (l.k === 'won') { view.endT = 0.01; buzz([40, 60, 80]); }
+    else if (l.k === 'lost') { view.from = view.shown; view.to = 0; view.tw = 0; view.twT = 0.6; view.endT = 0.01; buzz(120); }
+  }
+  h.log.length = 0;
+}
+
 // ---------- end of a run ----------
 function endRun() {
   if (view.banked) return;
@@ -730,6 +916,19 @@ function endRun() {
   const won = run.state === 'won', stage = run.stage;
   const coins = ML.bank(save, run);
   store();
+  if (run.mode === 'hold') {
+    sheet(`
+    <h2 class="${won ? 'win' : 'lose'}">${won ? 'Night ' + run.night + ' held' : 'The line broke'}</h2>
+    <p class="sub">${won ? 'The warlord is down. Night ' + save.hold + ' will be worse.' : view.why === 'quit' ? 'You pulled back.' : 'They reached the line.'}${won ? '' : ' Coins kept: 60%.'}</p>
+    <div class="stats">
+      <div><b>${run.peak}</b><span>Most archers</span></div>
+      <div><b>${won ? run.count() : 0}</b><span>Still standing</span></div>
+      <div><b>${run.kills}</b><span>Enemies felled</span></div>
+    </div>
+    <div class="coinline">+${coins} <i class="coin"></i></div>
+    <button class="big" data-a="camp">Back to camp</button>`, true);
+    return;
+  }
   const a = run.army;
   const why = { gate: 'A red gate took the last of them.', squad: 'A squad was too strong.', fort: 'The defenders held.', wall: 'The wall held. They fell beneath it.', quit: 'You turned back.' };
   const unlock = won && ML.PLOT_AT.includes(save.stage) ? '<p class="new">A new building plot is cleared at the camp.</p>' : '';
@@ -914,6 +1113,11 @@ function drawBuilding(id, t, rc, icon) {
     for (let i = 0; i < 6; i++) { cx.fillStyle = i % 2 ? '#e0a92e' : GOLD; cx.beginPath(); cx.ellipse(-56 + i * 3, -4 - i * 4, 10, 4, 0, 0, 7); cx.fill(); }
     const tw = 0.5 + 0.5 * Math.sin(T * 5); cx.fillStyle = 'rgba(255,250,200,' + tw + ')'; cx.beginPath(); cx.arc(-50, -30, 3, 0, 7); cx.fill();
   }
+  else if (id === 'palisade') {
+    for (let k = -60; k <= 60; k += 12) { cx.fillStyle = '#7a5434'; cx.beginPath(); cx.moveTo(k - 5, 0); cx.lineTo(k - 5, -30 - (k % 24 ? 4 : 0)); cx.lineTo(k, -40 - (k % 24 ? 4 : 0)); cx.lineTo(k + 5, -30 - (k % 24 ? 4 : 0)); cx.lineTo(k + 5, 0); cx.fill(); }
+    cx.fillStyle = '#5a3d24'; cx.fillRect(-64, -18, 128, 5);
+    for (const k of [-36, 0, 36]) { cx.fillStyle = '#2f6fe0'; cx.beginPath(); cx.ellipse(k, -14, 10, 13, 0, 0, 7); cx.fill(); cx.strokeStyle = GOLD; cx.lineWidth = 2; cx.stroke(); }
+  }
   else if (id === 'infirmary') {
     cx.fillStyle = '#efe9dc'; cx.beginPath(); cx.moveTo(-60, 0); cx.lineTo(0, -56); cx.lineTo(60, 0); cx.fill();
     cx.fillStyle = 'rgba(0,0,0,.1)'; cx.beginPath(); cx.moveTo(0, -56); cx.lineTo(60, 0); cx.lineTo(10, 0); cx.fill();
@@ -952,12 +1156,24 @@ function campUI() {
       <div class="coins">${save.coins} <i class="coin"></i></div>
     </div>
     <div class="info">Fort ${save.stage} <span>\u2022 ${used}/${n} plots \u2022 up to ${ML.RANKS[save.rank].name}</span></div>
-    <div class="foot">
-      <button class="march" data-a="orders">March on Fort ${save.stage}</button>
+    <div class="side">
       <button class="ghost rk${ML.canRank(save, save.rank + 1) ? ' ready' : ''}" data-a="ranks">\u2605</button>
       <button class="ghost" data-a="help">?</button>
+    </div>
+    <div class="foot">
+      <button class="march" data-a="orders"><small>March on</small>Fort ${save.stage}</button>
+      ${ML.holdOpen(save) ? `<button class="march hold" data-a="hold"><small>Hold the line</small>Night ${save.seen.hold ? save.hold : ML.holdStart(save)}</button>` : `<button class="march hold" disabled><small>Hold the line</small>\ud83d\udd12 Fort ${ML.HOLD_AT}</button>`}
     </div>`;
   if (!save.seen.intro) help();
+}
+function holdHelp() {
+  sheet(`
+    <h2>Hold the line</h2>
+    <p>The horde comes to you this time. Your archers shoot straight up the road at whatever is in front of them. <b>Drag left or right</b> to aim.</p>
+    <p>Gates drift down with the horde. <b>Every arrow you put into a gate raises its number.</b> Stand under it when it reaches you to collect it. Red ones cost you archers, so dodge those or shoot them up first. Every arrow in a gate is one not in the horde.</p>
+    <p>Crates break into upgrades: fire arrows, a second volley, a ballista for big targets, promotions or reinforcements.</p>
+    <p>The warlord comes last. Anything that reaches your line cuts archers down. Your buildings and ranks count here too.</p>
+    <button class="big" data-a="holdgo">To the line</button>`);
 }
 function help() {
   save.seen.intro = 1; store();
@@ -989,6 +1205,7 @@ function plotSheet(i) {
     const d = sheet(`
       <div class="bhead"><span class="ic"></span><div><h2>${b.name} <small>tier ${p.t}</small></h2><p class="sub">${b.desc}</p></div></div>
       <p class="now">Now: ${b.fx(p.t)}</p>
+      ${ML.holdOpen(save) ? `<p class="now hfx">On the line: ${ML.HOLD_FX[p.b](p.t)}</p>` : ''}
       ${p.t >= ML.MAX_TIER ? '<p class="next">Fully built.</p>' : !ML.canTier(save, p.t + 1) ? `<p class="next">Next: ${b.fx(p.t + 1)}</p><button class="big" disabled>Tier ${p.t + 1} opens at Fort ${ML.TIER_FORT[p.t + 1]}</button>` : `<p class="next">Next: ${b.fx(p.t + 1)}</p><button class="big" data-a="up" data-i="${i}" ${save.coins < next ? 'disabled' : ''}>Upgrade \u2022 ${next} <i class="coin"></i></button>`}
       <button class="warn" data-a="demo" data-i="${i}">Pull it down (get ${refund} back)</button>
       <button class="plain" data-a="close">Close</button>`);
@@ -998,7 +1215,7 @@ function plotSheet(i) {
   const have = new Set(save.plots.filter(Boolean).map(p => p.b));
   const c1 = ML.cost(1);
   const d = sheet(`<h2>Build here</h2><p class="sub">One building per plot. Choose carefully: there are more buildings than plots.</p><div class="blist">${ML.BUILD_IDS.filter(id => !have.has(id)).map(id => `
-    <button class="bcard" data-a="build" data-i="${i}" data-b="${id}" ${save.coins < c1 ? 'disabled' : ''}><span class="ic" data-ic="${id}"></span><span class="bt"><b>${ML.BUILD[id].name}</b><span>${ML.BUILD[id].desc}</span><em>${ML.BUILD[id].fx(1)}</em></span><span class="pr">${c1} <i class="coin"></i></span></button>`).join('')}</div>
+    <button class="bcard" data-a="build" data-i="${i}" data-b="${id}" ${save.coins < c1 ? 'disabled' : ''}><span class="ic" data-ic="${id}"></span><span class="bt"><b>${ML.BUILD[id].name}</b><span>${ML.BUILD[id].desc}</span><em>${ML.BUILD[id].fx(1)}</em>${ML.holdOpen(save) ? `<em class="hfx">On the line: ${ML.HOLD_FX[id](1)}</em>` : ''}</span><span class="pr">${c1} <i class="coin"></i></span></button>`).join('')}</div>
     <button class="plain" data-a="close">Close</button>`);
   d.querySelectorAll('[data-ic]').forEach(el => el.appendChild(iconCanvas(el.dataset.ic)));
 }
@@ -1043,6 +1260,10 @@ ui.addEventListener('click', ev => {
     burst(W / 2, H * 0.5, 60, GOLD, 320, 1.1);
   }
   else if (a === 'orders') ordersSheet();
+  else if (a === 'hold') {
+    if (!save.seen.holdHelp) { save.seen.holdHelp = 1; store(); holdHelp(); } else startHold();
+  }
+  else if (a === 'holdgo') { closeSheet(); startHold(); }
   else if (a === 'go') { closeSheet(); startRun(b.dataset.o); }
   else if (a === 'camp') { run = null; campUI(); }
   else if (a === 'build') {
@@ -1058,7 +1279,7 @@ ui.addEventListener('click', ev => {
     const p = save.plots[i]; save.coins += Math.floor(ML.spent(p.t) / 2); save.plots[i] = null; store(); campUI();
     const rc = plotRect(i); burst(rc.cx, rc.cy, 30, '#bbb', 200, 0.8);
   } else if (a === 'quit') {
-    closeSheet(); if (run && run.state !== 'won' && run.state !== 'lost') { run.state = 'lost'; view.why = 'quit'; view.endT = 0.6; }
+    closeSheet(); if (run && run.state !== 'won' && run.state !== 'lost') { run.state = 'lost'; view.why = 'quit'; view.endT = 0.6; if (run.mode === 'hold') view.endT = 1.6; }
   }
 });
 
@@ -1078,7 +1299,7 @@ cv.addEventListener('pointerdown', e => {
     return;
   }
   view.started = true;
-  if (run.state === 'storm') {
+  if (run.state === 'storm' && run.mode !== 'hold') {
     const hit = run.ram();
     if (hit) {
       view.ramK = 1; shake = Math.max(shake, 5); buzz(8);
@@ -1092,7 +1313,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => {
   if (!drag || !run || e.pointerId !== drag.id) return;
-  const nx = drag.tx + (e.clientX - drag.x) / (W * 0.33);
+  const nx = drag.tx + (e.clientX - drag.x) / (W * (run.mode === 'hold' ? 0.45 : 0.33));
   run.tx = Math.max(-1, Math.min(1, nx));
   if (Math.abs(e.clientX - drag.x) > 30 && view.hint) { view.hint = false; save.seen.steer = 1; store(); }
 });
@@ -1103,7 +1324,16 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
   cx.clearRect(0, 0, W, H);
-  if (mode === 'run' && run) {
+  if (mode === 'run' && run && run.mode === 'hold') {
+    if (view.started && !ui.querySelector('.sheet-wrap')) run.step(dt);
+    handleHoldLog();
+    if (view.tw < 1) { view.tw = Math.min(1, view.tw + dt / (view.twT || 0.4)); view.shown = view.from + (view.to - view.from) * view.tw; }
+    else view.shown = run.count();
+    syncCrowd();
+    drawHold(dt);
+    if (view.endT > 0) { view.endT += dt; if (view.endT > 1.6 && !view.banked) endRun(); }
+    if (run.state === 'won' && Math.random() < 0.5 && view.endT < 1.6) burst(Math.random() * W, H * 0.2, 4, ['#ffd34d', '#5aa9ff', '#fff', '#ff7a7a'][Math.floor(Math.random() * 4)], 180, 1.2, 160);
+  } else if (mode === 'run' && run) {
     if (view.started && !ui.querySelector('.sheet-wrap')) run.step(dt);
     handleLog();
     if (view.tw < 1) { view.tw = Math.min(1, view.tw + dt / (view.twT || 0.4)); view.shown = view.from + (view.to - view.from) * view.tw; }
@@ -1123,6 +1353,6 @@ ML.Run.prototype.step = function (dt, tx) {
 };
 campUI();
 requestAnimationFrame(frame);
-window.__ml = { get save() { return save; }, get run() { return run; }, startRun, campUI, store };
+window.__ml = { get save() { return save; }, get run() { return run; }, startRun, startHold, campUI, store };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

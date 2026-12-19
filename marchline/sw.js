@@ -1,5 +1,5 @@
 // Caches the game so it opens without signal. Bump VERSION when files change.
-const VERSION = 'marchline-v4';
+const VERSION = 'marchline-v5';
 const FILES = ['./', 'index.html', 'style.css', 'rules.js', 'game.js', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))));
