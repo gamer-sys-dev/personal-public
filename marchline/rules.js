@@ -58,9 +58,9 @@ ML.HOLD_FX = {
   forge: t => '+' + (8 * t) + '% damage',
   archery: t => '+' + (10 * t) + '% faster shooting',
   drill: t => '+' + (2 * t) + ' veteran archers',
-  shrine: t => 'gates start ' + Math.min(60, 10 * t) + '% kinder and grow ' + (15 * t) + '% faster',
+  shrine: t => 'boosts and the champion ' + Math.min(50, 8 * t) + '% cheaper, ' + (15 * t) + '% stronger',
   tower: t => 'shoot ' + (70 * t) + ' paces further',
-  siege: t => '+' + (35 * t) + '% damage to brutes and bosses',
+  siege: t => '+' + (35 * t) + '% damage to brutes and bosses, champion hits harder',
   treasury: t => '+' + (15 * t) + '% coins',
   infirmary: t => Math.min(60, 10 * t) + '% of those cut down get up',
   palisade: t => 'the horde ' + (8 * t) + '% slower near your line',
@@ -329,16 +329,29 @@ ML.Run = Run;
 
 
 // ---------- Hold the line: the horde comes to you ----------
-// Your archers stand at the bottom of the road and shoot up their lane. Gates drift down with the horde:
-// every hit raises a gate's number, walk under it to collect. Crates break into upgrades. A boss comes last.
+// The road is split. The left half stands still: a queue of boosts and a locked champion. The horde walks
+// down the right half. Your archers stand in one of three columns and every arrow goes into that column.
+// Time spent on the left is time the horde gets closer. A boss comes last.
 ML.HOLD_AT = 5;                 // fort needed to open it
 ML.H = {
-  FAR: 1150,                    // where things appear
+  FAR: 1150,                    // where the horde appears
   RANGE: 820,                   // how far arrows reach
   SPD: 92,                      // foot speed, paces a second
   FIRE: 1.0,                    // damage a second per point of power
   LANES: 7,
+  BOOST_D: 240,                 // where the front boost stands
+  CHAMP_D: 360,                 // where the champion's plinth stands
+  CHAMP_AT: 150,                // where the champion holds the horde
+  BC: 14, BG: 1.45,             // first boost's cost (x health scale) and how fast they climb
 };
+// columns across the road, -1 (left edge) to 1 (right edge)
+ML.HCOL = {
+  champ: { x: -0.74, a: -0.98, b: -0.5 },
+  boost: { x: -0.27, a: -0.48, b: -0.06 },
+  horde: { x: 0.5, a: 0.06, b: 0.96 },
+};
+ML.HCOL_IDS = ['champ', 'boost', 'horde'];
+ML.colAt = x => x < -0.49 ? 'champ' : x < 0 ? 'boost' : 'horde';
 ML.HFOES = {
   foot:   { hp: 1, pow: 1, spd: 1, coin: 0.35 },
   runner: { hp: 0.6, pow: 1, spd: 1.8, coin: 0.35 },
@@ -347,18 +360,17 @@ ML.HFOES = {
   giant:  { hp: 60, pow: 25, spd: 0.5, coin: 12 },   // mid boss
   boss:   { hp: 220, pow: 80, spd: 0.42, coin: 40 },
 };
-ML.HCRATES = {
-  fire:    { name: 'Fire arrows', desc: '+30% damage' },
-  volley:  { name: 'Second volley', desc: '+30% shooting speed' },
-  ballista:{ name: 'Ballista', desc: 'double damage to brutes and bosses' },
-  promote: { name: 'Promotion', desc: 'four in ten step up a rank' },
-  levy:    { name: 'Reinforcements', desc: 'fresh archers join the line' },
+ML.HBOOSTS = {
+  levy:    { name: 'Reinforcements', desc: 'fresh archers join the line', w: 4 },
+  fire:    { name: 'Fire arrows', desc: '+25% damage', w: 1.6 },
+  volley:  { name: 'Second volley', desc: '+25% shooting speed', w: 1.6 },
+  promote: { name: 'Promotion', desc: 'four in ten step up a rank', w: 1.8 },
+  ballista:{ name: 'Ballista', desc: '+60% damage to brutes and bosses', w: 1 },
 };
 ML.holdLen = n => 55 + Math.min(35, 2.5 * n);      // seconds before the boss walks on
-ML.holdHP = n => 2 * Math.pow(1.13, n - 1);        // enemy health scale for night n
+ML.holdHP = n => 4 * Math.pow(1.15, n - 1);        // enemy health scale for night n
 ML.holdPlan = (n, seed) => {
   const r = rng(seed), plan = [], len = ML.holdLen(n);
-  // packs of the horde
   for (let t = 1.5; t < len; t += 1.8 + r() * 1.6) {
     const k = r();
     let kind = 'foot';
@@ -366,23 +378,20 @@ ML.holdPlan = (n, seed) => {
     else if (n >= 3 && k < 0.34) kind = 'shield';
     else if (n >= 4 && k < 0.42) kind = 'brute';
     const base = kind === 'brute' ? 1 + n / 6 : kind === 'shield' ? 3 + n / 2 : 5 + n * 1.3;
-    plan.push({ t, o: 'pack', kind, n: Math.max(1, Math.round(base * (0.6 + r() * 0.8) * (0.6 + 0.4 * t / len))), x: -0.7 + r() * 1.4 });
+    plan.push({ t, kind, n: Math.max(1, Math.round(base * (0.6 + r() * 0.8) * (0.6 + 0.4 * t / len))), x: 0.25 + r() * 0.5 });
   }
-  // gates: one side or the other, sometimes right behind a pack
-  let side = r() < 0.5 ? -1 : 1;
-  for (let t = 4 + r() * 3; t < len - 4; t += 7 + r() * 4) {
-    const mul = n >= 2 && r() < 0.25;
-    plan.push({ t, o: 'gate', x: side * 0.5, kind: mul ? 'mul' : 'add', start: mul ? 0.5 : -Math.round((3 + 1.4 * n) * (0.6 + r() * 0.8)) });
-    side = -side;
-  }
-  // crates
-  const ups = Object.keys(ML.HCRATES);
-  for (let t = 9 + r() * 4; t < len - 6; t += 11 + r() * 6) plan.push({ t, o: 'crate', x: -0.6 + r() * 1.2, up: ups[Math.floor(r() * ups.length)] });
-  if (n >= 3) plan.push({ t: len * 0.5, o: 'pack', kind: 'giant', n: 1, x: 0 });
-  plan.push({ t: len, o: 'pack', kind: 'boss', n: 1, x: 0 });
-  plan.push({ t: len + 0.5, o: 'pack', kind: n >= 4 ? 'shield' : 'foot', n: 4 + n, x: 0 });
+  if (n >= 3) plan.push({ t: len * 0.5, kind: 'giant', n: 1, x: 0.5 });
+  plan.push({ t: len, kind: 'boss', n: 1, x: 0.5 });
+  plan.push({ t: len + 0.5, kind: n >= 4 ? 'shield' : 'foot', n: 4 + n, x: 0.5 });
   plan.sort((a, b) => a.t - b.t);
-  return { plan, len };
+  // the boost queue: no two the same in a row
+  const ids = Object.keys(ML.HBOOSTS), tot = ids.reduce((s, k) => s + ML.HBOOSTS[k].w, 0), boosts = [];
+  for (let i = 0; i < 40; i++) {
+    let k;
+    do { let x = r() * tot; k = ids.find(id => (x -= ML.HBOOSTS[id].w) < 0) || 'levy'; } while (i && k === boosts[i - 1]);
+    boosts.push(k);
+  }
+  return { plan, len, boosts };
 };
 
 class Hold {
@@ -401,108 +410,127 @@ class Hold {
     this.bigMult = 1 + 0.35 * td.siege;
     this.range = ML.H.RANGE + 70 * td.tower;
     this.blue = 1 + 0.15 * td.shrine;
-    this.kindStart = 1 - Math.min(0.6, 0.1 * td.shrine);
+    this.cheap = 1 - Math.min(0.5, 0.08 * td.shrine);
     this.coinMult = 1 + 0.15 * td.treasury;
     this.heal = Math.min(0.6, 0.1 * td.infirmary);
     this.slow = 1 / (1 + 0.08 * td.palisade);
-    this.hp = ML.holdHP(n);
-    this.gateCost = 1.3 * this.hp;      // damage per +1 on a gate
-    this.gateCap = Math.round((10 + 5 * n) * this.blue);
-    const p = ML.holdPlan(n, seed); this.plan = p.plan; this.len = p.len;
-    this.obj = []; this.x = 0; this.tx = 0; this.t = 0; this.pi = 0; this.z = 0;
+    this.hp = ML.holdHP(n); this.mult0 = this.mult; this.rate0 = this.rate;
+    const p = ML.holdPlan(n, seed); this.plan = p.plan; this.len = p.len; this.queue = p.boosts;
+    this.obj = []; this.col = 'horde'; this.x = ML.HCOL.horde.x; this.tx = this.x; this.t = 0; this.pi = 0; this.z = 0;
     this.coins = 0; this.kills = 0; this.peak = this.count();
     this.state = 'hold'; this.log = []; this.ups = {};
     this.stage = n; this.order = null; this.kind = 0.5;
+    this.nb = 0; this.boost = this.makeBoost();
+    this.nc = 0; this.plinth = this.makePlinth(); this.champ = null;
   }
-  // the spread of your line across the road (-1 to 1)
-  band() { return Math.min(0.5, 0.1 + 0.022 * Math.sqrt(this.count())); }
+  // what the next boost costs in damage: each one costs more
+  boostCost(i) { return ML.H.BC * this.hp * Math.pow(ML.H.BG, i) * this.cheap; }
+  makeBoost() { const id = this.queue[this.nb % this.queue.length], c = this.boostCost(this.nb); return { id, hp: c, max: c, flash: 0 }; }
+  champCost(i) { return 80 * this.hp * Math.pow(2.2, i) * this.cheap; }
+  makePlinth() { const c = this.champCost(this.nc); return { hp: c, max: c, flash: 0 }; }
+  // the champion takes after your best rank and gets stronger with each one summoned
+  champStats() {
+    const rp = Math.sqrt(this.rankPow[this.top]) * (1 + 0.5 * this.nc) * this.mult;
+    return { hp: 30 * this.hp * rp * this.blue, dps: 1.0 * this.hp * rp * this.bigMult };
+  }
+  band() { const c = ML.HCOL[this.col]; return (c.b - c.a) / 2; }
   spawn(e) {
-    if (e.o === 'pack') {
-      const f = ML.HFOES[e.kind], big = e.kind === 'boss' || e.kind === 'giant';
-      for (let i = 0; i < e.n; i++) {
-        const a = i * 2.4, rr = Math.sqrt(i) * 0.07;
-        const hp = f.hp * this.hp * (e.kind === 'boss' ? 1 + 0.06 * this.night : 1);
-        this.obj.push({ o: 'foe', kind: e.kind, big, x: Math.max(-0.92, Math.min(0.92, e.x + Math.cos(a) * rr)), d: ML.H.FAR + Math.sin(a) * rr * 260 + (big ? 60 : 0), hp, max: hp, pow: f.pow * this.hp, spd: ML.H.SPD * f.spd, coin: f.coin * (1 + 0.15 * this.night), hw: big ? (e.kind === 'boss' ? 0.32 : 0.22) : 0.06 });
-        if (e.kind === 'boss') this.log.push({ k: 'boss' });
-      }
-    } else if (e.o === 'gate') {
-      const start = e.kind === 'mul' ? e.start : Math.round(e.start * this.kindStart);
-      this.obj.push({ o: 'gate', kind: e.kind, x: e.x, d: ML.H.FAR, val: start, hw: 0.48, spd: ML.H.SPD * 0.85 });
-    } else if (e.o === 'crate') {
-      const hp = 22 * this.hp;
-      this.obj.push({ o: 'crate', up: e.up, x: e.x, d: ML.H.FAR, hp, max: hp, hw: 0.11, spd: ML.H.SPD * 0.85 });
+    const f = ML.HFOES[e.kind], big = e.kind === 'boss' || e.kind === 'giant';
+    for (let i = 0; i < e.n; i++) {
+      const a = i * 2.4, rr = Math.sqrt(i) * 0.07;
+      const hp = f.hp * this.hp * (e.kind === 'boss' ? 1 + 0.06 * this.night : 1);
+      this.obj.push({ o: 'foe', kind: e.kind, big, x: Math.max(0.12, Math.min(0.9, e.x + Math.cos(a) * rr)), d: ML.H.FAR + Math.sin(a) * rr * 260 + (big ? 60 : 0), hp, max: hp, pow: f.pow * this.hp, spd: ML.H.SPD * f.spd, coin: f.coin * (1 + 0.15 * this.night), hw: big ? (e.kind === 'boss' ? 0.32 : 0.22) : 0.06 });
+      if (e.kind === 'boss') this.log.push({ k: 'boss' });
     }
   }
-  hitObj(o, dmg) {
-    if (o.o === 'gate') {
-      // each step up costs more, and every gate has a ceiling
-      const g = dmg * this.blue / (this.gateCost * (1 + Math.max(0, o.val) / (o.kind === 'mul' ? 1 : 8)));
-      if (o.kind === 'mul') o.val = Math.min(2, o.val + g * 0.05); else o.val = Math.min(this.gateCap, o.val + g);
-      o.flash = 1;
-      return;
-    }
-    if (o.o === 'foe' && o.big) dmg *= this.bigMult * (this.ups.ballista ? 2 : 1);
+  hitFoe(o, dmg) {
+    if (o.big) dmg *= this.bigMult * (this.ups.ballista ? 1 + 0.6 * this.ups.ballista : 1);
     o.hp -= dmg; o.flash = 1;
-    if (o.hp <= 0 && !o.dead) {
-      o.dead = true;
-      if (o.o === 'foe') { this.kills++; this.coins += o.coin * this.coinMult; this.log.push({ k: 'kill', o }); }
-      else if (o.o === 'crate') this.openCrate(o);
-    }
+    if (o.hp <= 0 && !o.dead) { o.dead = true; this.kills++; this.coins += o.coin * this.coinMult; this.log.push({ k: 'kill', o }); }
   }
-  openCrate(o) {
-    const u = o.up; this.ups[u] = (this.ups[u] || 0) + 1;
-    if (u === 'fire') this.mult *= 1.3;
-    else if (u === 'volley') this.rate *= 1.3;
+  openBoost() {
+    const u = this.boost.id; this.ups[u] = (this.ups[u] || 0) + 1;
+    const before = this.count();
+    if (u === 'fire') this.mult += this.mult0 * 0.25;
+    else if (u === 'volley') this.rate += this.rate0 * 0.25;
     else if (u === 'promote') Run.prototype.applyGate.call(this, { k: 'vet', v: 40 });
-    else if (u === 'levy') this.army.r[0] += Math.round(6 + 2.5 * this.night);
-    this.log.push({ k: 'crate', o, u });
+    else if (u === 'levy') this.army.r[0] += Math.round((5 + 1.6 * this.night) * this.blue);
+    this.log.push({ k: 'boost', u, d: this.count() - before });
+    this.nb++; this.boost = this.makeBoost();
   }
-  step(dt, tx) {
+  summon() {
+    const s = this.champStats();
+    this.champ = { x: ML.HCOL.champ.x, d: ML.H.CHAMP_D, hp: s.hp, max: s.hp, dps: s.dps, n: this.nc, flash: 0, walk: 1 };
+    this.log.push({ k: 'champ' });
+    this.nc++; this.plinth = this.makePlinth();
+  }
+  // pick a column: by name, or by a spot across the road
+  aimAt(c) { if (typeof c === 'number') c = ML.colAt(c); if (ML.HCOL[c]) { this.col = c; this.tx = ML.HCOL[c].x; } }
+  step(dt, aim) {
     if (this.state !== 'hold') return;
     this.t += dt;
-    if (tx !== undefined) this.tx = Math.max(-1, Math.min(1, tx));
-    this.x += (this.tx - this.x) * Math.min(1, dt * 9);
+    if (aim !== undefined) this.aimAt(aim);
+    this.x += (this.tx - this.x) * Math.min(1, dt * 8);
     while (this.pi < this.plan.length && this.plan[this.pi].t <= this.t) this.spawn(this.plan[this.pi++]);
-    // move
+    const ch = this.champ;
+    // the champion strides out to meet the horde
+    if (ch) {
+      if (ch.walk) {
+        ch.x += (ML.HCOL.horde.x - ch.x) * Math.min(1, dt * 2.2); ch.d += (ML.H.CHAMP_AT - ch.d) * Math.min(1, dt * 2.2);
+        if (Math.abs(ch.x - ML.HCOL.horde.x) < 0.02) ch.walk = 0;
+      }
+      if (ch.flash) ch.flash = Math.max(0, ch.flash - dt * 6);
+    }
+    const wall = ch && !ch.walk ? ch.d + 22 : -1e9;
+    const fight = [];
     for (const o of this.obj) {
       if (o.dead) continue;
-      const near = o.o === 'foe' && o.d < 450 ? this.slow : 1;
-      o.d -= o.spd * near * dt;
-      // the horde closes on your line as it comes
-      if (o.o === 'foe' && o.d < 900) o.x += (this.x - o.x) * Math.min(1, dt * (o.big ? 0.4 : 0.9) * (1 - o.d / 900));
+      const near = o.d < 450 ? this.slow : 1;
+      if (o.d > wall) { o.d = Math.max(wall, o.d - o.spd * near * dt); if (o.d <= wall) fight.push(o); }
+      else if (ch && !ch.walk && o.d >= ch.d - 10) fight.push(o);
+      else o.d -= o.spd * near * dt;
       if (o.flash) o.flash = Math.max(0, o.flash - dt * 6);
     }
-    // shoot: the line splits into lanes; each lane hits the nearest thing in front of it
-    const P = this.power() * ML.H.FIRE * this.rate * dt, b = this.band(), L = ML.H.LANES;
-    this.aim = [];
-    for (let i = 0; i < L; i++) {
-      const lx = this.x - b + (2 * b) * (i + 0.5) / L;
-      let best = null;
-      for (const o of this.obj) { if (o.dead || o.d > this.range || o.d < -20) continue; if (Math.abs(o.x - lx) <= o.hw + 0.03 && (!best || o.d < best.d)) best = o; }
-      if (best) { this.hitObj(best, P / L); this.aim.push({ x: lx, o: best }); }
-      else this.aim.push({ x: lx, o: null });
+    // the champion and the front of the horde trade blows
+    if (ch && !ch.walk && fight.length) {
+      fight.sort((a, b) => a.d - b.d);
+      const hit = fight.slice(0, 3);
+      for (const o of hit) this.hitFoe(o, ch.dps * dt / hit.length / (o.big ? this.bigMult : 1));
+      for (const o of fight) if (!o.dead) ch.hp -= o.pow * 0.6 * dt;
+      ch.flash = 1;
+      if (ch.hp <= 0) { this.log.push({ k: 'champdown', c: ch }); this.champ = null; }
     }
+    // shoot: everything goes into the column you stand in
+    const P = this.power() * ML.H.FIRE * this.rate * dt;
+    this.aim = [];
+    if (Math.abs(this.x - this.tx) < 0.08) {
+      if (this.col === 'boost') { const b = this.boost; b.hp -= P; b.flash = 1; this.aim.push({ t: 'boost' }); if (b.hp <= 0) this.openBoost(); }
+      else if (this.col === 'champ') { const b = this.plinth; if (!this.champ) { b.hp -= P; b.flash = 1; this.aim.push({ t: 'champ' }); if (b.hp <= 0) this.summon(); } }
+      else {
+        const L = ML.H.LANES, c = ML.HCOL.horde, live = this.obj.filter(o => !o.dead && o.d < this.range && o.d > -20);
+        for (let i = 0; i < L; i++) {
+          const lx = c.a + (c.b - c.a) * (i + 0.5) / L;
+          let best = null;
+          for (const o of live) if (!o.dead && Math.abs(o.x - lx) <= o.hw + 0.07 && (!best || o.d < best.d)) best = o;
+          if (!best) for (const o of live) if (!o.dead && (!best || o.d < best.d)) best = o;
+          if (best) { this.hitFoe(best, P / L); this.aim.push({ x: lx, o: best }); }
+        }
+      }
+    }
+    if (this.boost.flash) this.boost.flash = Math.max(0, this.boost.flash - dt * 6);
+    if (this.plinth.flash) this.plinth.flash = Math.max(0, this.plinth.flash - dt * 6);
     // arrivals
     for (const o of this.obj) {
       if (o.dead || o.d > 0) continue;
       o.dead = true;
-      if (o.o === 'foe') {
-        const before = this.count(), l = this.lose(o.hp / o.max * o.pow * (o.big ? 1 : 1));
-        if (this.heal) this.army.r[0] += Math.round(l.men * this.heal);
-        this.log.push({ k: 'breach', o, n: before - this.count() });
-      } else if (o.o === 'gate') {
-        if (Math.abs(this.x - o.x) <= o.hw) {
-          const before = this.count();
-          if (o.kind === 'mul') { const v = Math.max(0.5, Math.round(o.val * 10) / 10); this.army.r = this.army.r.map(c => Math.round(c * v)); }
-          else { const v = Math.floor(o.val); if (v >= 0) this.army.r[0] += v; else this.lose(-v * this.mult); }
-          this.log.push({ k: 'gate', o, d: this.count() - before });
-        } else this.log.push({ k: 'gatemiss', o });
-      }
+      const before = this.count(), l = this.lose(o.hp / o.max * o.pow);
+      if (this.heal) this.army.r[0] += Math.round(l.men * this.heal);
+      this.log.push({ k: 'breach', o, n: before - this.count() });
       if (this.count() <= 0) { this.state = 'lost'; this.log.push({ k: 'lost', why: 'breach' }); return; }
     }
     if (this.obj.length > 200) this.obj = this.obj.filter(o => !o.dead);
     this.peak = Math.max(this.peak, this.count());
-    if (this.pi >= this.plan.length && !this.obj.some(o => !o.dead && o.o === 'foe')) {
+    if (this.pi >= this.plan.length && !this.obj.some(o => !o.dead)) {
       this.state = 'won'; this.coins += (25 + 9 * this.night + Math.min(this.count(), 40 + 15 * this.night) * 0.4) * this.coinMult; this.log.push({ k: 'won' });
     }
   }

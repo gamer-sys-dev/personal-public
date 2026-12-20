@@ -21,13 +21,17 @@ Player's brief (17 December 2026): Emberwake got samey because choices stopped m
 - Coins: kills, chests and a win bonus; a loss keeps 60%.
 - The wall race (17 December 2026, player's idea: the wall was a pointless wait). Once the defenders fall, archers on the battlements start shooting (ML.wallFire men a second) while the column batters (power x siege x ML.BATTER a second). Tapping swings the ram (run.ram(): power x siege x ML.RAM a tap, up to about 11 taps a second). Break it within ML.FAST seconds (1.5, 3.5) for coins x2 or x1.5 on the whole run (run.speed2, shown on the win screen). A tiny army usually dies at the wall unless siege and forge are built up.
 
-## Hold the line (19 December 2026)
+## Hold the line (19 December 2026, reworked 20 December 2026)
 
-The player asked for the other side of these ads: the horde comes to you, you aim, and gates grow as you shoot them. Second mode, same camp, coins and Hall of Ranks. Unlocks at fort 5 (ML.HOLD_AT). Progress in save.hold (night); the first night played starts at 75% of the best fort (ML.holdStart) so a built camp isn't wasted on easy nights.
-- ML.Hold in rules.js. Your archers (army.r by rank, no separate bows) stand at the bottom; shooting is split into 7 lanes across your line's width (band grows with numbers); each lane hits the nearest thing in front of it within range. Foes close in on your x as they near. Anything reaching the line takes its remaining power off you (infirmary heals some).
-- Gates drift down: start negative (add) or x0.5 (multiply); every hit raises them, with rising cost per step and a cap (gateCap; x2 for multiply). Walk under one to collect it, or step aside. Crates (fire, volley, ballista, promote, levy) break into upgrades for the night. A giant from night 3 at half time; the warlord at the end with escorts. Plans are seeded per attempt (ML.holdPlan).
-- Every building works on the line too (ML.HOLD_FX, shown in the building sheets as "On the line"). New tenth building, the Palisade: horde slower near your line, and on the march the wall's arrows hit less.
-- Balance (scratchpad hsim.js/htune.js, bot aims well and is greedy with gates): health scale 2 x 1.13^(night-1). A camp of tier 3s and Sergeant holds to about night 10; tier 5s and Elite to about 14; tier 8s and Hero to about 18; then the wall. Within a night it snowballs, so a night is either comfortable or lost: watch for "too easy then suddenly impossible".
+The player asked for the other side of these ads: the horde comes to you. Second mode, same camp, coins and Hall of Ranks. Unlocks at fort 5 (ML.HOLD_AT). Progress in save.hold (night); the first night played starts at 75% of the best fort (ML.holdStart).
+
+Rework (player, 20 December 2026): both sides moving at you was muddled. Now one side stands still and the other is the horde, on a wider road so it's clear which side you're on.
+- The road is split by a low wall (camera(true) in game.js: wider, flatter road). Three columns (ML.HCOL): champion and boosts on the left (still), the horde on the right. Tap a column to move there (holdColAt maps the tap to the road); every arrow goes into the column you stand in. On the horde side, 7 lanes spread across the half, spare lanes fire at the nearest foe.
+- Boosts: a seeded queue (ML.HBOOSTS: reinforcements, fire arrows, second volley, promotion, ballista; no two the same in a row). You see the front one and the next two. Each costs ML.H.BC x health scale x ML.H.BG^n (14, 1.45). Fire and volley add 25% of the starting value (additive, so they don't snowball).
+- The champion: a stone statue on a plinth. Break it (80 x health scale, x2.2 each time) and he strides into the horde half and holds the front (ML.H.CHAMP_AT): foes stop at him and trade blows; your archers keep shooting. Stats from your best rank, forge, shrine and siege (champStats). When he falls the plinth offers the next one.
+- Gates and crates from the first version are gone.
+- Every building works on the line (ML.HOLD_FX). Shrine now makes boosts and the champion cheaper and stronger.
+- Balance (scratchpad hsim2.js, htune2.js, ctune.js): health scale 4 x 1.15^(night-1). Tier 3s with Sergeant hold to about night 12 to 13; tier 5s with Elite to about 18; tier 8s with Hero to about 21 to 22. With no boosts at all, tier 3s fall at night 6 to 8, so the boost side matters. Rushing the champion before any boosts loses badly; for the bot he is roughly neutral when timed well, so for a person he's a comeback and boss tool. Losses usually come early, when the first waves outpace you.
 
 ## Balance (scratchpad sim.js, bot that steers well but is wrong 15% of the time, random orders, buys cheapest upgrades)
 
