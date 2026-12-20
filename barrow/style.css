@@ -148,3 +148,4 @@ p.bad { color: #a02a1a; font-weight: 600; }
 .nan[hidden] { display: none; }
 #ui > .hud, #ui > .nan, #ui > .bar-bottom { pointer-events: none; }
 #ui > .bar-bottom button { pointer-events: auto; }
+.sheet .fl { display: flex; gap: 8px; } .sheet .fl button { min-width: 48px; min-height: 44px; font-size: 22px; padding: 0; }

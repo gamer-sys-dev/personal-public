@@ -171,10 +171,10 @@ function item(k, x, y, z) {
   switch (k) {
     case 'flour': g.fillStyle = '#efe4cc'; rr(-6, -7, 12, 14, 4); g.fill(); g.strokeStyle = '#b89a6a'; g.lineWidth = 1; g.stroke(); g.fillStyle = '#c8a86a'; g.fillRect(-4, -8.5, 8, 2.5); g.fillStyle = '#a07a3a'; g.font = 'bold 7px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('F', 0, 1.5); break;
     case 'meat': g.fillStyle = '#c0444a'; g.beginPath(); g.ellipse(0, 0, 7, 5, -0.3, 0, 7); g.fill(); g.fillStyle = '#f2d8d0'; g.beginPath(); g.ellipse(-2.5, -1, 2.2, 1.6, 0, 0, 7); g.fill(); g.strokeStyle = '#f2d8d0'; g.lineWidth = 1.2; g.beginPath(); g.arc(1, 1, 3.5, 0.2, 2.2); g.stroke(); break;
-    case 'cheese': g.fillStyle = '#f2c84a'; g.beginPath(); g.moveTo(-7, 4); g.lineTo(7, 4); g.lineTo(7, -2); g.lineTo(-7, -5); g.closePath(); g.fill(); g.fillStyle = '#d8a830'; for (const [a, b] of [[-3, 0], [2, 1.5], [4, -1]]) { g.beginPath(); g.arc(a, b, 1.2, 0, 7); g.fill(); } break;
-    case 'chicken': g.fillStyle = '#e8b070'; g.beginPath(); g.ellipse(-1, 0, 6, 4.5, 0.4, 0, 7); g.fill(); g.fillStyle = '#f4ece0'; g.fillRect(3, -1, 5, 2); g.beginPath(); g.arc(8, -1.5, 1.6, 0, 7); g.arc(8, 1.5, 1.6, 0, 7); g.fill(); break;
-    case 'apple': g.fillStyle = '#d8342a'; g.beginPath(); g.arc(-2, 1, 4.6, 0, 7); g.arc(2, 1, 4.6, 0, 7); g.fill(); g.fillStyle = '#5aa83a'; g.beginPath(); g.ellipse(2.5, -5, 2.6, 1.3, -0.4, 0, 7); g.fill(); g.fillStyle = '#5a3418'; g.fillRect(-0.7, -6, 1.4, 3.5); break;
-    case 'potato': g.fillStyle = '#c8a060'; g.beginPath(); g.ellipse(0, 0, 7, 4.8, 0.2, 0, 7); g.fill(); g.fillStyle = '#8a6a3a'; for (const [a, b] of [[-3, -1], [2, 1], [3, -2]]) { g.beginPath(); g.arc(a, b, 0.9, 0, 7); g.fill(); } break;
+    case 'dairy': g.fillStyle = '#f2c84a'; g.beginPath(); g.moveTo(-7, 4); g.lineTo(7, 4); g.lineTo(7, -2); g.lineTo(-7, -5); g.closePath(); g.fill(); g.fillStyle = '#d8a830'; for (const [a, b] of [[-3, 0], [2, 1.5], [4, -1]]) { g.beginPath(); g.arc(a, b, 1.2, 0, 7); g.fill(); } break;
+    case 'poultry': g.fillStyle = '#e8b070'; g.beginPath(); g.ellipse(-1, 0, 6, 4.5, 0.4, 0, 7); g.fill(); g.fillStyle = '#f4ece0'; g.fillRect(3, -1, 5, 2); g.beginPath(); g.arc(8, -1.5, 1.6, 0, 7); g.arc(8, 1.5, 1.6, 0, 7); g.fill(); break;
+    case 'apples': g.fillStyle = '#d8342a'; g.beginPath(); g.arc(-2, 1, 4.6, 0, 7); g.arc(2, 1, 4.6, 0, 7); g.fill(); g.fillStyle = '#5aa83a'; g.beginPath(); g.ellipse(2.5, -5, 2.6, 1.3, -0.4, 0, 7); g.fill(); g.fillStyle = '#5a3418'; g.fillRect(-0.7, -6, 1.4, 3.5); break;
+    case 'spuds': g.fillStyle = '#c8a060'; g.beginPath(); g.ellipse(0, 0, 7, 4.8, 0.2, 0, 7); g.fill(); g.fillStyle = '#8a6a3a'; for (const [a, b] of [[-3, -1], [2, 1], [3, -2]]) { g.beginPath(); g.arc(a, b, 0.9, 0, 7); g.fill(); } break;
     case 'coin': g.fillStyle = '#b8860b'; g.beginPath(); g.ellipse(0, 1.5, 7, 3.5, 0, 0, 7); g.fill(); g.fillStyle = '#ffd34a'; g.beginPath(); g.ellipse(0, 0, 7, 3.5, 0, 0, 7); g.fill(); break;
     case 'note': g.fillStyle = '#5aa06a'; g.save(); g.rotate(-0.2); g.fillRect(-8, -4, 16, 8); g.fillStyle = '#8ad09a'; g.fillRect(-5, -2, 10, 4); g.restore(); break;
   }
@@ -275,30 +275,33 @@ function hoarding(Z, title, sub) {
   g.font = '13px system-ui,sans-serif'; g.fillStyle = 'rgba(242,230,200,.8)'; g.fillText(sub, B.WW / 2, Z.y1 - 46); g.textBaseline = 'alphabetic';
 }
 function drawCounter(t) {
-  const C = B.COUNTERS[S.stage], x0 = C.x - C.w / 2;
-  // old sites: the barrow parked up, the stall shuttered unless someone's on it
-  if (S.stage >= 1) { const c0 = B.COUNTERS[0]; drawBarrow(c0.x - c0.w / 2, c0.y, c0.w, S.built.barrowlad, t); if (S.built.barrowlad) person(c0.x, c0.y - 6, lookOf(4242), 1, false, t); }
-  if (S.stage >= 2) { const c1 = B.COUNTERS[1]; drawStall(c1.x - c1.w / 2, c1.y, c1.w, S.built.stalllad); if (S.built.stalllad) person(c1.x, c1.y - 6, lookOf(9191), 1, false, t); }
-  if (S.stage === 0) drawBarrow(x0, C.y, C.w, true, t);
-  else if (S.stage === 1) drawStall(x0, C.y, C.w, true);
+  for (let z = 0; z <= S.stage; z++) drawSite(z, t);
+}
+// one place: its counter, its shelves, its cash pile. Old places stay shut unless someone's minding them.
+function drawSite(z, t) {
+  const C = B.COUNTERS[z], x0 = C.x - C.w / 2, T = S.sites[z], open = B.siteOpen(S, z);
+  if (z === 0) drawBarrow(x0, C.y, C.w, open, t);
+  else if (z === 1) drawStall(x0, C.y, C.w, open);
   else { g.fillStyle = 'rgba(0,0,0,.2)'; rr(x0 + 3, C.y - C.h / 2 + 6, C.w, C.h, 6); g.fill(); g.fillStyle = '#7a4a2a'; rr(x0, C.y - C.h / 2, C.w, C.h, 6); g.fill(); g.fillStyle = 'rgba(220,240,255,.6)'; rr(x0 + 6, C.y - C.h / 2 + 4, C.w - 12, 12, 3); g.fill();
     g.fillStyle = '#7a2a1a'; rr(C.x - 70, C.y + C.h / 2 - 6, 140, 18, 4); g.fill(); g.fillStyle = '#f2e6c8'; g.font = 'bold 12px Georgia,serif'; g.textAlign = 'center'; g.fillText(shopName(), C.x, C.y + C.h / 2 + 7);
     if (S.built.cafe) for (const [x, y] of [[60, 120], [360, 120]]) { g.fillStyle = '#9a6a3a'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); } }
+  if (!open) return;
   // shelves: one slot per pie kind, n/cap
-  const kinds = B.piesOpen(S), cap = B.shelfCap(S), sw = Math.min(30, (C.w - 10) / kinds.length);
+  const kinds = B.siteKinds(S, z), cap = B.shelfCap(S, z), sw = Math.min(30, (C.w - 10) / kinds.length);
   kinds.forEach((kk, i) => {
-    const sx = C.x - (kinds.length - 1) * sw / 2 + i * sw, n = S.shelf[kk] || 0;
+    const sx = C.x - (kinds.length - 1) * sw / 2 + i * sw, n = T.shelf[kk] || 0;
     for (let j = 0; j < Math.min(n, 4); j++) item(kk, sx, C.y - 4 - j * 3, 0.75);
     g.font = 'bold 8px system-ui'; g.textAlign = 'center'; g.fillStyle = n ? '#fff' : '#ffb0a0'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2.5; g.strokeText(n + '/' + cap, sx, C.y - 20); g.fillText(n + '/' + cap, sx, C.y - 20);
   });
   // drop zone and the cash pile
   ring(C.drop[0], C.drop[1], C.drop[2], 'rgba(255,255,255,.35)');
-  const pile = S.pile;
+  const pile = T.pile;
   g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(C.cash[0], C.cash[1] + 4, 20, 7, 0, 0, 7); g.fill();
   const notes = Math.min(14, Math.ceil(pile / 4));
   for (let i = 0; i < notes; i++) item(i % 3 === 2 ? 'coin' : 'note', C.cash[0] - 8 + (i * 7) % 18, C.cash[1] - Math.floor(i / 3) * 3, 0.9);
   if (pile > 0) label(money(pile), C.cash[0], C.cash[1] - 20, '#ffe08a');
-  else ring(C.cash[0], C.cash[1], 16, 'rgba(255,224,138,.35)');
+  // the float an old place buys its ingredients with
+  if (z !== S.stage) label('Float ' + money(T.float) + ' of ' + money(T.target), C.x, C.y + C.h / 2 + 22, T.float < 3 ? '#ffb0a0' : '#cfe', 8);
 }
 function drawBarrow(x0, y, w, open, t) {
   if (S.built.umbrella && S.stage === 0) { g.fillStyle = 'rgba(0,0,0,.15)'; g.beginPath(); g.ellipse(x0 + w / 2 + 6, y + 10, w * 0.6, 18, 0, 0, 7); g.fill(); }
@@ -387,7 +390,7 @@ function render(dt, t) {
   drawGround(t); drawDecor(t); drawCrates(t); drawOvens(t); drawPads(t); drawCounter(t);
   // people, back to front
   const ppl = [];
-  for (const c of S.cust) ppl.push([c.y, () => { person(c.x, c.y, lookOf(c.look), c.face || -1, c.walk, t, null, { mood: c.out === 'cross' ? 'cross' : '' }); if (!c.out) want(c, t); }]);
+  for (const T of S.sites) for (const c of T.cust) ppl.push([c.y, () => { person(c.x, c.y, lookOf(c.look), c.face || -1, c.walk, t, null, { mood: c.out === 'cross' ? 'cross' : '' }); if (!c.out) want(c, t); }]);
   for (const w of S.staff) ppl.push([w.y, () => { person(w.x, w.y, w.look || (w.look = lookOf(Math.floor(rnd() * 1e6))), w.face || 1, w.walk, t, w.stack, { sick: w.sick > 0 }); label(w.name, w.x, w.y + 8, '#cfe', 7); }]);
   ppl.push([P[1], () => person(P[0], P[1], LAD, S.face, !!(mv[0] || mv[1]), t, S.stack)]);
   ppl.sort((a, b) => a[0] - b[0]).forEach(p => p[1]());
@@ -447,12 +450,12 @@ function drawJoy() {
 const view = { name: 'title' };
 function hud() {
   if (view.name !== 'play') return;
-  const st = B.STAGES[S.stage], due = B.daysToBills(S), bill = B.billOf(S) * (S.grace ? 0 : 1) + B.wages(S), short = S.bank + S.pile < bill;
+  const st = B.STAGES[S.stage], due = B.daysToBills(S), bill = B.billOf(S) * (S.grace ? 0 : 1) + B.wages(S), short = S.bank + B.site(S).pile < bill;
   const h = B.hour(S), hh = Math.floor(h), mm = Math.floor((h - hh) * 4) * 15;
   const set = (sel, html) => { const el = ui.querySelector(sel); if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } };
   set('.h-bank', money(S.bank));
   set('.h-carry', `\ud83e\udd67 ${S.stack.length}/${B.carry(S)}`);
-  set('.h-place', `<b>${esc(st.name)}</b><span class="${short && due <= 3 ? 'bad' : ''}">${S.grace ? 'First week free' : esc(st.billName)}${S.staff.length || S.built.barrowlad ? ' + wages' : ''}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''}</span>`);
+  set('.h-place', `<b>${esc(st.name)}</b><span class="${short && due <= 3 ? 'bad' : ''}">${S.grace ? 'First week free' : esc(st.billName)}${S.staff.length ? ' + wages' : ''}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''}</span>`);
   set('.h-lv', `<b>Lv ${S.level}</b> ${esc(st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
   set('.h-chain', `\ud83c\udfc5 Mayor\u2019s chain ${B.chain(S)}%`);
   set('.h-day', `${B.dayName(S.day).slice(0, 3)} ${(hh > 12 ? hh - 12 : hh)}:${String(mm).padStart(2, '0')}${hh >= 12 ? 'pm' : 'am'} \u00b7 ${esc(B.WEATHER[S.forecast].name)} \u00b7 \u2764\ufe0f ${Math.round(S.rep)}`);
@@ -496,7 +499,7 @@ function nanTip() {
 let upN = 0, crossT = 0, brokeT = 0, fullT = 0, lockT = 0;
 function handle(ev) {
   for (const e of ev) {
-    if (e.t === 'sale') { float('+' + money(e.n), e.x, e.y - 60, e.order ? '#ffd84d' : '#ffe08a', e.order ? 15 : 12); fx.flies.push({ k: 'note', x0: e.x, y0: e.y - 30, x1: B.COUNTERS[S.stage].cash[0], y1: B.COUNTERS[S.stage].cash[1], t: 0 }); sfx.coin(); if (e.order) nanSay('A big order! Builders off the site. They tip well, them.', 4); }
+    if (e.t === 'sale') { float('+' + money(e.n), e.x, e.y - 60, e.order ? '#ffd84d' : '#ffe08a', e.order ? 15 : 12); fx.flies.push({ k: 'note', x0: e.x, y0: e.y - 30, x1: B.COUNTERS[e.z].cash[0], y1: B.COUNTERS[e.z].cash[1], t: 0 }); if (e.z === S.stage) sfx.coin(); if (e.order) nanSay('A big order! Builders off the site. They tip well, them.', 4); }
     else if (e.t === 'coins') { if (++upN % 3 === 0) { tone(1100 + rnd() * 300, 0.05, 'square', 0.04); buzz(5); } if (e.till) float('+' + money(e.n), B.COUNTERS[S.stage].cash[0], B.COUNTERS[S.stage].cash[1] - 20, '#9fe3b0'); }
     else if (e.t === 'buy') { tone(520, 0.04, 'triangle', 0.05); if (++upN % 2 === 0) buzz(4); float('\u2212' + money(Math.round(e.n * 100) / 100), e.x, e.y - 30, '#ffb0a0', 9); }
     else if (e.t === 'up' || e.t === 'down') { tone(e.t === 'up' ? 700 : 600, 0.04, 'triangle', 0.05); if (++upN % 2 === 0) buzz(4); }
@@ -512,7 +515,6 @@ function handle(ev) {
     else if (e.t === 'level') { sfx.up(); float('LEVEL ' + e.lv + '!', S.pos[0], S.pos[1] - 80, '#ffd84d', 16); diary('Reached level ' + e.lv + '.', true); toast('Level ' + e.lv + '. A skill point to spend.'); }
     else if (e.t === 'nan') { nanSay('Here, ten quid for ingredients. Don\u2019t tell your mother.', 6); diary('Nan lent you \u00a310.', false); }
     else if (e.t === 'bin') tone(220, 0.05, 'sawtooth', 0.04);
-    else if (e.t === 'site' && rnd() < 0.25) { const c = S.stage >= 2 && S.built.stalllad && rnd() < 0.7 ? B.COUNTERS[1] : B.COUNTERS[0]; float('+' + money(e.n), c.x, c.y - 40, '#9fe3b0', 10); }
     else if (e.t === 'day') endDay(e);
   }
 }
@@ -521,7 +523,7 @@ async function built(e) {
   sfx.up(); buzz([30, 30, 80]); float(e.name.toUpperCase() + '!', e.x, e.y - 50, '#ffd84d', 15);
   diary('Built: ' + e.name + '.', true); save();
   if (S.intro === 6 && !S.story.firstPad) { S.story.firstPad = 1; nanSay('Look at you, spending money like a proper business.', 5); }
-  if (e.kind === 'hire') { paused = true; await hireSheet(); paused = false; }
+  if (e.kind === 'hire' || e.kind === 'site') { paused = true; await hireSheet(); paused = false; }
   else if (e.kind === 'move') { paused = true; S.pos = [B.COUNTERS[S.stage].drop[0], B.COUNTERS[S.stage].drop[1] + 40]; await story(S.stage === 1 ? 'stall' : 'shop'); paused = false; toast('Your first week\u2019s ' + B.STAGES[S.stage].billName.toLowerCase() + ' is free.'); }
   else if (e.kind === 'end') { paused = true; await story('van'); paused = false; }
   else if (P.civic) { nanSay(e.id === 'band' ? 'The mayor came to hear the band. He shook your hand, and he wiped it after.' : 'The council\u2019s noticed you. That\u2019s the chain getting closer.', 6); }
@@ -529,7 +531,7 @@ async function built(e) {
 }
 async function endDay(e) {
   diary(`${B.dayName(e.day)}: sold ${e.sold}, took ${money(Math.round(e.take))}${e.lost ? ', ' + e.lost + ' walked off' : ''}.`, true);
-  if (!e.week) { toast(`${B.dayName(e.day)} done: sold ${e.sold}, took ${money(Math.round(e.take))}. ${B.dayName(S.day)} tomorrow, ${B.WEATHER[S.forecast].name.toLowerCase()}.`); if (B.daysToBills(S) <= 2) { const bill = B.billOf(S) * (S.grace ? 0 : 1) + B.wages(S); if (S.bank + S.pile < bill) nanSay(`${B.STAGES[S.stage].billName} is due in ${B.daysToBills(S)} day${B.daysToBills(S) > 1 ? 's' : ''} and you\u2019re short. Don\u2019t go spending.`, 7); } save(); return; }
+  if (!e.week) { toast(`${B.dayName(e.day)} done: sold ${e.sold}, took ${money(Math.round(e.take))}. ${B.dayName(S.day)} tomorrow, ${B.WEATHER[S.forecast].name.toLowerCase()}.`); if (B.daysToBills(S) <= 2) { const bill = B.billOf(S) * (S.grace ? 0 : 1) + B.wages(S); if (S.bank + B.site(S).pile < bill) nanSay(`${B.STAGES[S.stage].billName} is due in ${B.daysToBills(S)} day${B.daysToBills(S) > 1 ? 's' : ''} and you\u2019re short. Don\u2019t go spending.`, 7); } save(); return; }
   const w = e.week; paused = true; save();
   if (w.lost) diary('Lost ' + w.lost.toLowerCase() + '. Couldn\u2019t pay two weeks running.', false);
   if (w.rival) diary('Crustco: ' + w.rival.t + ' ' + w.rival.fx, false);
@@ -555,10 +557,14 @@ async function endDay(e) {
 function traitChips(w) { return w.traits.map(t => `<span class="tr ${B.TRAITS[t].good ? 'g' : 'b'}" title="${esc(B.TRAITS[t].desc)}">${esc(B.TRAITS[t].name)}</span>`).join(''); }
 async function hireSheet() {
   if (!S.hire) S.hire = B.candidates(S, rnd);
-  const r = await sheet(`<h2>Who do you take on?</h2><p class="small">They fetch ingredients, feed the ovens and fill the shelves. Wages come out every Sunday.</p>
+  const site = S.hireSite != null;
+  const r = await sheet(`<h2>Who do you take on?</h2><p class="small">${site ? `They run ${S.hireSite ? 'the stall' : 'Nan\u2019s barrow'} on their own: buy, bake, serve. They pay for ingredients out of its float and leave the rest of the takings on the pile for you to collect.` : 'They fetch ingredients, feed the ovens and fill the shelves.'} Wages come out every Sunday.</p>
     <div class="list">${S.hire.map(w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small>${w.traits.map(t => esc(B.TRAITS[t].desc)).join(', ')} \u00b7 ${money(w.wage)} a week</small></div><button data-m="hire" data-v="${w.id}">Hire</button></div>`).join('')}</div>`);
   const w = S.hire.find(x => x.id === r.v) || S.hire[0];
-  B.hire(S, w); S.hire = null; diary('Took on ' + w.name + '.', true); toast(w.name + ' starts now.'); save();
+  const z = S.hireSite; B.hire(S, w, z); S.hire = null; S.hireSite = null;
+  if (z != null) { B.setFloat(S, z, B.FLOAT[z]); diary(w.name + ' is running ' + (z ? 'the stall' : 'Nan\u2019s barrow') + '.', true); toast(w.name + ' starts now with a ' + money(B.site(S, z).float) + ' float. Set it in Staff.'); }
+  else { diary('Took on ' + w.name + '.', true); toast(w.name + ' starts now.'); }
+  save();
 }
 function skillsMenu() {
   paused = true;
@@ -569,12 +575,20 @@ function skillsMenu() {
 }
 function staffMenu() {
   paused = true;
-  const cap = B.STAGES[S.stage].staff;
+  const cap = B.STAGES[S.stage].staff, crew = S.staff.filter(w => w.site == null), row = w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small>${money(w.wage)} a week${w.sick ? ' \u00b7 off sick' : ''}</small></div><button class="ghost" data-m="fire" data-v="${w.id}" data-keep="1">Let go</button></div>`;
+  const sites = [0, 1].filter(z => z < S.stage && S.staff.some(w => w.site === z)).map(z => {
+    const T = S.sites[z], steps = B.FLOAT_STEPS[z], i = steps.indexOf(T.target);
+    return `<h3>${z ? 'The stall' : 'Nan\u2019s barrow'}</h3><div class="list">${S.staff.filter(w => w.site === z).map(row).join('')}</div>
+      <div class="it"><div><b>Float ${money(T.float)}</b><small>Topped up to ${money(T.target)} from its takings. The rest waits on its pile for you.</small></div>
+      <span class="fl"><button class="ghost" data-m="fl" data-v="${z}:-1" data-keep="1" ${i <= 0 ? 'disabled' : ''}>\u2212</button> <button data-m="fl" data-v="${z}:1" data-keep="1" ${i >= steps.length - 1 ? 'disabled' : ''}>+</button></span></div>`;
+  }).join('');
   sheet(`<h2>Staff</h2><p class="small">Room for ${cap} here. Hire more from the pads. Wages come out every Sunday. While you\u2019re away they keep trading for up to two days.</p>
-    <div class="list">${S.staff.length ? S.staff.map(w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small>${money(w.wage)} a week${w.sick ? ' \u00b7 off sick' : ''}</small></div><button class="ghost" data-m="fire" data-v="${w.id}" data-keep="1">Let go</button></div>`).join('') : '<p class="small">Nobody yet. It\u2019s just you.</p>'}</div>
-    ${S.built.barrowlad && S.stage >= 1 ? '<p class="small">A lad runs Nan\u2019s barrow: \u00a360 a week.</p>' : ''}${S.built.stalllad && S.stage >= 2 ? '<p class="small">Someone keeps the stall going: \u00a3140 a week.</p>' : ''}
+    <h3>${esc(B.STAGES[S.stage].name)}</h3>
+    <div class="list">${crew.length ? crew.map(row).join('') : '<p class="small">Nobody yet. It\u2019s just you.</p>'}</div>
+    ${sites}
     <button class="big" data-m="close">Done</button>`).then(async r => {
-    if (r.a === 'fire') { const w = S.staff.find(x => x.id === r.v); const q = await sheet(`<h2>Let ${esc(w.name)} go?</h2><p>No pay-off, but the pad to hire again stays built: you won\u2019t get another without paying for it.</p><button class="wide" data-m="no">Keep them</button><button class="wide ghost" data-m="yes">Let them go</button>`); if (q.a === 'yes') { S.staff = S.staff.filter(x => x !== w); diary('Let ' + w.name + ' go.', false); save(); } return staffMenu(); }
+    if (r.a === 'fl') { const [z, d] = r.v.split(':').map(Number), steps = B.FLOAT_STEPS[z], i = Math.max(0, steps.indexOf(S.sites[z].target)); B.setFloat(S, z, steps[Math.max(0, Math.min(steps.length - 1, i + d))]); save(); return staffMenu(); }
+    if (r.a === 'fire') { const w = S.staff.find(x => x.id === r.v); const q = await sheet(`<h2>Let ${esc(w.name)} go?</h2><p>No pay-off, but the pad to hire again stays built: you won\u2019t get another without paying for it.${w.site != null ? ' The float comes back to the bank.' : ''}</p><button class="wide" data-m="no">Keep them</button><button class="wide ghost" data-m="yes">Let them go</button>`); if (q.a === 'yes') { if (w.site != null) B.setFloat(S, w.site, 0); S.staff = S.staff.filter(x => x !== w); diary('Let ' + w.name + ' go.', false); save(); } return staffMenu(); }
     resume();
   });
 }
