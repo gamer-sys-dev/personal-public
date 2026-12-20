@@ -25,6 +25,8 @@ Version 2 (December 2026) was rebuilt from her feedback: move around, look after
 - Age: one month per real day from the born timestamp. Birthday party modal every 12 days. Payday £15 on the first open each day.
 - Go out: pick who comes (a grown-up has to drive). Anyone left behind stays where they are. Children can be left at school and picked up later.
 - Hospital: mum has a new baby there.
+- Shops with a basket (RETAIL in app.js: toys, home shop, supermarket, bargain store, clothes): choose a basket (8) or trolley (30) at the door, tap to pick up, tap in the basket to put back, Pay at the till. Food places (burger, pizza, sweets, café) are tap to buy for everyone there. Every sign can be renamed, and the clothes shop's designer range has its own nameable label (S.signs.brand).
+- Help: the ❓ button and tapping the money explain how to earn, with a Show me mode (tutTick) that highlights each button from the house to a burger shift.
 
 ## Decisions to revisit with her
 
@@ -34,3 +36,4 @@ Version 2 (December 2026) was rebuilt from her feedback: move around, look after
 ## Ideas for later
 
 - Pets, a dad or partner, holidays, more jobs.
+- She'd like to walk, run and jump round a world with a joystick, like a 3D game she plays (21 December 2026). Not started: needs a decision on a 3D engine.

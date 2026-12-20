@@ -11,8 +11,8 @@ const HAIRS = [
 const CLOTHES = ['#ff6f9f', '#ffb3cf', '#f15bb5', '#b68cff', '#7a5cff', '#5b8def', '#6fd3ff', '#3ec4a0', '#7bd389', '#ffd23f',
   '#ff9f43', '#ff5c5c', '#ffffff', '#c9c8d3', '#3b3640', '#2e4a8c', '#8b5e45', '#f6e7c8'];
 const HAIR_STYLES = [['short', 'Short'], ['bob', 'Bob'], ['long', 'Long'], ['ponytail', 'Ponytail'], ['bunches', 'Bunches'], ['curly', 'Curly'], ['bun', 'Bun'], ['spiky', 'Spiky'], ['afro', 'Afro puff']];
-const TOPS = [['tee', 'T-shirt'], ['dress', 'Dress'], ['hoodie', 'Hoodie'], ['jumper', 'Stripy jumper'], ['cardigan', 'Cardigan'], ['sparkle', 'Sparkly top']];
-const BOTTOMS = [['trousers', 'Trousers'], ['skirt', 'Skirt'], ['shorts', 'Shorts'], ['leggings', 'Leggings']];
+const TOPS = [['tee', 'T-shirt'], ['dress', 'Dress'], ['hoodie', 'Hoodie'], ['jumper', 'Stripy jumper'], ['cardigan', 'Cardigan'], ['sparkle', 'Sparkly top'], ['crop', 'Crop top'], ['vest', 'Strappy top'], ['nytee', 'New York top'], ['chunky', 'Chunky jumper'], ['denim', 'Denim jacket']];
+const BOTTOMS = [['trousers', 'Trousers'], ['skirt', 'Skirt'], ['shorts', 'Shorts'], ['leggings', 'Leggings'], ['jeans', 'Jeans'], ['flares', 'Flared jeans'], ['joggers', 'Joggers']];
 const EXTRAS = [['none', 'Nothing'], ['bow', 'Bow'], ['glasses', 'Glasses'], ['cap', 'Cap'], ['headband', 'Headband'], ['crown', 'Crown'], ['flower', 'Flower'], ['earmuffs', 'Earmuffs'], ['santa', 'Santa hat']];
 
 // sizes for each stage (feet on the ground at y = 292)
@@ -73,8 +73,16 @@ function draw(p, opts) {
       o += `<rect x="${f(cx + s * lx - lw / 2)}" y="${f(legTop - 4)}" width="${f(lw)}" height="${f(S.leg - 4)}" rx="${f(lw / 2.4)}" fill="${legCol}" ${line}/>`;
       o += `<path d="M${f(cx + s * lx - lw / 2 - 2)} ${G}Q${f(cx + s * lx - lw / 2 - 2)} ${G - 12} ${f(cx + s * lx)} ${G - 12}Q${f(cx + s * lx + lw / 2 + 6)} ${G - 12} ${f(cx + s * lx + lw / 2 + 6)} ${G}Z" fill="${shoe}" ${line}/>`;
     }
-    if (p.bottomStyle === 'trousers' && p.topStyle !== 'dress') {
+    const bs = p.bottomStyle;
+    if ((bs === 'trousers' || bs === 'jeans' || bs === 'joggers') && p.topStyle !== 'dress') {
       for (const s of [-1, 1]) o += `<rect x="${f(cx + s * lx - lw / 2 - 2)}" y="${f(legTop - 6)}" width="${f(lw + 4)}" height="${f(S.leg - 10)}" rx="6" fill="${bottom}" ${line}/>`;
+      if (bs === 'jeans') for (const s of [-1, 1]) o += `<path d="M${f(cx + s * lx + s * lw * 0.22)} ${f(legTop)}V${f(legTop + S.leg - 18)}" stroke="#ffd27a" stroke-width="1.6" stroke-dasharray="3 3"/>`;
+      if (bs === 'joggers') for (const s of [-1, 1]) o += `<rect x="${f(cx + s * lx - lw / 2 - 2)}" y="${f(legTop + S.leg - 22)}" width="${f(lw + 4)}" height="7" rx="3" fill="${dark(bottom, 0.25)}"/><path d="M${f(cx + s * (lx + lw / 2 + 1))} ${f(legTop)}V${f(legTop + S.leg - 24)}" stroke="#fff" stroke-width="2"/>`;
+    }
+    if (bs === 'flares' && p.topStyle !== 'dress') {
+      // flared jeans: narrow at the knee, wide at the ankle
+      for (const s of [-1, 1]) { const x0 = cx + s * lx, top = legTop - 6, bot = legTop + S.leg - 8, knee = legTop + S.leg * 0.55;
+        o += `<path d="M${f(x0 - lw / 2 - 2)} ${f(top)}L${f(x0 + lw / 2 + 2)} ${f(top)}L${f(x0 + lw / 2 + 1)} ${f(knee)}L${f(x0 + lw / 2 + 9)} ${f(bot)}L${f(x0 - lw / 2 - 9)} ${f(bot)}L${f(x0 - lw / 2 - 1)} ${f(knee)}Z" fill="${bottom}" ${line}/>`; }
     }
     if (p.bottomStyle === 'shorts' && p.topStyle !== 'dress') {
       for (const s of [-1, 1]) o += `<rect x="${f(cx + s * lx - lw / 2 - 3)}" y="${f(legTop - 6)}" width="${f(lw + 6)}" height="${f(S.leg * 0.38)}" rx="6" fill="${bottom}" ${line}/>`;
@@ -87,7 +95,7 @@ function draw(p, opts) {
   // arms (behind the body)
   const armY = bodyTop + 10, armL = Math.max(30, bh * 0.72);
   if (st !== 'baby') for (const s of [-1, 1]) {
-    const sleeve = ts === 'sparkle' ? skin : top;
+    const sleeve = ts === 'sparkle' || ts === 'vest' ? skin : ts === 'nytee' || ts === 'denim' ? (ts === 'denim' ? top : top) : top;
     o += `<path d="M${f(cx + s * bw * 0.42)} ${f(armY)}Q${f(cx + s * (bw * 0.72))} ${f(armY + armL * 0.5)} ${f(cx + s * bw * 0.64)} ${f(armY + armL)}" fill="none" stroke="#3a2442" stroke-width="${f(bw * 0.24 + 2.6)}" stroke-linecap="round"/>`;
     o += `<path d="M${f(cx + s * bw * 0.42)} ${f(armY)}Q${f(cx + s * (bw * 0.72))} ${f(armY + armL * 0.5)} ${f(cx + s * bw * 0.64)} ${f(armY + armL)}" fill="none" stroke="${sleeve}" stroke-width="${f(bw * 0.24)}" stroke-linecap="round"/>`;
     o += `<circle cx="${f(cx + s * bw * 0.64)}" cy="${f(armY + armL + 2)}" r="${f(bw * 0.12)}" fill="${skin}" ${line}/>`;
@@ -104,7 +112,19 @@ function draw(p, opts) {
   } else {
     // skirt under the top
     if (p.bottomStyle === 'skirt' && S.leg) o += `<path d="M${f(bx + 2)} ${f(legTop - 10)}L${f(bx + bw - 2)} ${f(legTop - 10)}L${f(bx + bw + 12)} ${f(legTop + S.leg * 0.35)}Q${f(cx)} ${f(legTop + S.leg * 0.42)} ${f(bx - 12)} ${f(legTop + S.leg * 0.35)}Z" fill="${bottom}" ${line}/>`;
-    o += `<rect x="${f(bx)}" y="${f(bodyTop)}" width="${f(bw)}" height="${f(bh)}" rx="${f(bw * 0.3)}" fill="${top}" ${line}/>`;
+    if (ts === 'crop') {
+      // a crop top: tummy showing above the bottoms
+      o += `<rect x="${f(bx + 2)}" y="${f(bodyTop + bh * 0.4)}" width="${f(bw - 4)}" height="${f(bh * 0.6)}" rx="${f(bw * 0.3)}" fill="${skin}" ${line}/>`;
+      o += `<rect x="${f(bx)}" y="${f(bodyTop)}" width="${f(bw)}" height="${f(bh * 0.62)}" rx="${f(bw * 0.25)}" fill="${top}" ${line}/>`;
+    } else if (ts === 'denim') {
+      // denim jacket open over a white top
+      o += `<rect x="${f(bx)}" y="${f(bodyTop)}" width="${f(bw)}" height="${f(bh)}" rx="${f(bw * 0.3)}" fill="${top}" ${line}/>`;
+      o += `<rect x="${f(cx - bw * 0.16)}" y="${f(bodyTop + 2)}" width="${f(bw * 0.32)}" height="${f(bh - 4)}" fill="#fff" ${line}/>`;
+      o += [-1, 1].map(s => `<path d="M${f(cx + s * bw * 0.16)} ${f(bodyTop + 2)}L${f(cx + s * bw * 0.34)} ${f(bodyTop + 16)}L${f(cx + s * bw * 0.16)} ${f(bodyTop + 22)}" fill="${dark(top, 0.15)}" ${line}/><rect x="${f(cx + s * bw * 0.3 - 6)}" y="${f(bodyTop + bh * 0.42)}" width="12" height="9" rx="2" fill="none" stroke="${dark(top, 0.35)}" stroke-width="1.6"/>`).join('');
+    } else o += `<rect x="${f(bx)}" y="${f(bodyTop)}" width="${f(bw)}" height="${f(bh)}" rx="${f(bw * 0.3)}" fill="${top}" ${line}/>`;
+    if (ts === 'vest') o += `<path d="M${f(bx + 4)} ${f(bodyTop + 2)}Q${f(cx)} ${f(bodyTop + 16)} ${f(bx + bw - 4)} ${f(bodyTop + 2)}" fill="${skin}" ${line}/>`;
+    if (ts === 'nytee') o += `<text x="${cx}" y="${f(bodyTop + bh * 0.58)}" font-family="system-ui,sans-serif" font-weight="900" font-size="${f(bw * 0.36)}" text-anchor="middle" fill="#fff" stroke="#3a2442" stroke-width="1">NY</text>`;
+    if (ts === 'chunky') for (let x = bx + 10; x < bx + bw - 6; x += 12) o += `<path d="M${f(x)} ${f(bodyTop + 8)}q4 6 0 12q-4 6 0 12q4 6 0 12" fill="none" stroke="${dark(top, 0.2)}" stroke-width="2.4"/>`;
     if (ts === 'jumper') for (let y = bodyTop + 16; y < bodyTop + bh - 8; y += 16) o += `<rect x="${f(bx + 2)}" y="${f(y)}" width="${f(bw - 4)}" height="6" fill="#fff" opacity=".75"/>`;
     if (ts === 'hoodie') o += `<path d="M${f(cx - bw * 0.25)} ${f(bodyTop + bh * 0.55)}h${f(bw * 0.5)}v${f(bh * 0.25)}h${f(-bw * 0.5)}Z" fill="${dark(top, 0.15)}" ${line}/><path d="M${f(cx - 6)} ${f(bodyTop + 2)}l0 14M${f(cx + 6)} ${f(bodyTop + 2)}l0 14" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`;
     if (ts === 'cardigan') o += `<path d="M${cx} ${f(bodyTop + 2)}L${cx} ${f(bodyTop + bh - 2)}" stroke="#3a2442" stroke-width="2.4"/>` + [0.3, 0.55, 0.8].map(t => `<circle cx="${cx + 7}" cy="${f(bodyTop + bh * t)}" r="3" fill="#fff" stroke="#3a2442" stroke-width="1.5"/>`).join('');

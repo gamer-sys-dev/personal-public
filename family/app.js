@@ -40,7 +40,9 @@ function ageText(p) {
   return Math.floor(m / 12) + ' years old';
 }
 const money = n => '\u00a3' + n;
-const signName = id => (S.signs[id] || '').trim() || D.PLACES.find(q => q.id === id).name;
+const BRAND = { id: 'brand', name: 'Designer', icon: '\u2728' };
+const placeOf = id => id === 'brand' ? BRAND : D.PLACES.find(q => q.id === id);
+const signName = id => (S.signs[id] || '').trim() || placeOf(id).name;
 const night = () => { const h = new Date().getHours(); return h >= 19 || h < 7; };
 
 // ---------- sound ----------
@@ -188,6 +190,7 @@ function houseScreen() {
         <button class="btn" data-act="drive">\ud83d\ude97 <span>Go out</span></button>
         <button class="btn" data-act="bag">\ud83c\udf92 <span>Bag</span>${S.bag.length ? `<i class="dot">${S.bag.length}</i>` : ''}</button>
         <button class="btn" data-act="family">\ud83d\udc6a <span>Family</span></button>
+        <button class="btn round" data-act="help" aria-label="Help">\u2753</button>
         <button class="btn round" data-act="settings" aria-label="Settings">\u2699\ufe0f</button>
       </div>
     </header>
@@ -628,8 +631,8 @@ function settingsMenu() {
   });
 }
 async function renameSign(id) {
-  const q = D.PLACES.find(x => x.id === id);
-  const r = await modal(`<h2>${q.icon} Name this place</h2><p>Write whatever you want on the sign.</p><div class="row"><input type="text" class="field" maxlength="24" value="${esc(signName(id))}"></div><div class="row"><button class="btn" data-m="reset">Back to "${esc(q.name)}"</button><button class="btn pink" data-m="ok">Save</button></div>`);
+  const q = placeOf(id);
+  const r = await modal(`<h2>${q.icon} ${id === 'brand' ? 'Name the designer' : 'Name this place'}</h2><p>Write whatever you want on the sign.</p><div class="row"><input type="text" class="field" maxlength="24" value="${esc(signName(id))}"></div><div class="row"><button class="btn" data-m="reset">Back to "${esc(q.name)}"</button><button class="btn pink" data-m="ok">Save</button></div>`);
   if (r.a === 'ok') S.signs[id] = r.text; else if (r.a === 'reset') delete S.signs[id];
   save();
 }
@@ -924,19 +927,23 @@ const PLACE_INFO = {
   pool: { bg: ['#d6f3ff', '#2a7fbf'], hi: 'Splash about. Comes out clean too!' },
   school: { bg: ['#ffe8cc', '#f2a65a'], hi: 'Children from 4 to 17 can stay here while you go somewhere else. Come back to pick them up.' },
   hospital: { bg: ['#f4f6fb', '#d93025'], hi: 'Have a new baby here.' },
+  bargain: { bg: ['#fff3b0', '#e0392b'], hi: 'Everything cheap! Food, bits for the house, squishies and slime.' },
+  pizza: { bg: ['#ffe0d6', '#2e7d32'], hi: 'Pizza for everyone here.' },
+  sweets: { bg: ['#ffe3f1', '#c56cf0'], hi: 'Sweets for everyone here. Makes them happy!' },
+  cafe: { bg: ['#f6e3c8', '#8a5a3b'], hi: 'Hot chocolate and cake for everyone here.' },
 };
+let cart = null;   // the basket survives trying clothes on
 function placeScreen() {
   const id = view.id, q = D.PLACES.find(x => x.id === id), info = PLACE_INFO[id];
+  if (!view.carrier && cart && cart.id === id) { view.carrier = cart.carrier; view.basket = cart.basket; }
+  view.basket = view.basket || [];
+  cart = view.carrier ? { id, carrier: view.carrier, basket: view.basket } : null;
   const here = S.people.filter(p => p.at === id);
   let body = '';
-  if (D.SHOPS[id]) {
-    const per = id === 'burger' ? Math.max(1, here.length) : 1;
-    body = `<div class="shopgrid">${D.SHOPS[id].map(it => `<button class="item" data-act="buy" data-v="${it.id}">${art(it.art)}<b>${esc(it.name)}</b>${it.desc ? `<small>${esc(it.desc)}</small>` : ''}<em>${money(it.price * (id === 'burger' ? per : 1))}${id === 'burger' && per > 1 ? ` <small>(${per} \u00d7 ${money(it.price)})</small>` : ''}</em></button>`).join('')}</div>`;
-  }
-  if (id === 'clothes') {
-    const m = here.find(p => !isBaby(p)) || mum();
-    body = `<div class="shopgrid">${D.CLOTHES.map(c => { const own = S.owned.includes(c.id); const look = Object.assign({}, m, c.kind === 'topStyle' ? { topStyle: c.id } : c.kind === 'bottomStyle' ? { bottomStyle: c.id, topStyle: 'tee' } : { extra: c.id }); return `<button class="item${own ? ' owned' : ''}" data-act="buyc" data-v="${c.id}"><span class="mini big">${draw(look, 'happy')}</span><b>${esc(c.name)}</b><em>${own ? '\u2714 In the wardrobe' : money(c.price)}</em></button>`; }).join('')}</div>
-      <div class="row">${here.filter(p => !isBaby(p) || true).map(p => `<button class="btn" data-act="tryon" data-v="${p.id}">\ud83d\udc57 Dress ${esc(p.name)}</button>`).join('')}</div>`;
+  const per = Math.max(1, here.length);
+  if (RETAIL.includes(id)) body = retailBody(id, here);
+  else if (D.SHOPS[id]) {
+    body = `<div class="shopgrid">${D.SHOPS[id].map(it => `<button class="item" data-act="buy" data-v="${it.id}">${art(it.art)}<b>${esc(it.name)}</b>${it.desc ? `<small>${esc(it.desc)}</small>` : ''}<em>${money(it.price * per)}${per > 1 ? ` <small>(${per} \u00d7 ${money(it.price)})</small>` : ''}</em></button>`).join('')}</div>`;
   }
   const acts = [];
   if (id === 'burger' || id === 'super') acts.push(`<button class="btn pink big" data-act="work" data-v="${id}">\ud83d\udcbc Work a shift</button>`);
@@ -951,7 +958,110 @@ function placeScreen() {
     ${acts.length ? `<div class="row">${acts.join('')}</div>` : ''}
     ${body}
     <div class="row"><button class="btn big" data-act="leave">\ud83d\ude97 Back to the car</button></div>
+    ${RETAIL.includes(id) && view.carrier ? basketBar() : ''}
   </div>`;
+}
+// ---------- shops you walk round with a basket ----------
+const RETAIL = ['toys', 'homeshop', 'super', 'bargain', 'clothes'];
+const CAP = { basket: 8, trolley: 30 };
+const lookFor = (c, m) => Object.assign({}, m, c.kind === 'topStyle' ? { topStyle: c.id } : c.kind === 'bottomStyle' ? { bottomStyle: c.id, topStyle: c.id === 'flares' || c.id === 'jeans' ? 'crop' : 'tee' } : { extra: c.id });
+function shopItem(id, v) { return id === 'clothes' ? D.CLOTHES.find(c => c.id === v) : D.SHOPS[id].find(x => x.id === v); }
+function itemArt(id, it, m) { return id === 'clothes' ? `<span class="mini big">${draw(lookFor(it, m), 'happy')}</span>` : art(it.art); }
+function retailBody(id, here) {
+  if (!view.carrier) return `<div class="carrier"><p>Grab something to carry your shopping</p><div class="row">
+    <button class="btn big" data-act="carrier" data-v="basket">\ud83e\uddfa Basket<small>holds ${CAP.basket}</small></button>
+    <button class="btn big pink" data-act="carrier" data-v="trolley">\ud83d\uded2 Trolley<small>holds ${CAP.trolley}</small></button></div></div>`;
+  const m = here.find(p => !isBaby(p)) || mum();
+  const card = it => { const own = id === 'clothes' && S.owned.includes(it.id), inB = view.basket.filter(x => x === it.id).length;
+    return `<button class="item${own ? ' owned' : ''}" data-act="add" data-v="${it.id}">${itemArt(id, it, m)}<b>${esc(it.name)}</b>${it.desc ? `<small>${esc(it.desc)}</small>` : ''}<em>${own ? '\u2714 In the wardrobe' : money(it.price)}</em>${inB ? `<i>\u00d7${inB}</i>` : ''}</button>`; };
+  if (id === 'clothes') {
+    const plain = D.CLOTHES.filter(c => !c.designer), des = D.CLOTHES.filter(c => c.designer);
+    return `<div class="shopgrid">${plain.map(card).join('')}</div>
+      <h3 class="range">\u2728 ${esc(signName('brand'))} range <button class="btn round sm" data-act="sign" data-v="brand" aria-label="Name the designer">\u270f\ufe0f</button></h3>
+      <div class="shopgrid">${des.map(card).join('')}</div>
+      <div class="row">${here.map(p => `<button class="btn" data-act="tryon" data-v="${p.id}">\ud83d\udc57 Dress ${esc(p.name)}</button>`).join('')}</div>`;
+  }
+  return `<div class="shopgrid">${D.SHOPS[id].map(card).join('')}</div>`;
+}
+function basketBar() {
+  const id = view.id, items = view.basket.map(v => shopItem(id, v)), tot = items.reduce((a, it) => a + it.price, 0);
+  const m = S.people.find(p => p.at === id && !isBaby(p)) || mum();
+  return `<div class="basket ${view.carrier}"><span class="bk">${view.carrier === 'trolley' ? '\ud83d\uded2' : '\ud83e\uddfa'}<small>${items.length}/${CAP[view.carrier]}</small></span>
+    <div class="bitems">${items.length ? items.map((it, i) => `<button class="bi" data-act="unadd" data-v="${i}" aria-label="Put back">${itemArt(id, it, m)}</button>`).join('') : '<small>Tap things to pick them up</small>'}</div>
+    <button class="btn pink pay" data-act="pay" ${items.length ? '' : 'disabled'}>Pay ${money(tot)}</button></div>`;
+}
+function addToBasket(v) {
+  const id = view.id, it = shopItem(id, v);
+  if (id === 'clothes' && S.owned.includes(v)) { toast('Already in the wardrobe. Tap Dress to try it on.'); return; }
+  if (id === 'clothes' && view.basket.includes(v)) { toast('That\u2019s already in your ' + view.carrier); return; }
+  if (view.basket.length >= CAP[view.carrier]) { sfx.no(); toast(view.carrier === 'basket' ? 'Your basket is full! Pay, or get a trolley next time.' : 'Your trolley is full!'); return; }
+  view.basket.push(v); sfx.pop(); keepScroll(render);
+}
+function payBasket() {
+  const id = view.id, items = view.basket.map(v => shopItem(id, v)), tot = items.reduce((a, it) => a + it.price, 0);
+  if (S.money < tot) { sfx.no(); return poorModal(tot - S.money); }
+  S.money -= tot; sfx.coin();
+  const here = S.people.filter(p => p.at === id);
+  for (const it of items) {
+    if (id === 'clothes') S.owned.push(it.id);
+    else if (it.stock) S[it.stock[0]] += it.stock[1];
+    else if (it.treat) here.forEach(p => p.needs.fun = Math.min(100, p.needs.fun + 30));
+    else S.bag.push(it.id);
+  }
+  const toBag = items.filter(it => id !== 'clothes' && !it.stock && !it.treat).length;
+  view.basket = []; save(); confetti();
+  toast(id === 'clothes' ? 'All in the wardrobe! \ud83d\udc57' : toBag ? 'Paid! The toys and things are in your bag \ud83c\udf92' : 'Paid! It\u2019s all at home in the cupboard \ud83c\udfe0');
+  keepScroll(render);
+}
+function keepScroll(fn) { const y = app.scrollTop, wy = scrollY; fn(); app.scrollTop = y; scrollTo(0, wy); }
+// ---------- help and the show-me tutorial ----------
+function helpMenu() {
+  modal(`<h2>\u2753 How to play</h2>
+    <div class="help">
+      <p><b>\ud83d\udc5b Money:</b> drive to the Burger Place or the Supermarket and tap <b>Work a shift</b>. You also get \u00a315 every day you play.</p>
+      <p><b>\ud83d\udeb6 Moving:</b> tap someone, then tap a room and they walk there. Or tap a button like Bath or Bed.</p>
+      <p><b>\ud83d\uded2 Shopping:</b> grab a basket or trolley at the door, tap things to pick them up, then <b>Pay</b>. Toys go in your \ud83c\udf92 bag. Tap the bag at home to put them in a room.</p>
+      <p><b>\u270f\ufe0f Names:</b> tap the pencil in any shop to write your own name on the sign.</p>
+      <p><b>\ud83c\udf82 Growing up:</b> children grow a month every day.</p>
+    </div>
+    <div class="row"><button class="btn" data-m="close">Close</button><button class="btn pink big" data-m="show">Show me how to earn money</button></div>`).then(r => { if (r.a === 'show') startTut(); });
+}
+function moneyHelp() {
+  modal(`<h2>\ud83d\udcbc Earning money</h2><p>Grown-ups can work a shift at the <b>${esc(signName('burger'))}</b> (\u00a33 a burger) or the <b>${esc(signName('super'))}</b> tills (50p a thing). You also get \u00a315 every day.</p>
+    <div class="row"><button class="btn" data-m="close">OK</button><button class="btn pink big" data-m="show">Show me</button></div>`).then(r => { if (r.a === 'show') startTut(); });
+}
+let tut = false, tutEl = null;
+function startTut() {
+  tut = true;
+  if (view.name !== 'house' && view.name !== 'town' && view.name !== 'place') go({ name: 'house' });
+  if (!tutEl) { tutEl = document.createElement('div'); tutEl.className = 'coach'; document.body.appendChild(tutEl); }
+  tutTick();
+}
+function endTut(msg) { tut = false; document.querySelectorAll('.tutpulse').forEach(e => e.classList.remove('tutpulse')); if (tutEl) tutEl.hidden = true; if (msg) toast(msg); }
+function tutTick() {
+  if (!tut) return;
+  document.querySelectorAll('.tutpulse').forEach(e => e.classList.remove('tutpulse'));
+  let sel = null, text = '';
+  const modalOpen = document.querySelector('.modal');
+  if (view.name === 'house') {
+    if (modalOpen && modalOpen.querySelector('[data-m=go]')) { sel = '.modal [data-m=go]'; text = 'Make sure a grown-up is coming, then tap Let\u2019s go!'; }
+    else if (!modalOpen) { sel = '[data-act=drive]'; text = 'Tap Go out to get in the car'; }
+  } else if (view.name === 'town') {
+    const g = document.querySelector('.goin');
+    if (g && !g.hidden && g.dataset.v === 'burger') { sel = '.goin'; text = 'Tap to go in'; }
+    else { sel = '[data-act=dest][data-v=burger]'; text = 'Tap the ' + signName('burger') + ' and the car drives there'; }
+  } else if (view.name === 'place') {
+    if (modalOpen && modalOpen.querySelector('[data-m=go]')) { sel = '.modal [data-m=go]'; text = 'Tap Let\u2019s go!'; }
+    else if (view.id === 'burger') { sel = '[data-act=work]'; text = 'Tap Work a shift'; if (tut === 'done') return endTut('That\u2019s how you earn money! Work as many shifts as you like \ud83d\udcb7'); }
+    else { sel = '[data-act=leave]'; text = 'Go back to the car, then drive to the ' + signName('burger'); }
+  } else if (view.name === 'job') { text = 'Tap the bits in order, bottom bun first. Every burger is \u00a33!'; tut = 'done'; }
+  if (sel) { const el = document.querySelector(sel); if (el) { el.classList.add('tutpulse'); if (!el._tutSeen) { el._tutSeen = 1; el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } } }
+  tutEl.hidden = !text; tutEl.textContent = text;
+}
+setInterval(tutTick, 400);
+function poorModal(short) {
+  modal(`<h2>\ud83d\udc5b Not enough money</h2><p>You need ${money(Math.ceil(short))} more. Take something out of your ${view.carrier || 'basket'}, or go and earn some.</p>
+    <div class="row"><button class="btn" data-m="close">OK</button><button class="btn pink" data-m="how">How do I earn money?</button></div>`).then(r => { if (r.a === 'how') moneyHelp(); });
 }
 function sceneSvg(id) {
   const L = 'stroke="#3a2442" stroke-width="3"';
@@ -964,6 +1074,10 @@ function sceneSvg(id) {
     park: `<rect width="800" height="300" fill="#bfe8ff"/><rect y="200" width="800" height="100" fill="#7bd389"/><path d="M80 200 L120 60 L160 200 M120 60 H260 M220 60 L260 200 L300 60" stroke="#ff5c5c" stroke-width="8" fill="none"/><path d="M150 60 V150 M190 60 V150" stroke="#3a2442" stroke-width="3"/><rect x="140" y="148" width="60" height="10" fill="#ffd23f"/><path d="M450 200 L540 80 L560 80 L560 200" stroke="#2f80ed" stroke-width="10" fill="none"/><path d="M540 80 L640 200" stroke="#ffd23f" stroke-width="18"/><ellipse cx="700" cy="250" rx="80" ry="24" fill="#6fb6ff"/><text x="690" y="255" font-size="26">\ud83e\udd86</text>`,
     pool: `<rect width="800" height="300" fill="#e8f7ff"/><rect y="160" width="800" height="140" fill="#4fc3f7"/>${[0, 1, 2, 3, 4].map(i => `<path d="M0 ${180 + i * 24} q50 -12 100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0" stroke="#fff" stroke-width="3" fill="none" opacity=".6"/>`).join('')}<path d="M620 160 Q700 40 760 20" stroke="#ff8fc1" stroke-width="20" fill="none"/>`,
     school: `<rect width="800" height="300" fill="#ffe8cc"/><rect x="200" y="40" width="400" height="160" fill="#3c6b4a" stroke="#a06a42" stroke-width="12"/><text x="400" y="110" font-size="40" text-anchor="middle" fill="#fff" font-weight="800">A B C  1 2 3</text><text x="400" y="160" font-size="30" text-anchor="middle" fill="#fff">\u2b50 \ud83c\udf08 \u2b50</text>`,
+    bargain: `<rect width="800" height="300" fill="#fff3b0"/><rect y="22" width="800" height="50" fill="#e0392b"/><text x="400" y="58" font-size="30" text-anchor="middle" font-weight="900" fill="#ffd23f">EVERYTHING CHEAP!</text>${[0, 1, 2, 3, 4].map(i => `<rect x="${20 + i * 156}" y="80" width="140" height="160" fill="#fff" ${L}/>${[0, 1].map(j => `<g transform="translate(${30 + i * 156},${90 + j * 72}) scale(.6)">${D.ART[['squishdonut', 'gooeyslime', 'cushion', 'candle', 'plant', 'pickmix', 'ball', 'kite', 'bubbles', 'lights'][(i * 2 + j) % 10]]()}</g><g transform="translate(${90 + i * 156},${90 + j * 72}) scale(.6)">${D.ART[['ball', 'candle', 'squishdonut', 'cushion', 'pickmix'][(i + j) % 5]]()}</g>`).join('')}`).join('')}`,
+    pizza: `<rect width="800" height="300" fill="#ffe0d6"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => [0, 1, 2].map(j => `<rect x="${i * 100 + (j % 2) * 50}" y="${j * 50}" width="50" height="50" fill="${(i + j) % 2 ? '#fff' : '#ff5c5c'}" opacity=".5"/>`).join('')).join('')}<rect x="300" y="40" width="200" height="120" rx="60" fill="#a0622d" ${L}/><path d="M330 150 Q400 70 470 150 Z" fill="#ff9f43"/>${[120, 640].map(x => `<g transform="translate(${x},150) scale(1.1)">${D.ART.pizza()}</g>`).join('')}<rect y="250" width="800" height="50" fill="#c98a55"/>`,
+    sweets: `<rect width="800" height="300" fill="#ffe3f1"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${30 + i * 108}" y="60" width="80" height="120" rx="14" fill="#fff" opacity=".9" ${L}/><rect x="${30 + i * 108}" y="50" width="80" height="18" rx="6" fill="#c56cf0" ${L}/>${[0, 1, 2, 3, 4, 5].map(k => `<circle cx="${45 + i * 108 + (k % 3) * 25}" cy="${100 + Math.floor(k / 3) * 40}" r="10" fill="${['#ff5c5c', '#ffd23f', '#7bd389', '#6fd3ff', '#b68cff', '#ff8fc1'][(k + i) % 6]}"/>`).join('')}`).join('')}<g transform="translate(360,180) scale(1.1)">${D.ART.candyfloss()}</g>`,
+    cafe: `<rect width="800" height="300" fill="#f6e3c8"/><rect x="40" y="30" width="300" height="130" rx="10" fill="#3c2a20" ${L}/><text x="190" y="80" font-size="30" text-anchor="middle" fill="#fff" font-weight="800">Hot chocolate</text><text x="190" y="125" font-size="26" text-anchor="middle" fill="#ffd1e3">Cake \u2665 Cupcakes</text>${['cupcake', 'cakeslice', 'hotchoc'].map((a, i) => `<g transform="translate(${430 + i * 120},90)">${D.ART[a]()}</g>`).join('')}<rect y="210" width="800" height="90" fill="#a0622d"/>`,
     hospital: `<rect width="800" height="300" fill="#f4f6fb"/><rect x="340" y="30" width="120" height="120" rx="20" fill="#fff" ${L}/><rect x="385" y="45" width="30" height="90" fill="#d93025"/><rect x="355" y="75" width="90" height="30" fill="#d93025"/><rect x="60" y="150" width="180" height="60" rx="10" fill="#d6ebff" ${L}/><rect x="560" y="150" width="180" height="60" rx="10" fill="#ffe3ef" ${L}/>`,
   }[id] || '';
   return `<svg viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice" class="pbg">${back}</svg>`;
@@ -971,19 +1085,13 @@ function sceneSvg(id) {
 async function buy(itemId) {
   const id = view.id, it = D.SHOPS[id].find(x => x.id === itemId);
   const here = S.people.filter(p => p.at === id);
-  const cost = it.price * (id === 'burger' ? Math.max(1, here.length) : 1);
-  if (S.money < cost) { sfx.no(); toast('Not enough money! Work a shift at the burger place or the supermarket \ud83d\udcbc'); return; }
+  const cost = it.price * Math.max(1, here.length);
+  if (S.money < cost) { sfx.no(); poorModal(cost - S.money); return; }
   S.money -= cost; sfx.coin();
-  if (id === 'toys' || id === 'homeshop') { S.bag.push(it.id); toast(it.name + ' is in your bag \ud83c\udf92'); }
-  else if (id === 'super') {
-    if (it.stock) { S[it.stock[0]] += it.stock[1]; toast('Bought: ' + it.name + ' \ud83d\uded2'); }
-    if (it.treat) { here.forEach(p => p.needs.fun = Math.min(100, p.needs.fun + 30)); hopHere('\ud83c\udf67'); toast('Ice lollies for everyone!'); }
-  } else if (id === 'burger') {
-    here.forEach(p => { p.needs.food = Math.min(100, p.needs.food + 100 * it.meal); if (it.fun) p.needs.fun = Math.min(100, p.needs.fun + 25); });
-    hopHere('\ud83d\ude0b');
-    if (it.toy) { const kids = here.filter(p => !p.mum); const n = Math.max(1, kids.length); for (let i = 0; i < n; i++) S.bag.push(pick(D.MEAL_TOYS)); toast('Yum! And ' + (n > 1 ? n + ' toys' : 'a toy') + ' in your bag \ud83c\udf81'); }
-    else toast('Yum! \ud83c\udf54');
-  }
+  here.forEach(p => { p.needs.food = Math.min(100, p.needs.food + 100 * (it.meal || 0)); if (it.fun) p.needs.fun = Math.min(100, p.needs.fun + 25); });
+  hopHere('\ud83d\ude0b');
+  if (it.toy) { const kids = here.filter(p => !p.mum); const n = Math.max(1, kids.length); for (let i = 0; i < n; i++) S.bag.push(pick(D.MEAL_TOYS)); toast('Yum! And ' + (n > 1 ? n + ' toys' : 'a toy') + ' in your bag \ud83c\udf81'); }
+  else toast('Yum! ' + (it.art === 'pizza' || it.art === 'pizzaslice' ? '\ud83c\udf55' : '\ud83d\ude0b'));
   save(); const m = app.querySelector('.money'); if (m) m.textContent = money(S.money);
 }
 function hopHere(e) {
@@ -1064,6 +1172,7 @@ function tillJob() {
 }
 
 // ---------- taps on buttons ----------
+app.addEventListener('click', e => { if (e.target.closest('.hud .money') && view.name !== 'job') moneyHelp(); });
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
@@ -1091,6 +1200,12 @@ app.addEventListener('click', async e => {
     case 'dest': { if (!town) return; const q = D.PLACES.find(x => x.id === b.dataset.v); town.path = roadPath(town.car, q.park); sfx.tap(); break; }
     case 'goin': arrive(b.dataset.v); break;
     case 'buy': buy(b.dataset.v); break;
+    case 'carrier': view.carrier = b.dataset.v; view.basket = []; sfx.tap(); render(); break;
+    case 'add': addToBasket(b.dataset.v); break;
+    case 'unadd': view.basket.splice(+b.dataset.v, 1); sfx.tap(); keepScroll(render); break;
+    case 'pay': payBasket(); break;
+    case 'howmoney': moneyHelp(); break;
+    case 'help': helpMenu(); break;
     case 'buyc': {
       const c = D.CLOTHES.find(x => x.id === b.dataset.v);
       if (S.owned.includes(c.id)) { toast('Already in the wardrobe. Tap Dress to try it on.'); return; }
@@ -1109,6 +1224,12 @@ app.addEventListener('click', async e => {
     case 'sign': await renameSign(b.dataset.v); render(); break;
     case 'leave': {
       const id = view.id, here = S.people.filter(p => p.at === id);
+      if (view.basket && view.basket.length) {
+        const r = await modal(`<h2>You haven\u2019t paid!</h2><p>There\u2019s still shopping in your ${view.carrier}.</p><div class="row"><button class="btn" data-m="back">Put it all back</button><button class="btn pink" data-m="pay">Pay for it</button></div>`);
+        if (r.a === 'pay') { payBasket(); return; }
+        view.basket = [];
+      }
+      cart = null;
       if (!here.some(grown)) {
         toast('Only children are here. They\u2019ll wait for a grown-up to come.');
       }

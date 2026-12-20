@@ -212,3 +212,27 @@ body.placing .hwrap { box-shadow: inset 0 0 0 5px var(--pink); }
 @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 @media (prefers-reduced-motion: reduce) { .pp .need, .pulse { animation: none; } }
 .hop { animation: hop .6s; }
+
+/* ---------- basket shopping ---------- */
+.carrier { background: #fff; border-radius: 20px; padding: 12px; margin: 10px 0; text-align: center; box-shadow: 0 3px 0 rgba(120, 60, 110, .2); }
+.carrier p { margin: 0 0 6px; font-weight: 800; }
+.carrier .btn small { display: block; font-size: .75rem; opacity: .8; }
+.ps { padding-bottom: 110px; }
+.basket { position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 22px; padding: 8px 10px; box-shadow: 0 6px 24px rgba(58, 36, 66, .3); border: 3px solid #3a2442; }
+.basket .bk { font-size: 2rem; line-height: 1; display: flex; flex-direction: column; align-items: center; }
+.basket .bk small { font-size: .7rem; font-weight: 900; }
+.basket .bitems { flex: 1; display: flex; gap: 4px; overflow-x: auto; min-height: 52px; align-items: center; }
+.basket .bitems small { color: var(--soft); font-weight: 700; }
+.basket .bi { flex: none; width: 50px; height: 52px; border: 0; background: #fff4f8; border-radius: 12px; padding: 2px; animation: pop .3s; }
+.basket .bi .art, .basket .bi .mini { width: 46px; height: 46px; display: block; }
+.basket .bi .mini svg { width: 100%; height: 100%; }
+.basket .pay { white-space: nowrap; }
+.basket .pay:disabled { opacity: .5; }
+.range { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 16px 0 4px; }
+.btn.round.sm { width: 36px; height: 36px; font-size: 1rem; }
+/* ---------- help and the show-me tutorial ---------- */
+.help p { text-align: left; margin: 8px 0; }
+.coach { position: fixed; left: 50%; top: max(70px, calc(env(safe-area-inset-top) + 64px)); transform: translateX(-50%); z-index: 60; background: #3a2442; color: #fff; font-weight: 900; padding: 10px 16px; border-radius: 18px; max-width: 86vw; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); pointer-events: none; }
+.tutpulse { position: relative; z-index: 55; animation: tutp 1s infinite !important; outline: 4px solid #ffd23f; outline-offset: 3px; }
+@keyframes tutp { 50% { outline-color: #ff4f8b; transform: scale(1.06); } }
+.hud .money { cursor: pointer; }
