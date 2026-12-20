@@ -323,7 +323,7 @@ class Run {
     if (won) { this.coins += (25 + 9 * this.stage + this.count() * 0.4) * this.coinMult; this.speed2 = this.speedMult(); this.coins *= this.speed2; }
     return this.payout();
   }
-  payout() { return Math.round(this.state === 'won' ? this.coins : this.coins * 0.6); }
+  payout() { return Math.round(this.state === 'won' ? this.coins : this.coins * ML.H.KEEP); }
 }
 ML.Run = Run;
 
@@ -342,6 +342,12 @@ ML.H = {
   BOOST_D: 240,                 // where the front boost stands
   CHAMP_D: 360,                 // where the champion's plinth stands
   CHAMP_AT: 150,                // where the champion holds the horde
+  CC: 170, CG: 2.6,             // champion's least cost (x health scale) and growth
+  CT: 14,                       // or this many seconds of your fire when you start on him, if more
+  BOSS_T: 12,                   // seconds of your full fire the warlord soaks, at least
+  GIANT_T: 4,                   // and the mid-night giant
+  RALLY: 6,                     // seconds between the warlord's guard calls
+  KEEP: 0.4,                    // coins kept from a lost night
   BC: 14, BG: 1.45,             // first boost's cost (x health scale) and how fast they climb
 };
 // columns across the road, -1 (left edge) to 1 (right edge)
@@ -358,7 +364,7 @@ ML.HFOES = {
   shield: { hp: 3, pow: 1.5, spd: 0.8, coin: 0.8 },
   brute:  { hp: 6, pow: 4, spd: 0.75, coin: 1.6 },
   giant:  { hp: 60, pow: 25, spd: 0.5, coin: 12 },   // mid boss
-  boss:   { hp: 220, pow: 80, spd: 0.42, coin: 40 },
+  boss:   { hp: 500, pow: 80, spd: 0.42, coin: 60 },  // the warlord: walks through the champion, rallies guards, enrages
 };
 ML.HBOOSTS = {
   levy:    { name: 'Reinforcements', desc: 'fresh archers join the line', w: 4 },
@@ -426,7 +432,7 @@ class Hold {
   // what the next boost costs in damage: each one costs more
   boostCost(i) { return ML.H.BC * this.hp * Math.pow(ML.H.BG, i) * this.cheap; }
   makeBoost() { const id = this.queue[this.nb % this.queue.length], c = this.boostCost(this.nb); return { id, hp: c, max: c, flash: 0 }; }
-  champCost(i) { return 80 * this.hp * Math.pow(2.2, i) * this.cheap; }
+  champCost(i) { return ML.H.CC * this.hp * Math.pow(ML.H.CG, i) * this.cheap; }
   makePlinth() { const c = this.champCost(this.nc); return { hp: c, max: c, flash: 0 }; }
   // the champion takes after your best rank and gets stronger with each one summoned
   champStats() {
@@ -438,8 +444,10 @@ class Hold {
     const f = ML.HFOES[e.kind], big = e.kind === 'boss' || e.kind === 'giant';
     for (let i = 0; i < e.n; i++) {
       const a = i * 2.4, rr = Math.sqrt(i) * 0.07;
-      const hp = f.hp * this.hp * (e.kind === 'boss' ? 1 + 0.06 * this.night : 1);
-      this.obj.push({ o: 'foe', kind: e.kind, big, x: Math.max(0.12, Math.min(0.9, e.x + Math.cos(a) * rr)), d: ML.H.FAR + Math.sin(a) * rr * 260 + (big ? 60 : 0), hp, max: hp, pow: f.pow * this.hp, spd: ML.H.SPD * f.spd, coin: f.coin * (1 + 0.15 * this.night), hw: big ? (e.kind === 'boss' ? 0.32 : 0.22) : 0.06 });
+      let hp = f.hp * this.hp * (e.kind === 'boss' ? 1 + 0.1 * this.night : 1);
+      // the warlord sizes up your line: he always takes a long stretch of your full fire to bring down
+      if (big) hp = Math.max(hp, this.power() * ML.H.FIRE * this.rate * this.bigMult * (1 + 0.6 * (this.ups.ballista || 0)) * (e.kind === 'boss' ? ML.H.BOSS_T : ML.H.GIANT_T));
+      this.obj.push({ o: 'foe', kind: e.kind, big, x: Math.max(0.12, Math.min(0.9, e.x + Math.cos(a) * rr)), d: (e.at || ML.H.FAR) + Math.sin(a) * rr * 260 + (big ? 60 : 0), hp, max: hp, pow: f.pow * this.hp, spd: ML.H.SPD * f.spd, coin: f.coin * (1 + 0.15 * this.night), hw: big ? (e.kind === 'boss' ? 0.32 : 0.22) : 0.06, boss: e.kind === 'boss', rally: 4 });
       if (e.kind === 'boss') this.log.push({ k: 'boss' });
     }
   }
@@ -486,13 +494,21 @@ class Hold {
     for (const o of this.obj) {
       if (o.dead) continue;
       const near = o.d < 450 ? this.slow : 1;
-      if (o.d > wall) { o.d = Math.max(wall, o.d - o.spd * near * dt); if (o.d <= wall) fight.push(o); }
+      if (o.boss) {
+        const sp = o.hp < o.max * 0.4 ? 1.7 : 1;
+        if (sp > 1 && !o.mad) { o.mad = 1; this.log.push({ k: 'enrage' }); }
+        o.d -= o.spd * sp * near * dt;
+        if (ch && !ch.walk && Math.abs(o.d - ch.d) < 40) { ch.hp -= o.pow * 1.5 * dt; ch.flash = 1; this.hitFoe(o, ch.dps * dt * 0.5 / this.bigMult); if (ch.hp <= 0) { this.log.push({ k: 'champdown', c: ch }); this.champ = null; } }
+        // the warlord calls up guards around him
+        if ((o.rally -= dt) <= 0) { o.rally = ML.H.RALLY; const n = this.night; this.spawn({ kind: n >= 8 ? 'brute' : 'shield', n: 2 + Math.floor(n / 5), x: o.x, at: Math.max(60, o.d - 30) }); this.log.push({ k: 'rally' }); }
+      }
+      else if (o.d > wall) { o.d = Math.max(wall, o.d - o.spd * near * dt); if (o.d <= wall) fight.push(o); }
       else if (ch && !ch.walk && o.d >= ch.d - 10) fight.push(o);
       else o.d -= o.spd * near * dt;
       if (o.flash) o.flash = Math.max(0, o.flash - dt * 6);
     }
     // the champion and the front of the horde trade blows
-    if (ch && !ch.walk && fight.length) {
+    if (this.champ && !ch.walk && fight.length) {
       fight.sort((a, b) => a.d - b.d);
       const hit = fight.slice(0, 3);
       for (const o of hit) this.hitFoe(o, ch.dps * dt / hit.length / (o.big ? this.bigMult : 1));
@@ -500,6 +516,9 @@ class Hold {
       ch.flash = 1;
       if (ch.hp <= 0) { this.log.push({ k: 'champdown', c: ch }); this.champ = null; }
     }
+    // the champion's price is set by your firepower until you start on him, then it is locked
+    const pl = this.plinth;
+    if (!this.champ && pl.hp >= pl.max) { const c = Math.max(this.champCost(this.nc), this.power() * ML.H.FIRE * this.rate * ML.H.CT * Math.pow(ML.H.CG, this.nc) * this.cheap); pl.hp = pl.max = c; }
     // shoot: everything goes into the column you stand in
     const P = this.power() * ML.H.FIRE * this.rate * dt;
     this.aim = [];
@@ -523,6 +542,7 @@ class Hold {
     for (const o of this.obj) {
       if (o.dead || o.d > 0) continue;
       o.dead = true;
+      if (o.boss) { this.state = 'lost'; this.log.push({ k: 'lost', why: 'boss' }); return; }
       const before = this.count(), l = this.lose(o.hp / o.max * o.pow);
       if (this.heal) this.army.r[0] += Math.round(l.men * this.heal);
       this.log.push({ k: 'breach', o, n: before - this.count() });
@@ -531,13 +551,15 @@ class Hold {
     if (this.obj.length > 200) this.obj = this.obj.filter(o => !o.dead);
     this.peak = Math.max(this.peak, this.count());
     if (this.pi >= this.plan.length && !this.obj.some(o => !o.dead)) {
-      this.state = 'won'; this.coins += (25 + 9 * this.night + Math.min(this.count(), 40 + 15 * this.night) * 0.4) * this.coinMult; this.log.push({ k: 'won' });
+      this.state = 'won'; this.coins += (25 + 9 * this.night + Math.min(this.count(), 40 + 15 * this.night) * 0.4) * this.coinMult; this.coins *= 1 + ML.streakBonus(this.save); this.log.push({ k: 'won' });
     }
   }
-  payout() { return Math.round(this.state === 'won' ? this.coins : this.coins * 0.6); }
+  payout() { return Math.round(this.state === 'won' ? this.coins : this.coins * ML.H.KEEP); }
 }
 ['count', 'ranked', 'power', 'powerOf', 'lose', 'wipe'].forEach(k => Hold.prototype[k] = Run.prototype[k]);
 ML.Hold = Hold;
+// every night held in a row adds 10% to the night's coins, up to double
+ML.streakBonus = save => Math.min(1, 0.1 * (save.holdStreak || 0));
 ML.holdOpen = save => save.best >= ML.HOLD_AT;
 // the first night you play starts you part way in, so a built-up camp isn't wasted on easy nights
 ML.holdStart = save => Math.max(1, Math.round(save.best * 0.75));
@@ -546,7 +568,11 @@ ML.holdStart = save => Math.max(1, Math.round(save.best * 0.75));
 ML.bank = (save, run) => {
   const c = run.payout();
   save.coins += c; save.runs++;
-  if (run.mode === 'hold') { if (run.state === 'won') save.hold = (save.hold || 1) + 1; return c; }
+  if (run.mode === 'hold') {
+    if (run.state === 'won') { save.hold = (save.hold || 1) + 1; save.holdStreak = (save.holdStreak || 0) + 1; }
+    else { save.holdStreak = 0; save.hold = Math.max(1, (save.hold || 1) - 1); }   // the line falls back a night
+    return c;
+  }
   if (run.state === 'won') { save.wins++; save.stage++; save.best = Math.max(save.best, save.stage); }
   return c;
 };

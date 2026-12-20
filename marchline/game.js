@@ -962,15 +962,19 @@ function handleHoldLog() {
       view.from = view.shown; view.to = h.count(); view.tw = 0; view.twT = 0.4;
     } else if (l.k === 'champ') {
       const q = P(ML.HCOL.champ.x * RW, 60, ML.H.CHAMP_D); burst(q.x, q.y, 70, '#d6d2c8', 340, 1.1); burst(q.x, q.y, 40, GOLD, 260, 1); shake = 12; buzz([30, 40, 90]);
-      view.banner = { s: 'THE CHAMPION WAKES', sub: 'He holds the horde back while he stands', c: '#ffe08a', t: 0 };
+      view.banner = { s: 'THE CHAMPION WAKES', sub: 'He holds the horde while he stands. Not the warlord.', c: '#ffe08a', t: 0 };
     } else if (l.k === 'champdown') {
       const c = l.c, q = P(c.x * RW, 40, c.d); burst(q.x, q.y, 40, '#5aa9ff', 260, 0.9); shake = 10; buzz(80);
       ghosts.push({ x: c.x * RW, wz: c.d, team: BLUE, kind: 'man', sc: 4.2, rank: h.top, t: 0, dir: -1 });
       view.banner = { s: 'The champion falls', c: '#bfe0ff', t: 0 };
     } else if (l.k === 'boss') {
-      view.banner = { s: 'THE WARLORD COMES', sub: 'Everything you have, now', c: '#ff8a7a', t: 0 }; shake = 10; buzz([60, 40, 60]);
+      view.banner = { s: 'THE WARLORD COMES', sub: 'If he reaches the line, the night is lost', c: '#ff8a7a', t: 0 }; shake = 10; buzz([60, 40, 60]);
+    } else if (l.k === 'rally') {
+      view.banner = { s: 'He calls his guard', c: '#ffb3a6', t: 0 }; shake = Math.max(shake, 5);
+    } else if (l.k === 'enrage') {
+      view.banner = { s: 'THE WARLORD RAGES', sub: 'He charges', c: '#ff5a44', t: 0 }; shake = 14; buzz([80, 40, 80]);
     } else if (l.k === 'won') { view.endT = 0.01; buzz([40, 60, 80]); }
-    else if (l.k === 'lost') { view.from = view.shown; view.to = 0; view.tw = 0; view.twT = 0.6; view.endT = 0.01; buzz(120); }
+    else if (l.k === 'lost') { if (l.why) view.why = l.why; view.from = view.shown; view.to = 0; view.tw = 0; view.twT = 0.6; view.endT = 0.01; buzz(120); }
   }
   h.log.length = 0;
 }
@@ -985,7 +989,8 @@ function endRun() {
   if (run.mode === 'hold') {
     sheet(`
     <h2 class="${won ? 'win' : 'lose'}">${won ? 'Night ' + run.night + ' held' : 'The line broke'}</h2>
-    <p class="sub">${won ? 'The warlord is down. Night ' + save.hold + ' will be worse.' : view.why === 'quit' ? 'You pulled back.' : 'They reached the line.'}${won ? '' : ' Coins kept: 60%.'}</p>
+    <p class="sub">${won ? 'The warlord is down. Night ' + save.hold + ' will be worse.' : (view.why === 'quit' ? 'You pulled back.' : view.why === 'boss' ? 'The warlord reached the line.' : 'They reached the line.') + ' The line falls back to night ' + save.hold + '. Coins kept: ' + Math.round(ML.H.KEEP * 100) + '%.'}</p>
+    <p class="sub">${won ? (save.holdStreak > 1 ? save.holdStreak + ' nights held in a row. Next night pays +' + Math.round(ML.streakBonus(save) * 100) + '%.' : 'Hold the next one too and the coins start to climb.') : 'Your streak is gone.'}</p>
     <div class="stats">
       <div><b>${run.peak}</b><span>Most archers</span></div>
       <div><b>${won ? run.count() : 0}</b><span>Still standing</span></div>
@@ -1228,7 +1233,7 @@ function campUI() {
     </div>
     <div class="foot">
       <button class="march" data-a="orders"><small>March on</small>Fort ${save.stage}</button>
-      ${ML.holdOpen(save) ? `<button class="march hold" data-a="hold"><small>Hold the line</small>Night ${save.seen.hold ? save.hold : ML.holdStart(save)}</button>` : `<button class="march hold" disabled><small>Hold the line</small>\ud83d\udd12 Fort ${ML.HOLD_AT}</button>`}
+      ${ML.holdOpen(save) ? `<button class="march hold" data-a="hold"><small>Hold the line${save.holdStreak ? ' \u00b7 ' + save.holdStreak + ' in a row' : ''}</small>Night ${save.seen.hold ? save.hold : ML.holdStart(save)}</button>` : `<button class="march hold" disabled><small>Hold the line</small>\ud83d\udd12 Fort ${ML.HOLD_AT}</button>`}
     </div>`;
   if (!save.seen.intro) help();
 }
@@ -1237,8 +1242,9 @@ function holdHelp() {
     <h2>Hold the line</h2>
     <p>The road is split in two. On the right, the horde marches at you. On the left, nothing moves: a queue of <b>boosts</b> and a stone <b>champion</b>.</p>
     <p><b>Tap a column</b> to move your archers there. Every arrow goes into that column. Shoot a boost down to win it (reinforcements, fire arrows, a second volley, promotions, a ballista). Each one costs more than the last, and you can see the next two coming.</p>
-    <p>Break the champion free and he strides out to hold the horde back while he stands. He's dear, and every arrow on the left is one not in the horde.</p>
-    <p>The warlord comes last. Anything that reaches your line cuts archers down. Your buildings and ranks count here too.</p>
+    <p>Break the champion free and he strides out to hold the horde back while he stands. His price is set by how strong your line is when you start on him, so he's cheapest early, when every arrow is also needed for boosts.</p>
+    <p>A giant comes halfway and the <b>warlord</b> comes last. Both are sized to your line. The warlord walks straight through the champion, calls up guards and charges when he's hurt. <b>If he reaches your line, the night is lost.</b></p>
+    <p>Lose a night and the line falls back one night and you keep ${Math.round(ML.H.KEEP * 100)}% of the coins. Every night held in a row adds 10% to the coins, up to double.</p>
     <button class="big" data-a="holdgo">To the line</button>`);
 }
 function help() {
@@ -1327,7 +1333,7 @@ ui.addEventListener('click', ev => {
   }
   else if (a === 'orders') ordersSheet();
   else if (a === 'hold') {
-    if (!save.seen.holdHelp2) { save.seen.holdHelp2 = 1; store(); holdHelp(); } else startHold();
+    if (!save.seen.holdHelp3) { save.seen.holdHelp3 = 1; store(); holdHelp(); } else startHold();
   }
   else if (a === 'holdgo') { closeSheet(); startHold(); }
   else if (a === 'go') { closeSheet(); startRun(b.dataset.o); }
