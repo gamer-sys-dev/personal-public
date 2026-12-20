@@ -1,91 +1,47 @@
-// My Family: be a mum, have as many children as you like and look after them until they are 100.
-// Everything is saved on this device only (localStorage). Nothing is sent anywhere.
+// My Family: a five storey house, a car, a town, shops and jobs. Everything is saved on this device only.
 (function () {
 'use strict';
-const P = window.People, R = window.Rooms;
-const KEY = 'fam.v1';
+const P = window.People, D = window.Data, H = window.House;
+const KEY = 'fam.v2', OLD = 'fam.v1';
+const DAY = 86400000;
 const app = document.getElementById('app');
 
-// ---------- words ----------
 const GIRLS = ['Lily', 'Ava', 'Isla', 'Olivia', 'Amelia', 'Mia', 'Ruby', 'Grace', 'Freya', 'Willow', 'Poppy', 'Daisy', 'Rosie', 'Evie', 'Luna', 'Sienna', 'Esme', 'Maya', 'Phoebe', 'Harper', 'Aria', 'Bella', 'Chloe', 'Holly', 'Matilda', 'Ivy', 'Nova', 'Elsie', 'Thea', 'Hallie'];
 const BOYS = ['Oliver', 'Noah', 'Leo', 'Arthur', 'Theo', 'Jack', 'Harry', 'Finley', 'Archie', 'Freddie', 'Alfie', 'Max', 'Oscar', 'Charlie', 'George', 'Teddy', 'Louie', 'Reggie', 'Jude', 'Albie', 'Ezra', 'Rory', 'Sonny', 'Elliot', 'Milo', 'Arlo', 'Ronnie', 'Hugo', 'Kai', 'Otis'];
-const NEEDS = [['food', '🍽️', 'Hungry'], ['sleep', '😴', 'Sleepy'], ['fun', '🎈', 'Bored'], ['clean', '🫧', 'Needs a wash'], ['love', '💗', 'Wants a cuddle']];
-const DECAY = { food: 7, sleep: 4, fun: 6, clean: 4, love: 4 };
+const NEEDS = [['food', '\ud83c\udf7d\ufe0f', 'Hungry', '#ff9f43'], ['sleep', '\ud83d\ude34', 'Sleepy', '#7a5cff'], ['clean', '\ud83e\udee7', 'Needs a bath', '#6fb6ff'], ['fun', '\ud83c\udf88', 'Bored', '#ff5c8a'], ['love', '\ud83d\udc97', 'Wants a cuddle', '#f15bb5']];
+const DECAY = { food: 10, sleep: 6, clean: 6, fun: 8, love: 6 };     // per real hour
 
-const BABY = ['baby'], TOT = ['toddler'], KID = ['child'], TEEN = ['teen'], ADULT = ['adult'], OLD = ['elder', 'forever'];
-const ALL = [...BABY, ...TOT, ...KID, ...TEEN, ...ADULT, ...OLD];
-const A = (id, room, emoji, label, who, fx, say, extra) => Object.assign({ id, room, emoji, label, who, fx, say }, extra || {});
-const ACTIONS = [
-  A('bottle', 'kitchen', '🍼', 'Bottle', BABY, { food: 60, love: 10 }, ['Glug glug!', 'Mmm milk']),
-  A('mash', 'kitchen', '🍌', 'Mashed banana', [...BABY, ...TOT], { food: 45, fun: 5 }, ['Nom nom!', 'More please!']),
-  A('pancakes', 'kitchen', '🥞', 'Pancakes', [...TOT, ...KID, ...TEEN, ...ADULT, ...OLD], { food: 50, fun: 10 }, ['Pancakes!', 'Extra syrup please']),
-  A('pizza', 'kitchen', '🍕', 'Pizza', [...TOT, ...KID, ...TEEN, ...ADULT, ...OLD], { food: 55, fun: 10 }, ['Pizza party!', 'Best. Dinner. Ever.']),
-  A('fruit', 'kitchen', '🍓', 'Fruit salad', [...TOT, ...KID, ...TEEN, ...ADULT, ...OLD], { food: 40, clean: 5 }, ['Juicy!', 'So fresh']),
-  A('roast', 'kitchen', '🍗', 'Roast dinner', [...KID, ...TEEN, ...ADULT, ...OLD], { food: 70, love: 10 }, ['Yorkshire puddings!', 'Proper Sunday dinner']),
-  A('bake', 'kitchen', '🧁', 'Bake cupcakes', [...KID, ...TEEN, ...ADULT, ...OLD], { fun: 35, food: 15 }, ['We made cupcakes!', 'Sprinkles everywhere']),
-  A('tea', 'kitchen', '☕', 'Cup of tea', [...ADULT, ...OLD], { food: 15, fun: 15, love: 5 }, ['Lovely cuppa', 'Just what I needed']),
-  A('nappy', 'bathroom', '🧷', 'Change nappy', [...BABY, ...TOT], { clean: 60 }, ['All fresh!', 'Phew!']),
-  A('bath', 'bathroom', '🛁', 'Bubble bath', [...BABY, ...TOT, ...KID, ...TEEN, ...ADULT, ...OLD], { clean: 100, fun: 15 }, ['Splish splash!', 'Bubbles!']),
-  A('shower', 'bathroom', '🚿', 'Shower', [...TEEN, ...ADULT, ...OLD], { clean: 100 }, ['Squeaky clean', 'Singing in the shower']),
-  A('teeth', 'bathroom', '🪥', 'Brush teeth', [...TOT, ...KID, ...TEEN, ...ADULT, ...OLD], { clean: 20 }, ['Sparkly teeth!', 'Minty fresh']),
-  A('pamper', 'bathroom', '💅', 'Pamper session', [...KID, ...TEEN, ...ADULT, ...OLD], { clean: 20, fun: 30 }, ['Face mask time!', 'Nails done 💅']),
-  A('hairdo', 'bathroom', '💇', 'New hairdo', [...TOT, ...KID, ...TEEN, ...ADULT, ...OLD], { fun: 15, love: 10 }, ['Love it!', 'So stylish'], { hair: true }),
-  A('nap', 'bedroom', '😴', 'Nap', ALL, { sleep: 60 }, ['Zzz...', 'Sweet dreams'], { hours: 2 }),
-  A('lullaby', 'bedroom', '🎵', 'Lullaby', [...BABY, ...TOT], { sleep: 35, love: 25 }, ['La la la', 'So sleepy...']),
-  A('story', 'bedroom', '📖', 'Bedtime story', [...TOT, ...KID], { love: 30, fun: 15 }, ['Once upon a time...', 'One more chapter!']),
-  A('phone', 'bedroom', '📱', 'Chat to friends', [...TEEN, ...ADULT], { fun: 35 }, ['OMG!', 'Group chat is busy']),
-  A('homework', 'bedroom', '✏️', 'Homework', [...KID, ...TEEN], { fun: 5 }, ['Gold star ⭐', 'All done!']),
-  A('read', 'bedroom', '📚', 'Read a book', [...KID, ...TEEN, ...ADULT, ...OLD], { fun: 25, sleep: 5 }, ['Just one more page', 'Best book ever']),
-  A('cuddle', 'living', '🤗', 'Cuddle', ALL, { love: 45 }, ['Aww!', 'Love you!']),
-  A('toys', 'living', '🧸', 'Play with toys', [...BABY, ...TOT, ...KID], { fun: 40 }, ['Wheee!', 'Again! Again!']),
-  A('tickle', 'living', '😂', 'Tickles', [...BABY, ...TOT, ...KID], { fun: 30, love: 15 }, ['Hee hee!', 'Stop it! (don\'t stop)']),
-  A('game', 'living', '🎲', 'Board game', [...KID, ...TEEN, ...ADULT, ...OLD], { fun: 30, love: 10 }, ['I won!', 'Best of three?']),
-  A('dance', 'living', '💃', 'Dance party', [...TOT, ...KID, ...TEEN, ...ADULT, ...OLD], { fun: 40, sleep: -5 }, ['Dance off!', 'Turn it up!']),
-  A('film', 'living', '🍿', 'Film night', [...KID, ...TEEN, ...ADULT, ...OLD], { fun: 30, love: 10 }, ['Popcorn!', 'Best film ever']),
-  A('knit', 'living', '🧶', 'Knitting', OLD, { fun: 30 }, ['A scarf for you!', 'Knit one, purl one']),
-  A('pram', 'garden', '🚼', 'Pram walk', BABY, { fun: 30, sleep: 15 }, ['Fresh air!', 'Ooh, a bird']),
-  A('swing', 'garden', '🛝', 'Swings', [...TOT, ...KID, ...TEEN], { fun: 40 }, ['Higher!', 'Wheee!']),
-  A('tramp', 'garden', '🤸', 'Trampoline', [...KID, ...TEEN, ...ADULT], { fun: 45, clean: -10 }, ['Boing boing!', 'Watch this!']),
-  A('football', 'garden', '⚽', 'Football', [...KID, ...TEEN, ...ADULT], { fun: 40, clean: -15 }, ['GOAL!', 'Back of the net!']),
-  A('picnic', 'garden', '🧺', 'Picnic', ALL, { food: 35, fun: 25 }, ['Sandwiches!', 'Lovely day for it']),
-  A('flowers', 'garden', '🌻', 'Gardening', [...ADULT, ...OLD], { fun: 30, clean: -5 }, ['Look at my roses', 'Green fingers']),
-  A('snowman', 'garden', '⛄', 'Build a snowman', [...TOT, ...KID, ...TEEN, ...ADULT, ...OLD], { fun: 45, clean: -10 }, ['Carrot nose!', 'Snowball fight!'], { winter: true })
-];
-
-// ---------- data ----------
-function fresh() { return { v: 1, day: 1, hour: 7, speed: 2, sound: true, room: 'living', sel: null, people: [] }; }
+// ---------- saving ----------
+function fresh() {
+  return { v: 2, money: 30, people: [], food: 8, milk: 8, snack: 0, bubbles: 2, cake: 0, bag: [], placed: [], owned: D.STARTER.slice(), walls: {}, signs: {}, lastPay: '', lastSeen: Date.now(), lastAge: 0, carColour: '#ff4f8b', sound: true, zoom: 0, sel: null, uid: 1 };
+}
 function load() {
   try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.people)) return Object.assign(fresh(), d); } catch (e) {}
   return fresh();
 }
 let S = load();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save on this device'); } }
+function save() { try { S.lastSeen = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save on this device'); } }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const mum = () => S.people.find(p => p.mum);
 const byId = id => S.people.find(p => p.id === id);
-const stage = p => P.stageOf(p.age, p.mum);
-const she = p => p.boy ? 'he' : 'she', her = p => p.boy ? 'his' : 'her';
-function ord(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
-function gen(p) { let g = 0, q = p; while (q && !q.mum && g < 9) { q = byId(q.parent); g++; } return g; }
-function relation(p) {
-  if (p.mum) return 'You';
-  const g = gen(p), kid = p.boy ? 'son' : 'daughter', gk = p.boy ? 'grandson' : 'granddaughter';
-  return g <= 1 ? 'Your ' + kid : g === 2 ? 'Your ' + gk : 'Your great-' + 'great-'.repeat(g - 3) + gk;
+const mum = () => S.people.find(p => p.mum);
+const months = p => p.mum ? 360 : Math.max(0, Math.floor((Date.now() - p.born) / DAY));
+const years = p => p.mum ? 30 : months(p) / 12;
+const stage = p => P.stageOf(years(p), p.mum);
+const isBaby = p => !p.mum && months(p) < 12;
+const grown = p => p.mum || years(p) >= 18;
+function ageText(p) {
+  if (p.mum) return 'Mum';
+  const m = months(p);
+  if (m < 1) return 'newborn';
+  if (m < 24) return m + (m === 1 ? ' month' : ' months') + ' old';
+  return Math.floor(m / 12) + ' years old';
 }
-function mood(p) {
-  if (p.mum) return 'happy';
-  const n = p.needs, min = Math.min(...Object.values(n)), avg = Object.values(n).reduce((a, b) => a + b, 0) / 5;
-  if (n.sleep < 20) return 'sleepy';
-  if (min < 20) return 'grumpy';
-  return avg < 55 ? 'ok' : 'happy';
-}
-function story(p, t) { p.story = p.story || []; p.story.push({ d: S.day, t }); }
-function hourLabel(h) { const hh = ((h + 11) % 12) + 1; return hh + (h < 12 || h === 24 ? 'am' : 'pm'); }
-const night = () => S.hour >= 19;
-const isWinter = () => [11, 0, 1].includes(new Date().getMonth());
+const money = n => '\u00a3' + n;
+const signName = id => (S.signs[id] || '').trim() || D.PLACES.find(q => q.id === id).name;
+const night = () => { const h = new Date().getHours(); return h >= 19 || h < 7; };
 
 // ---------- sound ----------
 let ac = null;
@@ -100,11 +56,18 @@ function tone(a, b, d, type, v, delay) {
     o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.05);
   } catch (e) {}
 }
-const sfx = { tap: () => tone(700, 900, 0.06, 'sine', 0.07), pop: () => tone(500, 900, 0.12, 'sine', 0.15), chime: () => [660, 880, 1046, 1320].forEach((n, i) => tone(n, n, 0.3, 'triangle', 0.12, i * 0.1)), night: () => [520, 440, 392].forEach((n, i) => tone(n, n, 0.4, 'sine', 0.1, i * 0.2)) };
+const sfx = {
+  tap: () => tone(700, 900, 0.06, 'sine', 0.07), pop: () => tone(500, 900, 0.12, 'sine', 0.15),
+  chime: () => [660, 880, 1046, 1320].forEach((n, i) => tone(n, n, 0.3, 'triangle', 0.12, i * 0.1)),
+  ding: () => [988, 784].forEach((n, i) => tone(n, n, 0.35, 'sine', 0.12, i * 0.18)),
+  coin: () => [988, 1318].forEach((n, i) => tone(n, n, 0.12, 'square', 0.05, i * 0.07)),
+  beep: () => tone(1400, 1400, 0.08, 'square', 0.05), no: () => tone(300, 200, 0.2, 'sawtooth', 0.05),
+  honk: () => [0, 0.2].forEach(d => tone(420, 400, 0.15, 'square', 0.06, d)),
+};
 
 // ---------- little helpers ----------
 let toastT;
-function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2800); }
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const cols = ['#ff6f9f', '#ffd54f', '#6fd3a8', '#6fb6ff', '#b68cff', '#ff9a5c'];
@@ -115,317 +78,1070 @@ function confetti() {
     document.body.appendChild(d); setTimeout(() => d.remove(), 3800);
   }
 }
-// modal returns a promise of the button pressed
+// a popup; resolves with the button pressed
 function modal(html, cls) {
+  closeModal();
   return new Promise(res => {
     const m = document.createElement('div'); m.className = 'modal' + (cls ? ' ' + cls : '');
     m.innerHTML = `<div class="box">${html}</div>`;
     m.addEventListener('click', e => {
+      if (e.target === m) { m.remove(); res({ a: 'close' }); return; }
       const b = e.target.closest('[data-m]'); if (!b) return;
-      sfx.tap(); const inp = m.querySelector('input');
-      if (b.dataset.m === 'rname' && inp) { inp.value = pick(b.dataset.boy === '1' ? BOYS : GIRLS); return; }
-      m.remove(); res({ a: b.dataset.m, v: inp ? inp.value.trim() : '' });
+      sfx.tap();
+      if (b.dataset.keep) { res({ a: b.dataset.m, v: b.dataset.v, el: b, m }); return; }
+      const inp = m.querySelector('input[type=text]');
+      m.remove(); res({ a: b.dataset.m, v: b.dataset.v, text: inp ? inp.value.trim() : '' });
     });
     document.body.appendChild(m);
-    const inp = m.querySelector('input'); if (inp) setTimeout(() => inp.focus(), 50);
+    m._res = res;
   });
 }
-function cake(n) {
-  const c = Math.min(n, 10);
-  let candles = '';
+function closeModal() { document.querySelectorAll('.modal').forEach(m => { if (m._res) m._res({ a: 'close' }); m.remove(); }); }
+function draw(p, mood) { return P.draw(Object.assign({ stage: stage(p), age: years(p) }, p), { mood: mood || moodOf(p) }); }
+function moodOf(p) {
+  const n = p.needs, vals = Object.values(n), min = Math.min(...vals), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  if (n.sleep < 20) return 'sleepy';
+  if (min < 20) return 'grumpy';
+  return avg < 55 ? 'ok' : 'happy';
+}
+function cakeSvg(n) {
+  const c = Math.min(n, 10); let candles = '';
   for (let i = 0; i < c; i++) { const x = 60 + (i + 0.5) * (80 / c); candles += `<rect x="${x - 3}" y="34" width="6" height="22" rx="2" fill="${['#ff6f9f', '#6fb6ff', '#ffd23f', '#7bd389'][i % 4]}" stroke="#3a2442" stroke-width="1.5"/><path d="M${x} 22q5 6 0 12q-5 -6 0 -12z" fill="#ffb300"/>`; }
   return `<svg viewBox="0 0 200 150" class="cake"><rect x="40" y="56" width="120" height="70" rx="10" fill="#ffc6d9" stroke="#3a2442" stroke-width="3"/><path d="M40 76q15 14 30 0t30 0t30 0t30 0" fill="#fff" stroke="#3a2442" stroke-width="3"/><rect x="30" y="122" width="140" height="10" rx="5" fill="#fff" stroke="#3a2442" stroke-width="3"/>${candles}</svg>`;
 }
+const art = (id, c) => `<svg viewBox="0 0 100 100" class="art">${D.ART[id](c)}</svg>`;
 
-// ---------- milestones ----------
-const MS = {
-  1: { t: p => `${p.name} said ${her(p)} first word!`, q: 'What was it?', c: ['Mama!', 'Biscuit!', 'No!', 'Wow!', 'Teddy!'], s: (p, c) => `Said ${her(p)} first word: "${c.replace('!', '')}".` },
-  2: { t: p => `${p.name} took ${her(p)} first steps! Wobble, wobble...`, q: 'What is ' + 'their favourite toy?', c: ['Teddy bear 🧸', 'Toy bunny 🐰', 'Dinosaur 🦖', 'Dolly 🪆', 'Ball ⚽'], s: (p, c) => `Took ${her(p)} first steps. Favourite toy: ${c}.` },
-  4: { t: p => `It's ${p.name}'s first day at school!`, q: 'Which school bag?', c: ['Unicorn bag 🦄', 'Space bag 🚀', 'Rainbow bag 🌈', 'Football bag ⚽', 'Glitter bag ✨'], s: (p, c) => `Started school with a ${c.toLowerCase()}.` },
-  6: { t: p => `${p.name} has made a best friend!`, q: 'What is the best friend called?', input: true, s: (p, c) => `Made a best friend called ${c}.` },
-  8: { t: p => `${p.name} wants to start a hobby.`, q: 'Which one?', c: ['Dancing 💃', 'Football ⚽', 'Art 🎨', 'Music 🎸', 'Gymnastics 🤸', 'Swimming 🏊', 'Baking 🧁', 'Horse riding 🐴'], s: (p, c) => `Started ${c.toLowerCase()}.`, set: 'hobby' },
-  11: { t: p => `${p.name} is starting big school!`, q: 'How do they feel?', c: ['So excited! 🤩', 'A bit nervous 😬', 'Too cool to care 😎'], s: (p, c) => `Started secondary school feeling ${c.toLowerCase()}.` },
-  13: { t: p => `${p.name} is a teenager and has a new style.`, q: 'What style?', c: ['Sporty 🏃', 'Girly 🎀', 'Arty 🎨', 'Cosy 🧸', 'Glam ✨', 'Gamer 🎮'], s: (p, c) => `Became a teenager with a ${c.toLowerCase()} style.` },
-  16: { t: p => `${p.name} got ${her(p)} exam results. Amazing grades!`, q: 'Favourite subject?', c: ['English 📚', 'Maths ➗', 'Science 🔬', 'Art 🎨', 'Drama 🎭', 'PE 🏅', 'History 🏰'], s: (p, c) => `Got great exam results. Best subject: ${c}.` },
-  18: { t: p => `${p.name} is 18! What next?`, q: 'Choose:', c: ['University 🎓', 'An apprenticeship 🛠️', 'Travel the world ✈️', 'Start a business 💼'], s: (p, c) => `At 18 chose: ${c.toLowerCase()}.` },
-  20: { t: p => `${p.name} is ready for a job.`, q: 'What job?', c: ['Vet 🐶', 'Teacher 🍎', 'Singer 🎤', 'Doctor 🩺', 'Chef 👩‍🍳', 'Fashion designer 👗', 'Footballer ⚽', 'Astronaut 🚀', 'Hairdresser 💇', 'Author ✍️', 'Nurse 💉', 'Police officer 🚓', 'Scientist 🔬', 'Makeup artist 💄'], s: (p, c) => `Became a ${c.toLowerCase()}.`, set: 'job' },
-  25: { t: p => `${p.name} has met someone special 💕`, q: 'What happens?', c: ['Get married 💍', 'Stay happily single 😊', 'Get a puppy instead 🐶'], s: (p, c) => c.startsWith('Get married') ? `Got married to ${p.partner}. What a wedding! 💍` : c.startsWith('Stay') ? 'Decided to stay happily single.' : 'Got a puppy instead. Best decision ever. 🐶', partner: true },
-  30: { t: p => `Would ${p.name} like a baby?`, q: 'A baby would make you a grandma!', c: ['Yes please! 👶', 'Not right now'], s: (p, c) => c.startsWith('Yes') ? '' : 'Decided not to have a baby just yet.', baby: true },
-  40: { t: p => `${p.name} is going on a big holiday.`, q: 'Where to?', c: ['Disney World 🏰', 'Paris 🗼', 'A beach in Spain 🏖️', 'Safari in Africa 🦒', 'Snowy Lapland ❄️', 'Australia 🦘'], s: (p, c) => `Went on a dream holiday to ${c}.` },
-  45: { t: p => `${p.name} would like another baby!`, q: 'Another grandchild?', c: ['Yes please! 👶', 'No, the family is perfect'], s: () => '', baby: true },
-  65: { t: p => `${p.name} is retiring! Time for a party.`, q: 'What will they do with all that free time?', c: ['Travel 🧳', 'Gardening 🌻', 'Knitting 🧶', 'Learn to surf 🏄', 'Babysit grandchildren 🧸'], s: (p, c) => `Retired and took up ${c.toLowerCase()}.` },
-  80: { t: p => `${p.name} is 80 and still full of beans.`, q: 'Birthday treat?', c: ['Skydive 🪂', 'Afternoon tea 🫖', 'Bingo night 🎱', 'A cruise 🛳️'], s: (p, c) => `Celebrated turning 80 with a ${c.toLowerCase()}.` },
-  100: { t: p => `${p.name} is 100! A card arrives from the King 👑`, q: `${'They'} will stay in the family forever.`, c: ['Hip hip hooray! 🎉'], s: p => 'Turned 100 and got a card from the King. Staying in the family forever! 💛' }
-};
-
-// ---------- screens ----------
-let view = { name: 'house' };
-const pendingBabies = [];
-function nextBaby() { const id = pendingBabies.shift(); if (id && byId(id)) { go({ name: 'newbaby', parent: id }); return true; } return false; }
-function go(v) { view = v; render(); }
-function render() {
-  if (!mum()) return makeMum();
-  if (view.name === 'wardrobe') return wardrobe();
-  if (view.name === 'newbaby') return newBaby();
-  if (view.name === 'settings') return settings();
-  return house();
+// ---------- time passing: needs, growing up, payday ----------
+function decay(hours) {
+  for (const p of S.people) {
+    const r = rt[p.id];
+    for (const k in DECAY) {
+      if (k === 'sleep' && r && r.pose === 'lie') continue;
+      p.needs[k] = Math.max(5, p.needs[k] - DECAY[k] * hours);
+    }
+  }
+}
+function catchUp() {
+  const now = Date.now(), gone = Math.min(12, Math.max(0, (now - (S.lastSeen || now)) / 3600000));
+  if (gone > 0.01) decay(gone);
+  const today = new Date().toDateString();
+  const msgs = [];
+  if (S.lastPay !== today && mum()) {
+    const first = !S.lastPay;
+    S.lastPay = today;
+    if (!first) { S.money += 15; msgs.push('Payday! You got \u00a315 \ud83d\udcb7'); }
+  }
+  // a month older for every day that has passed
+  const dayNo = Math.floor(now / DAY);
+  if (S.lastAge && dayNo > S.lastAge && S.people.some(p => !p.mum)) msgs.push('Everyone is ' + (dayNo - S.lastAge > 1 ? (dayNo - S.lastAge) + ' months' : 'a month') + ' older today!');
+  S.lastAge = dayNo;
+  save();
+  return msgs;
+}
+async function birthdays() {
+  for (const p of S.people) {
+    if (p.mum) continue;
+    const y = Math.floor(years(p));
+    if (p.bday === undefined) p.bday = y;
+    if (y > p.bday) {
+      p.bday = y; save();
+      confetti(); sfx.chime();
+      const was = stage(p);
+      await modal(`<h2>Happy birthday, ${esc(p.name)}!</h2>${cakeSvg(y)}<div class="bdp">${draw(p, 'happy')}</div><p>${esc(p.name)} is ${y} today!${y === 4 ? ' Old enough for school now.' : y === 18 ? ' All grown up. Grown-ups can drive and work.' : ''}</p><div class="row"><button class="btn pink" data-m="ok">Hooray! \ud83c\udf89</button></div>`);
+      if (was) {}
+    }
+  }
 }
 
-// ----- creator (mum, babies, wardrobe share this) -----
+// ---------- the people on screen ----------
+// rt holds where everyone is right now and what they are doing (not saved, apart from floor and x)
+const rt = {};
+function rtOf(p) {
+  if (!rt[p.id]) rt[p.id] = { x: p.x ?? (D.HX0 + 60 + Math.random() * 200), f: p.f ?? 0, q: [], pose: 'stand', busy: null, dir: 1, ph: Math.random() * 6 };
+  return rt[p.id];
+}
+const speedOf = p => p.mum || years(p) >= 13 ? 190 : years(p) >= 4 ? 170 : 95;
+
+let view = { name: 'house' };
+let houseEls = null, Z = 1, sel = null, placing = null, follow = null;
+
+function render() {
+  closeModal();
+  stopTown();
+  if (!mum() && view.name !== 'editor') return welcome();
+  if (view.name === 'editor') return editorScreen();
+  if (view.name === 'town') return townScreen();
+  if (view.name === 'place') return placeScreen();
+  if (view.name === 'job') return jobScreen();
+  return houseScreen();
+}
+function go(v) { view = v; render(); }
+
+// ---------- the house screen ----------
+function houseScreen() {
+  const home = S.people.filter(p => p.at === 'home');
+  if (!sel || !byId(sel) || byId(sel).at !== 'home') sel = (home.find(p => p.mum) || home[0] || {}).id || null;
+  app.innerHTML = `<div class="hs">
+    <header class="hud">
+      <div class="money">${money(S.money)}</div>
+      <div class="hbtns">
+        <button class="btn" data-act="drive">\ud83d\ude97 <span>Go out</span></button>
+        <button class="btn" data-act="bag">\ud83c\udf92 <span>Bag</span>${S.bag.length ? `<i class="dot">${S.bag.length}</i>` : ''}</button>
+        <button class="btn" data-act="family">\ud83d\udc6a <span>Family</span></button>
+        <button class="btn round" data-act="settings" aria-label="Settings">\u2699\ufe0f</button>
+      </div>
+    </header>
+    <div class="hwrap"><div class="world"><div class="stage">
+      <svg class="back" viewBox="0 0 ${D.WW} ${D.WH}" width="${D.WW}" height="${D.WH}"></svg>
+      <div class="folk"></div>
+      <svg class="front" viewBox="0 0 ${D.WW} ${D.WH}" width="${D.WW}" height="${D.WH}"></svg>
+      <div class="fx"></div>
+    </div></div>
+      <div class="zoom"><button class="btn round" data-act="zin" aria-label="Zoom in">+</button><button class="btn round" data-act="zout" aria-label="Zoom out">\u2212</button></div>
+    </div>
+    <section class="card selcard"></section>
+  </div>`;
+  houseEls = { wrap: app.querySelector('.hwrap'), world: app.querySelector('.world'), stage: app.querySelector('.stage'), back: app.querySelector('.back'), front: app.querySelector('.front'), folk: app.querySelector('.folk'), fx: app.querySelector('.fx'), card: app.querySelector('.selcard'), people: {} };
+  drawHouse();
+  setZoom(S.zoom || defaultZoom(), true);
+  houseEls.stage.addEventListener('click', stageClick);
+  ['touchstart', 'wheel', 'mousedown'].forEach(ev => houseEls.wrap.addEventListener(ev, () => { follow = null; }, { passive: true }));
+  houseEls.folk.addEventListener('click', e => { const el = e.target.closest('.pp'); if (!el) return; e.stopPropagation(); selectPerson(el.dataset.id); });
+  syncFolk(); panel();
+  const s = byId(sel); if (s) setTimeout(() => centreOn(rtOf(s)), 30);
+}
+function defaultZoom() { const w = app.clientWidth || innerWidth, h = innerHeight - 300; return Math.max(0.4, Math.min(1.1, Math.min(w / 1150, h / (2.3 * D.FH)))); }
+function setZoom(z, quiet) {
+  if (!houseEls) return;
+  const w = houseEls.wrap, cx = (w.scrollLeft + w.clientWidth / 2) / Z, cy = (w.scrollTop + w.clientHeight / 2) / Z;
+  const fit = w.clientWidth ? w.clientWidth / D.WW : 0.3;
+  Z = Math.max(Math.max(0.3, fit), Math.min(1.6, z)); S.zoom = Z;
+  houseEls.world.style.width = D.WW * Z + 'px'; houseEls.world.style.height = D.WH * Z + 'px';
+  houseEls.stage.style.transform = `scale(${Z})`;
+  if (!quiet) { w.scrollLeft = cx * Z - w.clientWidth / 2; w.scrollTop = cy * Z - w.clientHeight / 2; save(); }
+}
+function centreOn(r) {
+  if (!houseEls) return;
+  const w = houseEls.wrap;
+  w.scrollTo({ left: r.x * Z - w.clientWidth / 2, top: (D.floorY(r.f) - 150) * Z - w.clientHeight / 2, behavior: 'smooth' });
+}
+function owners() {
+  const o = {};
+  for (const p of S.people) if (!p.mum && p.room) { (o[p.room] = o[p.room] || []).push({ top: p.top, baby: isBaby(p), id: p.id }); }
+  return o;
+}
+let lastNight = null;
+function drawHouse() {
+  if (!houseEls) return;
+  const labels = {};
+  const o = owners();
+  for (const id of D.KID_ROOMS) if (o[id]) labels[id] = o[id].map(q => byId(q.id).name).join(' & ') + "'s room";
+  if (mum()) labels.mum = (mum().name && mum().name !== 'Mum' ? mum().name + "'s" : 'My') + ' room';
+  const st = { night: night(), walls: S.walls, owners: o, placed: S.placed, labels, carHome: !S.people.some(p => p.at !== 'home') || S.carAt === 'home', carColour: S.carColour };
+  lastNight = st.night;
+  houseEls.back.innerHTML = H.back(st);
+  houseEls.front.innerHTML = H.front(st);
+}
+// which bed each person sleeps in
+function bedOf(p) {
+  if (p.mum || !p.room) { const r = D.ROOMS.find(q => q.id === 'mum'); return { r, x: r.x0 + 300 - 16 }; }
+  const r = D.ROOMS.find(q => q.id === p.room), o = owners()[p.room] || [], i = Math.max(0, o.findIndex(q => q.id === p.id));
+  const spots = H.bedSpots(r, o.length);
+  return { r, x: (spots[i] || spots[0]) - 12 };
+}
+function assignRoom(p) {
+  const o = owners();
+  const free = D.KID_ROOMS.map(id => ({ id, n: (o[id] || []).length })).sort((a, b) => a.n - b.n)[0];
+  p.room = free.id;
+}
+
+// people elements
+function personKey(p) { const r = rtOf(p); return [stage(p), moodOf(p), p.top, p.topStyle, p.bottom, p.bottomStyle, p.hairStyle, p.hairColour, p.skin, p.extra, p.extraColour, p.shoes, p.dummy, r.pose === 'lie' ? 'z' : ''].join('|'); }
+function syncFolk() {
+  if (!houseEls) return;
+  const home = S.people.filter(p => p.at === 'home');
+  for (const id in houseEls.people) if (!home.find(p => p.id === id)) { houseEls.people[id].el.remove(); delete houseEls.people[id]; }
+  for (const p of home) {
+    let h = houseEls.people[p.id];
+    if (!h) {
+      const el = document.createElement('div'); el.className = 'pp'; el.dataset.id = p.id;
+      el.innerHTML = `<div class="body"></div><span class="tag"></span><span class="need"></span>`;
+      houseEls.folk.appendChild(el);
+      h = houseEls.people[p.id] = { el, body: el.firstChild, tag: el.children[1], need: el.children[2], key: '' };
+    }
+    const k = personKey(p);
+    if (k !== h.key) { h.key = k; h.body.innerHTML = draw(p); }
+    h.tag.textContent = p.name;
+    h.el.classList.toggle('on', p.id === sel);
+    const low = NEEDS.filter(([n]) => p.needs[n] < 30).sort((a, b) => p.needs[a[0]] - p.needs[b[0]])[0];
+    h.need.textContent = low && rtOf(p).pose !== 'lie' ? low[1] : '';
+    h.need.style.display = h.need.textContent ? '' : 'none';
+    h.need.style.top = ({ baby: 62, toddler: 42, child: 14 }[stage(p)] ?? -26) + 'px';
+  }
+  place();
+}
+// move the people elements to where they are
+function place() {
+  if (!houseEls) return;
+  for (const p of S.people) {
+    const h = houseEls.people[p.id]; if (!h) continue;
+    const r = rtOf(p);
+    let x = r.x, y = D.floorY(r.f) - 6, sc = 1, rot = 0, extra = '';
+    if (r.carriedBy) { const c = rt[r.carriedBy]; if (c) { x = c.x + 22 * c.dir; y = D.floorY(c.f) - 70; r.f = c.f; r.x = c.x; sc = 0.95; } }
+    if (r.pose === 'sit') { y += 22; }
+    if (r.pose === 'chair') { y -= 40; }
+    if (r.pose === 'lie') { rot = -90; y -= 60; extra = ''; }
+    if (r.pose === 'bath') { rot = -90; y -= 58; }
+    const hidden = r.inLift ? 0 : 1;
+    h.el.style.transform = `translate(${x - 50}px, ${y - 150}px)`;
+    h.el.style.opacity = hidden;
+    h.el.style.zIndex = Math.round(y);
+    const flip = r.dir < 0 && !rot ? ' scaleX(-1)' : '';
+    const hop = r.hop ? ` translateY(${-Math.abs(Math.sin(r.hop * 9)) * 14}px)` : '';
+    const walk = r.q.length && r.q[0].t === 'walk' && !r.carriedBy ? ` rotate(${Math.sin(performance.now() / 90 + r.ph) * 4}deg) translateY(${-Math.abs(Math.sin(performance.now() / 90 + r.ph)) * 5}px)` : '';
+    h.body.style.transform = `rotate(${rot}deg) scale(${sc})${flip}${hop}${walk}` + extra;
+    h.tag.style.display = p.id === sel && !rot ? '' : 'none';
+  }
+}
+
+// ---------- moving about ----------
+// a plan is a list of steps: walk to x, ride the lift to floor f, wait, or run a function
+function route(p, f, x) { return routeFrom(rtOf(p).f, f, x); }
+function routeFrom(from, f, x) {
+  const q = [];
+  x = Math.max(f === 0 ? 20 : D.HX0 + 20, Math.min(D.HX1 - 20, x));
+  if (from !== f) { q.push({ t: 'walk', x: D.LIFTX }); q.push({ t: 'lift', f }); }
+  q.push({ t: 'walk', x });
+  return q;
+}
+function stopTask(p) { const r = rtOf(p); r.q = []; r.busy = null; if (r.pose !== 'stand' && !r.carriedBy) r.pose = 'stand'; r.hop = 0; clearFx(p.id); }
+function walkTo(p, f, x, then) {
+  const r = rtOf(p); follow = p.id;
+  stopTask(p);
+  r.q = route(p, f, x);
+  if (then) r.q.push({ t: 'do', fn: then });
+}
+// someone grown up at home who can carry a baby
+function carrier(baby) {
+  const home = S.people.filter(p => p.at === 'home' && grown(p) && p.id !== baby.id);
+  const r = rtOf(baby);
+  return home.sort((a, b) => (a.mum ? -1 : 0) - (b.mum ? -1 : 0) || Math.abs(rtOf(a).x - r.x) - Math.abs(rtOf(b).x - r.x))[0];
+}
+// get a person to a spot, then run then(). Babies get carried by a grown-up.
+function bring(p, f, x, then) {
+  if (!isBaby(p)) { walkTo(p, f, x, then); return true; }
+  const b = rtOf(p);
+  const c = (b.carriedBy && byId(b.carriedBy)) || carrier(p);
+  if (!c) { toast('A grown-up needs to be home to carry the baby'); return false; }
+  const cr = rtOf(c);
+  stopTask(p); stopTask(c);
+  cr.q = []; follow = c.id;
+  if (b.carriedBy !== c.id) {
+    b.carriedBy = null; b.pose = 'stand';
+    cr.q.push(...route(c, b.f, b.x - 30));
+    cr.q.push({ t: 'do', fn: () => { b.carriedBy = c.id; } });
+    cr.q.push(...routeFrom(b.f, f, x + 30));
+  } else cr.q.push(...route(c, f, x + 30));
+  cr.q.push({ t: 'do', fn: () => { b.carriedBy = null; b.x = x; b.f = f; b.dir = cr.dir; then && then(); } });
+  return true;
+}
+function step(dt) {
+  for (const p of S.people) {
+    if (p.at !== 'home') continue;
+    const r = rtOf(p);
+    if (r.hop) r.hop = Math.max(0, r.hop - dt);
+    if (r.busy && r.busy.t > 0) { r.busy.t -= dt; if (r.busy.tick) r.busy.tick(dt); if (r.busy.t <= 0) { const b = r.busy; r.busy = null; b.end && b.end(); } }
+    if (!r.q.length || r.carriedBy) continue;
+    const s = r.q[0];
+    if (s.t === 'walk') {
+      if (r.pose !== 'stand') r.pose = 'stand';
+      const d = s.x - r.x, v = speedOf(p) * dt;
+      if (Math.abs(d) <= v) { r.x = s.x; r.q.shift(); }
+      else { r.x += Math.sign(d) * v; r.dir = Math.sign(d); }
+    } else if (s.t === 'lift') {
+      if (!s.started) { s.started = 1; s.left = 0.6 + 0.35 * Math.abs(s.f - r.f); r.inLift = 1; sfx.ding(); }
+      s.left -= dt;
+      if (s.left <= 0) { r.f = s.f; r.inLift = 0; r.q.shift(); sfx.ding(); }
+    } else if (s.t === 'wait') { s.s -= dt; if (s.s <= 0) r.q.shift(); }
+    else if (s.t === 'do') { r.q.shift(); s.fn(); }
+  }
+}
+// keep whoever is on the move in view
+function followCam(dt) {
+  const p = follow && byId(follow); if (!p || !houseEls) return;
+  const r = rtOf(p); if (!r.q.length) { follow = null; return; }
+  const w = houseEls.wrap, x = r.x * Z, y = (D.floorY(r.f) - 120) * Z;
+  const tx = x - w.clientWidth / 2, ty = y - w.clientHeight / 2;
+  const k = Math.min(1, dt * 3);
+  const inX = x > w.scrollLeft + 60 && x < w.scrollLeft + w.clientWidth - 60, inY = y > w.scrollTop + 40 && y < w.scrollTop + w.clientHeight - 120 * Z;
+  if (!inX || r.inLift) w.scrollLeft += (tx - w.scrollLeft) * k;
+  if (!inY || r.inLift) w.scrollTop += (ty - w.scrollTop) * k;
+}
+function savePositions() { for (const p of S.people) { const r = rt[p.id]; if (r && p.at === 'home') { p.f = r.f; p.x = Math.round(r.x); } } }
+
+// ---------- tapping in the house ----------
+function worldPoint(e) { const b = houseEls.stage.getBoundingClientRect(); return { x: (e.clientX - b.left) / Z, y: (e.clientY - b.top) / Z }; }
+function floorAt(y) { for (let f = 0; f < 5; f++) { const fy = D.floorY(f); if (y <= fy + 40 && y > fy - D.FH + 16) return f; } return y > D.floorY(0) ? 0 : -1; }
+function roomLabel(r) { const o = owners()[r.id]; return o ? o.map(q => byId(q.id).name).join(' & ') + "'s room" : r.id === 'mum' ? 'your room' : 'the ' + r.name.toLowerCase(); }
+function stageClick(e) {
+  const w = worldPoint(e), f = floorAt(w.y);
+  if (f < 0) return;
+  const room = D.roomAt(f, w.x);
+  // put something down
+  if (placing) {
+    if (!room) { toast('Tap inside a room'); return; }
+    const i = S.bag.indexOf(placing);
+    if (i >= 0) S.bag.splice(i, 1);
+    S.placed.push({ u: S.uid++, id: placing, room: room.id, x: Math.round(w.x) });
+    placing = null; document.body.classList.remove('placing'); save(); drawHouse(); sfx.pop();
+    toast('Put in ' + roomLabel(room)); refreshHud(); return;
+  }
+  // the car on the drive
+  if (f === 0 && w.x < 290 && w.y > D.floorY(0) - 130) { tripStart(); return; }
+  if (room) {
+    const ty = H.top(f);
+    if (w.y < ty + 30 && Math.abs(w.x - (room.x0 + room.x1) / 2) < 75) { roomMenu(room); return; }
+    // a toy or something placed here
+    const it = S.placed.filter(q => q.room === room.id).find(q => { const d = D.ALL_ITEMS[q.id]; if (!d) return false; const fy = D.floorY(f), y0 = d.top ? ty : d.wall ? fy - 220 : fy - 6 - d.size; return Math.abs(w.x - q.x) < d.size / 2 + 6 && w.y > y0 - 6 && w.y < y0 + d.size + 6; });
+    if (it && !e.target.closest('.pp')) { itemMenu(it, room); return; }
+  }
+  const p = byId(sel);
+  if (!p || p.at !== 'home') return;
+  if (f > 0 && (w.x < D.HX0 || w.x > D.HX1)) return;
+  sfx.tap();
+  bring(p, f, w.x, null);
+  markTap(w.x, D.floorY(f));
+}
+function markTap(x, y) { const m = document.createElement('div'); m.className = 'tapmark'; m.style.left = x + 'px'; m.style.top = y + 'px'; houseEls.fx.appendChild(m); setTimeout(() => m.remove(), 700); }
+function selectPerson(id) {
+  if (placing) return;
+  const p = byId(id); if (!p) return;
+  sfx.tap();
+  if (sel === id) { const r = rtOf(p); r.hop = 0.5; say(p, pick(['Hi Mum!', '\ud83d\ude0a', 'Hello!', '\ud83d\udc96', 'Yes?'])); }
+  sel = id; syncFolk(); panel();
+}
+function say(p, text) {
+  const h = houseEls && houseEls.people[p.id]; if (!h) return;
+  const s = document.createElement('span'); s.className = 'say'; s.textContent = text; h.el.appendChild(s); setTimeout(() => s.remove(), 2300);
+}
+function fx(p, cls, html, ms) {
+  const h = houseEls && houseEls.people[p.id]; if (!h) return;
+  const s = document.createElement('span'); s.className = 'pfx ' + cls; s.innerHTML = html || ''; s.dataset.fx = p.id; h.el.appendChild(s);
+  if (ms) setTimeout(() => s.remove(), ms);
+  return s;
+}
+function clearFx(id) { const h = houseEls && houseEls.people[id]; if (h) h.el.querySelectorAll('.pfx').forEach(n => n.remove()); }
+
+// ---------- the panel for whoever is picked ----------
+function panel() {
+  if (!houseEls) return;
+  const p = byId(sel), card = houseEls.card;
+  if (!p) { card.innerHTML = `<p class="small">Nobody is home. Tap the car to go and fetch them.</p>`; return; }
+  const r = rtOf(p), room = D.roomAt(r.f, r.x);
+  const acts = actionsFor(p, room);
+  card.innerHTML = `<div class="who"><div class="mini">${draw(p)}</div><div class="wt"><h2>${esc(p.name)}</h2><p class="small">${esc(ageText(p))}${room ? ' \u00b7 ' + esc(room.name) : r.f === 0 && r.x < D.HX0 ? ' \u00b7 Garden' : ''}</p></div>
+    <div class="needs">${NEEDS.map(([k, e, , c]) => `<div class="nd" title="${k}"><span>${e}</span><i><b style="width:${Math.round(p.needs[k])}%;background:${c}"></b></i></div>`).join('')}</div></div>
+    <div class="acts">${acts.map(a => `<button class="act" data-act="do" data-a="${a.id}"${a.item ? ` data-u="${a.item}"` : ''}><span>${a.e}</span>${esc(a.label)}</button>`).join('')}</div>
+    <p class="small tip">Tap a room to send ${esc(p.name)} there.${isBaby(p) ? ' A grown-up will carry the baby.' : ''}</p>`;
+}
+function updateBars() {
+  if (!houseEls) return;
+  const p = byId(sel); if (!p) return;
+  houseEls.card.querySelectorAll('.nd b').forEach((b, i) => b.style.width = Math.round(p.needs[NEEDS[i][0]]) + '%');
+}
+function actionsFor(p, room) {
+  const r = rtOf(p), out = [], baby = isBaby(p);
+  if (r.pose === 'lie') return [{ id: 'wake', e: '\u2600\ufe0f', label: 'Wake up' }];
+  if (r.busy || r.q.length) out.push({ id: 'stop', e: '\u270b', label: 'Stop' });
+  out.push(baby ? { id: 'eat', e: '\ud83c\udf7c', label: 'Bottle' } : { id: 'eat', e: '\ud83c\udf7d\ufe0f', label: 'Eat' });
+  if (S.snack && !baby) out.push({ id: 'snack', e: '\ud83c\udf4e', label: 'Snack' });
+  out.push({ id: 'bath', e: '\ud83d\udec1', label: 'Bath' });
+  out.push({ id: 'bed', e: '\ud83d\udecf\ufe0f', label: 'Bed' });
+  if (!p.mum) out.push({ id: 'cuddle', e: '\ud83e\udd17', label: 'Cuddle' });
+  if (!baby) out.push({ id: 'teeth', e: '\ud83e\udea5', label: 'Brush teeth' });
+  out.push({ id: 'tv', e: '\ud83d\udcfa', label: 'Watch TV' });
+  out.push({ id: 'play', e: '\ud83e\udde9', label: 'Playroom' });
+  if (!baby) out.push({ id: 'film', e: '\ud83c\udfac', label: 'Film' });
+  if (room) for (const it of S.placed.filter(q => q.room === room.id)) out.push({ id: 'toy', item: it.u, e: '\u2728', label: 'Play: ' + D.ALL_ITEMS[it.id].name });
+  out.push({ id: 'dress', e: '\ud83d\udc57', label: 'Clothes' });
+  if (S.cake) out.push({ id: 'party', e: '\ud83c\udf82', label: 'Party!' });
+  return out;
+}
+const ROOM = id => D.ROOMS.find(r => r.id === id);
+function seat(p) {
+  const r = ROOM('dining'), taken = S.people.filter(q => q !== p && rt[q.id] && rt[q.id].seat !== undefined).map(q => rt[q.id].seat);
+  let i = 0; while (taken.includes(i) && i < 7) i++;
+  rtOf(p).seat = i;
+  return { f: 0, x: r.x0 + 95 + (i % 4) * 46 };
+}
+function bathFor(p) {
+  if (p.mum) return ROOM('ensuite');
+  const r = rtOf(p);
+  return r.f >= 2 ? ROOM('bath2') : ROOM('bath1');
+}
+function doAct(id, u) {
+  const p = byId(sel); if (!p) return;
+  const r = rtOf(p), baby = isBaby(p);
+  const busy = (secs, tick, end, pose) => { r.pose = pose || r.pose; r.busy = { t: secs, tick, end }; panel(); };
+  const done = () => { r.pose = 'stand'; r.seat = undefined; clearFx(p.id); syncFolk(); panel(); save(); };
+  switch (id) {
+    case 'stop': stopTask(p); r.seat = undefined; panel(); return;
+    case 'wake': r.pose = 'stand'; r.busy = null; clearFx(p.id); r.x -= 40; say(p, '\ud83e\udd71 Morning!'); syncFolk(); panel(); return;
+    case 'eat': {
+      const stock = baby ? 'milk' : 'food';
+      if (S[stock] <= 0) { sfx.no(); toast(baby ? 'No baby milk left! Buy some at the supermarket \ud83d\uded2' : 'The fridge is empty! Drive to the supermarket \ud83d\uded2 or the burger place \ud83c\udf54'); return; }
+      const st = baby ? { f: 0, x: ROOM('dining').x1 - 50 } : seat(p);
+      bring(p, st.f, st.x, () => {
+        S[stock]--; fx(p, 'eat', baby ? '\ud83c\udf7c' : pick(['\ud83c\udf5d', '\ud83e\udd6a', '\ud83c\udf55', '\ud83c\udf5c', '\ud83e\udd5e']));
+        busy(4, dt => p.needs.food = Math.min(100, p.needs.food + 25 * dt), () => { say(p, 'Yum! \ud83d\ude0b'); done(); }, baby ? 'chair' : 'sit');
+      });
+      break;
+    }
+    case 'snack': bring(p, r.f, r.x, () => { S.snack--; p.needs.food = Math.min(100, p.needs.food + 30); fx(p, 'eat', '\ud83c\udf4e', 1500); say(p, 'Crunch!'); save(); panel(); }); break;
+    case 'bath': {
+      const room = bathFor(p), x = H.bathSpot(room);
+      bring(p, room.f, x, () => {
+        const bub = S.bubbles > 0; if (bub) S.bubbles--;
+        r.dir = 1; fx(p, 'bubbles' + (bub ? ' lots' : ''), '<i></i><i></i><i></i><i></i><i></i>');
+        busy(5, dt => p.needs.clean = Math.min(100, p.needs.clean + 22 * dt), () => { if (bub) p.needs.fun = Math.min(100, p.needs.fun + 25); r.x += 30; say(p, 'All clean! \u2728'); done(); }, 'bath');
+      });
+      break;
+    }
+    case 'bed': {
+      const b = bedOf(p);
+      bring(p, b.r.f, b.x, () => {
+        r.dir = 1; fx(p, 'zzz', 'z<b>z</b><i>z</i>');
+        busy(9999, dt => { p.needs.sleep = Math.min(100, p.needs.sleep + 12 * dt); if (p.needs.sleep >= 100 && !night()) { r.busy.t = 0; } }, () => { r.x -= 40; say(p, '\ud83e\udd71 Morning!'); done(); }, 'lie');
+        syncFolk();
+      });
+      break;
+    }
+    case 'cuddle': {
+      const m = mum();
+      if (!m || m.at !== 'home') { p.needs.love = 100; say(p, '\ud83d\udc97'); return; }
+      const go2 = () => { const mr = rtOf(m); walkTo(m, rtOf(p).f, rtOf(p).x - 34, () => { mr.hop = 0.6; r.hop = 0.6; fx(p, 'hearts', '\ud83d\udc97\ud83d\udc96\ud83d\udc97', 1600); p.needs.love = 100; sfx.chime(); save(); panel(); }); };
+      if (r.carriedBy === m.id) { p.needs.love = 100; fx(p, 'hearts', '\ud83d\udc97\ud83d\udc96\ud83d\udc97', 1600); sfx.chime(); panel(); return; }
+      go2();
+      break;
+    }
+    case 'teeth': {
+      const room = bathFor(p); bring(p, room.f, room.x1 - (room.big ? 100 : 60), () => { fx(p, 'eat', '\ud83e\udea5'); busy(2.5, null, () => { p.needs.clean = Math.min(100, p.needs.clean + 25); say(p, '\ud83d\ude01 Sparkly!'); done(); }); });
+      break;
+    }
+    case 'tv': {
+      const room = ROOM('living'), i = S.people.filter(q => rt[q.id] && rt[q.id].pose === 'sit' && D.roomAt(rt[q.id].f, rt[q.id].x) === room).length;
+      bring(p, 0, room.x0 + 210 + (i % 5) * 60, () => { r.dir = 1; fx(p, 'eat', '\ud83c\udf7f', 1500); busy(6, dt => p.needs.fun = Math.min(100, p.needs.fun + 14 * dt), () => { say(p, 'That was fun!'); done(); }, baby ? 'stand' : 'sit'); });
+      break;
+    }
+    case 'play': {
+      const room = ROOM('play');
+      bring(p, room.f, room.x0 + 80 + Math.random() * 180, () => { busy(5, dt => { p.needs.fun = Math.min(100, p.needs.fun + 18 * dt); if (Math.random() < dt * 2) r.hop = 0.5; }, () => { say(p, 'Again! \ud83e\udd29'); done(); }); });
+      break;
+    }
+    case 'film': {
+      const room = ROOM('cinema'), i = S.people.filter(q => rt[q.id] && rt[q.id].pose === 'sit' && D.roomAt(rt[q.id].f, rt[q.id].x) === room).length;
+      bring(p, room.f, room.x0 + 200 + (i % 6) * 45, () => { r.dir = 1; fx(p, 'eat', '\ud83c\udf7f', 2000); busy(7, dt => { p.needs.fun = Math.min(100, p.needs.fun + 13 * dt); p.needs.love = Math.min(100, p.needs.love + 3 * dt); }, () => { say(p, 'Best film ever!'); done(); }, 'sit'); });
+      break;
+    }
+    case 'toy': {
+      const it = S.placed.find(q => q.u === +u); if (!it) return;
+      const room = ROOM(it.room), d = D.ALL_ITEMS[it.id];
+      bring(p, room.f, it.x - d.size / 2 - 10, () => { r.dir = 1; busy(4, dt => { p.needs.fun = Math.min(100, p.needs.fun + 22 * dt); if (Math.random() < dt * 2.5) r.hop = 0.5; }, () => { say(p, 'I love my ' + d.name.toLowerCase() + '!'); done(); }); });
+      break;
+    }
+    case 'dress': go({ name: 'editor', mode: 'wardrobe', id: p.id }); return;
+    case 'party': party(); return;
+  }
+  sfx.tap(); panel();
+}
+function party() {
+  S.cake--; save();
+  const home = S.people.filter(q => q.at === 'home');
+  home.forEach((q, i) => {
+    const st = isBaby(q) ? { f: 0, x: ROOM('dining').x1 - 50 } : seat(q);
+    const fn = () => { const r = rtOf(q); r.hop = 1; fx(q, 'hearts', '\ud83c\udf89\ud83c\udf82\ud83c\udf88', 2500); q.needs.fun = 100; q.needs.food = Math.min(100, q.needs.food + 40); q.needs.love = Math.min(100, q.needs.love + 30); };
+    if (isBaby(q)) { if (!bring(q, st.f, st.x, fn)) fn(); } else walkTo(q, st.f, st.x, fn);
+  });
+  setTimeout(() => { confetti(); sfx.chime(); }, 2500);
+  toast('Party in the dining room! \ud83c\udf89');
+}
+
+// ---------- menus ----------
+function roomMenu(room) {
+  const isKid = D.KID_ROOMS.includes(room.id);
+  const kids = S.people.filter(p => !p.mum);
+  modal(`<h2>${esc(room.name)}</h2>
+    <p>Wall colour</p><div class="swatches">${D.WALLS.map(c => `<button class="sw" style="background:${c}" data-m="wall" data-v="${c}"></button>`).join('')}</div>
+    ${isKid && kids.length ? `<p>Who sleeps here?</p><div class="choices">${kids.map(k => `<button class="btn${k.room === room.id ? ' pink' : ''}" data-m="who" data-v="${k.id}">${esc(k.name)}</button>`).join('')}</div>` : ''}
+    <div class="row"><button class="btn" data-m="close">Done</button></div>`).then(res => {
+    if (res.a === 'wall') { S.walls[room.id] = res.v; save(); drawHouse(); roomMenu(room); }
+    else if (res.a === 'who') {
+      const k = byId(res.v), o = owners()[room.id] || [];
+      if (k.room !== room.id && o.length >= 2) { toast('Only two beds fit in here'); return roomMenu(room); }
+      k.room = room.id; save(); drawHouse(); toast(k.name + ' sleeps in ' + room.name.toLowerCase() + ' now'); roomMenu(room);
+    }
+  });
+}
+function itemMenu(it, room) {
+  const d = D.ALL_ITEMS[it.id];
+  modal(`<div class="itemart">${art(d.art)}</div><h2>${esc(d.name)}</h2>
+    <div class="row">${byId(sel) && byId(sel).at === 'home' ? `<button class="btn pink" data-m="play">Play with it</button>` : ''}<button class="btn" data-m="move">Move it</button><button class="btn" data-m="bag">Put in bag</button></div>`).then(res => {
+    if (res.a === 'play') doAct('toy', it.u);
+    else if (res.a === 'bag' || res.a === 'move') {
+      S.placed = S.placed.filter(q => q !== it); S.bag.push(it.id); save(); drawHouse(); refreshHud();
+      if (res.a === 'move') startPlacing(it.id);
+    }
+  });
+}
+function startPlacing(id) { placing = id; document.body.classList.add('placing'); toast('Tap the room to put the ' + D.ALL_ITEMS[id].name.toLowerCase() + ' in'); }
+function bagMenu() {
+  const counts = {}; S.bag.forEach(id => counts[id] = (counts[id] || 0) + 1);
+  const stock = [['food', '\ud83c\udf71', 'meals'], ['milk', '\ud83c\udf7c', 'bottles'], ['snack', '\ud83c\udf4e', 'snacks'], ['bubbles', '\ud83e\udee7', 'bubble baths'], ['cake', '\ud83c\udf82', 'party cakes']];
+  modal(`<h2>\ud83c\udf92 My bag</h2>
+    <div class="stock">${stock.map(([k, e, n]) => `<span>${e} ${S[k]} ${n}</span>`).join('')}</div>
+    ${Object.keys(counts).length ? `<p>Tap something to put it in a room</p><div class="shopgrid">${Object.keys(counts).map(id => `<button class="item" data-m="put" data-v="${id}">${art(D.ALL_ITEMS[id].art)}<b>${esc(D.ALL_ITEMS[id].name)}</b>${counts[id] > 1 ? `<i>\u00d7${counts[id]}</i>` : ''}</button>`).join('')}</div>` : '<p class="small">Toys and things for the house that you buy go in here.</p>'}
+    <div class="row"><button class="btn" data-m="close">Close</button></div>`).then(res => { if (res.a === 'put') startPlacing(res.v); });
+}
+function familyMenu() {
+  const where = p => p.at === 'home' ? 'At home' : p.at === 'car' ? 'In the car' : 'At the ' + signName(p.at);
+  modal(`<h2>\ud83d\udc6a My family</h2><div class="fam">${S.people.map(p => `<button class="fm" data-m="find" data-v="${p.id}"><span class="mini">${draw(p)}</span><b>${esc(p.name)}</b><small>${esc(ageText(p))}</small><small>${esc(where(p))}</small></button>`).join('')}</div>
+    <div class="row"><button class="btn" data-m="close">Close</button></div>`).then(res => {
+    if (res.a !== 'find') return;
+    const p = byId(res.v);
+    if (p.at !== 'home') { toast(p.name + ' is ' + where(p).toLowerCase() + '. Drive there to fetch them.'); return; }
+    sel = p.id; syncFolk(); panel(); centreOn(rtOf(p));
+  });
+}
+function settingsMenu() {
+  modal(`<h2>\u2699\ufe0f Settings</h2>
+    <div class="row"><button class="btn" data-m="sound">${S.sound ? '\ud83d\udd0a Sound on' : '\ud83d\udd07 Sound off'}</button></div>
+    <p>Car colour</p><div class="swatches">${['#ff4f8b', '#b68cff', '#2f80ed', '#3ec4a0', '#ffd23f', '#ff5c5c', '#ffffff', '#3b3640'].map(c => `<button class="sw" style="background:${c}" data-m="car" data-v="${c}"></button>`).join('')}</div>
+    <p>Name the shops</p><div class="choices">${D.PLACES.filter(q => q.id !== 'home').map(q => `<button class="btn" data-m="sign" data-v="${q.id}">${q.icon} ${esc(signName(q.id))}</button>`).join('')}</div>
+    <div class="row"><button class="btn" data-m="reset">Start a new family</button><button class="btn pink" data-m="close">Done</button></div>`).then(async res => {
+    if (res.a === 'sound') { S.sound = !S.sound; save(); settingsMenu(); }
+    else if (res.a === 'car') { S.carColour = res.v; save(); drawHouse(); settingsMenu(); }
+    else if (res.a === 'sign') { await renameSign(res.v); settingsMenu(); }
+    else if (res.a === 'reset') {
+      const r = await modal(`<h2>Start a new family?</h2><p>Everyone in this family will be gone for good.</p><div class="row"><button class="btn pink" data-m="no">Keep my family</button><button class="btn" data-m="yes">Start again</button></div>`);
+      if (r.a === 'yes') { const r2 = await modal(`<h2>Are you really sure?</h2><div class="row"><button class="btn pink" data-m="no">No, keep them</button><button class="btn" data-m="yes">Yes, start again</button></div>`); if (r2.a === 'yes') { S = fresh(); for (const k in rt) delete rt[k]; save(); go({ name: 'house' }); } }
+    }
+  });
+}
+async function renameSign(id) {
+  const q = D.PLACES.find(x => x.id === id);
+  const r = await modal(`<h2>${q.icon} Name this place</h2><p>Write whatever you want on the sign.</p><div class="row"><input type="text" class="field" maxlength="24" value="${esc(signName(id))}"></div><div class="row"><button class="btn" data-m="reset">Back to "${esc(q.name)}"</button><button class="btn pink" data-m="ok">Save</button></div>`);
+  if (r.a === 'ok') S.signs[id] = r.text; else if (r.a === 'reset') delete S.signs[id];
+  save();
+}
+function refreshHud() {
+  const m = app.querySelector('.money'); if (m) m.textContent = money(S.money);
+  const b = app.querySelector('[data-act=bag]'); if (b) b.innerHTML = '\ud83c\udf92 <span>Bag</span>' + (S.bag.length ? `<i class="dot">${S.bag.length}</i>` : '');
+}
+
+// ---------- making people ----------
+function welcome() {
+  let old = null; try { old = JSON.parse(localStorage.getItem(OLD)); } catch (e) {}
+  const hasOld = old && Array.isArray(old.people) && old.people.some(p => p.mum);
+  app.innerHTML = `<div class="welcome"><h1>My Family</h1>
+    <p>Live in a giant five floor house. Look after your children, drive them anywhere, go shopping and earn money.</p>
+    <div class="col"><button class="btn pink big" data-act="newmum">Make myself \u2728</button>${hasOld ? '<button class="btn big" data-act="import">Bring my family from the old game</button>' : ''}</div></div>`;
+}
+function importOld() {
+  const old = JSON.parse(localStorage.getItem(OLD));
+  const now = Date.now();
+  S = fresh();
+  for (const o of old.people) {
+    const p = Object.assign({}, o);
+    delete p.story; delete p.bdayIn; delete p.parent; delete p.partner;
+    p.needs = { food: 80, sleep: 80, clean: 80, fun: 80, love: 80 };
+    if (!p.mum) { p.born = now - Math.round((o.age || 0) * 12 * DAY) - DAY / 2; p.bday = Math.floor(o.age || 0); }
+    p.at = 'home';
+    delete p.age;
+    S.people.push(p);
+  }
+  S.people.filter(p => !p.mum).forEach(assignRoom);
+  S.lastPay = new Date().toDateString(); S.lastAge = Math.floor(now / DAY);
+  save(); toast('Welcome to your new house! \ud83c\udfe0'); go({ name: 'house' });
+}
 function tilesHtml(p, key, list) {
-  return `<div class="tiles">${list.map(([id, name]) => `<button class="tile${p[key] === id ? ' on' : ''}" data-act="set" data-k="${key}" data-v="${id}">${P.draw(Object.assign({}, p, { [key]: id }))}<span>${esc(name)}</span></button>`).join('')}</div>`;
+  const own = S.owned;
+  return `<div class="tiles">${list.map(([id, name]) => {
+    const locked = (key === 'topStyle' || key === 'bottomStyle' || key === 'extra') && !own.includes(id);
+    return `<button class="tile${p[key] === id ? ' on' : ''}${locked ? ' locked' : ''}" data-act="set" data-k="${key}" data-v="${id}"${locked ? ' data-locked="1"' : ''}>${P.draw(Object.assign({ stage: stage(p) }, p, { [key]: id }))}<span>${locked ? '\ud83d\udd12 ' : ''}${esc(name)}</span></button>`;
+  }).join('')}</div>`;
 }
 function swatchHtml(p, key, list, isHair) {
   return `<div class="swatches">${list.map((c, i) => { const v = isHair ? c.id : key === 'skin' ? i : c; const hex = isHair ? c.hex : c; return `<button class="sw${p[key] === v ? ' on' : ''}" style="background:${hex}" data-act="set" data-k="${key}" data-v="${v}" aria-label="colour"></button>`; }).join('')}</div>`;
 }
 function editorTabs(p, tab, kinds) {
+  const st = stage(p);
   const T = {
     skin: ['Skin', () => swatchHtml(p, 'skin', P.SKINS)],
-    hair: ['Hair', () => (stage(p) === 'baby' ? '<p class="small">Babies just have a little curl for now!</p>' : tilesHtml(p, 'hairStyle', P.HAIR_STYLES)) + '<h3>Hair colour</h3>' + swatchHtml(p, 'hairColour', P.HAIRS, true)],
-    top: ['Top', () => (stage(p) === 'baby' ? '<h3>Babygrow colour</h3>' : tilesHtml(p, 'topStyle', P.TOPS) + '<h3>Colour</h3>') + swatchHtml(p, 'top', P.CLOTHES)],
-    bottom: ['Bottoms', () => stage(p) === 'baby' ? '<p class="small">Babies wear babygrows.</p>' : tilesHtml(p, 'bottomStyle', P.BOTTOMS) + '<h3>Colour</h3>' + swatchHtml(p, 'bottom', P.CLOTHES) + '<h3>Shoes</h3>' + swatchHtml(p, 'shoes', P.CLOTHES)],
-    extra: ['Extras', () => tilesHtml(p, 'extra', P.EXTRAS) + '<h3>Colour</h3>' + swatchHtml(p, 'extraColour', P.CLOTHES) + (stage(p) === 'baby' ? `<h3>Dummy</h3><div class="row"><button class="btn${p.dummy ? ' pink' : ''}" data-act="dummy">${p.dummy ? 'Dummy in' : 'No dummy'}</button></div>` : '')]
+    hair: ['Hair', () => (st === 'baby' ? '<p class="small">Babies just have a little curl for now!</p>' : tilesHtml(p, 'hairStyle', P.HAIR_STYLES)) + '<h3>Hair colour</h3>' + swatchHtml(p, 'hairColour', P.HAIRS, true)],
+    top: ['Top', () => (st === 'baby' ? '<h3>Babygrow colour</h3>' : tilesHtml(p, 'topStyle', P.TOPS) + '<h3>Colour</h3>') + swatchHtml(p, 'top', P.CLOTHES)],
+    bottom: ['Bottoms', () => st === 'baby' ? '<p class="small">Babies wear babygrows.</p>' : tilesHtml(p, 'bottomStyle', P.BOTTOMS) + '<h3>Colour</h3>' + swatchHtml(p, 'bottom', P.CLOTHES) + '<h3>Shoes</h3>' + swatchHtml(p, 'shoes', P.CLOTHES)],
+    extra: ['Extras', () => tilesHtml(p, 'extra', P.EXTRAS) + '<h3>Colour</h3>' + swatchHtml(p, 'extraColour', P.CLOTHES) + (st === 'baby' ? `<h3>Dummy</h3><div class="row"><button class="btn${p.dummy ? ' pink' : ''}" data-act="dummy">${p.dummy ? 'Dummy in' : 'No dummy'}</button></div>` : '')]
   };
-  return `<nav class="tabs">${kinds.map(k => `<button class="tab${tab === k ? ' on' : ''}" data-act="etab" data-k="${k}">${T[k][0]}</button>`).join('')}</nav><div class="opts">${T[tab][1]()}</div>`;
+  return `<nav class="tabs">${kinds.map(k => `<button class="tab${tab === k ? ' on' : ''}" data-act="etab" data-k="${k}">${T[k][0]}</button>`).join('')}</nav><div class="opts">${T[tab][1]()}</div>${kinds.includes('top') && st !== 'baby' ? '<p class="small">\ud83d\udd12 More clothes at the Clothes Shop in town.</p>' : ''}`;
 }
-function editorScreen(title, p, kinds, extraTop, doneLabel) {
-  view.tab = view.tab || kinds[0];
-  app.innerHTML = `<header class="top"><button class="btn" data-act="cancel">‹ Back</button><h1>${title}</h1><button class="btn pink" data-act="done">${doneLabel}</button></header>
-    <div class="editor"><div class="preview">${P.draw(p)}</div><div class="panel">${extraTop || ''}${editorTabs(p, view.tab, kinds)}</div></div>`;
-}
-function refreshEditor() {
-  const p = view.p, pv = app.querySelector('.preview'), panel = app.querySelector('.panel');
-  if (pv) pv.innerHTML = P.draw(p);
-  const keep = panel.querySelector('.opts') ? panel.querySelector('.opts').scrollTop : 0;
-  const wrap = document.createElement('div'); wrap.innerHTML = editorTabs(p, view.tab, view.kinds);
-  panel.querySelector('nav.tabs').replaceWith(wrap.firstElementChild);
-  panel.querySelector('.opts').replaceWith(wrap.lastElementChild);
-  panel.querySelector('.opts').scrollTop = keep;
-}
-
-function makeMum() {
-  if (!view.p || !view.p.mum) {
-    view = { name: 'makemum', p: { mum: true, age: 30, skin: 1, hairColour: 'brown', hairStyle: 'long', top: '#b68cff', topStyle: 'dress', bottom: '#5b8def', bottomStyle: 'trousers', shoes: '#3b3640', extra: 'none', extraColour: '#ff4f8b', name: '' }, kinds: ['skin', 'hair', 'top', 'bottom', 'extra'] };
-  }
-  app.innerHTML = `<div class="welcome"><h1>My Family</h1><p>Be a mum, have as many children as you like, and look after them until they are 100!</p></div>`;
-  const div = document.createElement('div'); app.appendChild(div);
-  const p = view.p;
-  div.innerHTML = `<div class="editor"><div class="preview">${P.draw(p)}</div><div class="panel">
-    <h3>First, make yourself. You are the mum!</h3>
-    <div class="row"><input class="field" id="pname" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Your name (or just Mum)" value="${esc(p.name)}"></div>
-    ${editorTabs(p, view.tab || 'skin', view.kinds)}
-    <div class="row end"><button class="btn pink big" data-act="mumdone">Next: have a baby! 👶</button></div></div></div>`;
-  view.tab = view.tab || 'skin';
-}
-
-function newBaby() {
+function editorScreen() {
   const v = view;
   if (!v.p) {
-    const par = v.parent ? byId(v.parent) : mum();
-    const boy = Math.random() < 0.5;
-    v.p = { id: newId(), boy, age: 0, skin: par.skin, hairColour: Math.random() < 0.7 ? par.hairColour : pick(P.HAIRS.slice(0, 7)).id, hairStyle: boy ? 'short' : 'long', top: boy ? '#6fd3ff' : '#ffb3cf', topStyle: 'tee', bottom: '#5b8def', bottomStyle: 'trousers', shoes: '#ffffff', extra: 'none', extraColour: '#ff4f8b', name: pick(boy ? BOYS : GIRLS), dummy: false };
-    v.kinds = ['skin', 'hair', 'top', 'extra']; v.tab = 'top';
+    if (v.mode === 'mum') v.p = { mum: true, skin: 1, hairColour: 'brown', hairStyle: 'long', top: '#b68cff', topStyle: 'dress', bottom: '#5b8def', bottomStyle: 'trousers', shoes: '#3b3640', extra: 'none', extraColour: '#ff4f8b', name: '', needs: {} };
+    else if (v.mode === 'baby') {
+      const m = mum(), boy = Math.random() < 0.5;
+      v.p = { boy, born: Date.now(), skin: m.skin, hairColour: Math.random() < 0.7 ? m.hairColour : pick(P.HAIRS.slice(0, 7)).id, hairStyle: boy ? 'short' : 'long', top: boy ? '#6fd3ff' : '#ffb3cf', topStyle: 'tee', bottom: '#5b8def', bottomStyle: 'trousers', shoes: '#ffffff', extra: 'none', extraColour: '#ff4f8b', name: pick(boy ? BOYS : GIRLS), dummy: false, needs: {} };
+    } else v.p = JSON.parse(JSON.stringify(byId(v.id)));
+    v.kinds = v.mode === 'baby' ? ['skin', 'hair', 'top', 'extra'] : ['top', 'bottom', 'hair', 'extra', 'skin'];
+    v.tab = v.mode === 'mum' ? 'skin' : 'top';
   }
-  const p = v.p, par = v.parent ? byId(v.parent) : null;
-  editorScreen(par ? `${esc(par.name)}'s baby` : 'A new baby!', p, v.kinds, `
-    <div class="seg big2"><button class="${!p.boy ? 'on' : ''}" data-act="sex" data-v="0">👧 Girl</button><button class="${p.boy ? 'on' : ''}" data-act="sex" data-v="1">👦 Boy</button></div>
-    <div class="row"><input class="field" id="bname" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Baby's name" value="${esc(p.name)}"><button class="btn round" data-act="rname" aria-label="Pick a name">🎲</button></div>`, 'Welcome! 💕');
+  const p = v.p;
+  const title = v.mode === 'mum' ? 'Make yourself. You are the mum!' : v.mode === 'baby' ? 'Your new baby!' : 'Dress up ' + esc(p.name);
+  const top = v.mode === 'mum' ? `<div class="row"><input class="field" id="nm" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Your name (or just Mum)" value="${esc(p.name)}"></div>`
+    : v.mode === 'baby' ? `<div class="seg big2"><button class="${!p.boy ? 'on' : ''}" data-act="sex" data-v="0">\ud83d\udc67 Girl</button><button class="${p.boy ? 'on' : ''}" data-act="sex" data-v="1">\ud83d\udc66 Boy</button></div>
+      <div class="row"><input class="field" id="nm" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Baby's name" value="${esc(p.name)}"><button class="btn round" data-act="rname" aria-label="Pick a name">\ud83c\udfb2</button></div>` : '';
+  app.innerHTML = `<header class="top"><button class="btn" data-act="ecancel">\u2039 Back</button><h1>${title}</h1><button class="btn pink" data-act="edone">${v.mode === 'baby' ? 'Welcome! \ud83d\udc95' : v.mode === 'mum' ? 'Next \u2728' : 'Done \u2728'}</button></header>
+    <div class="editor"><div class="preview">${draw(p, 'happy')}</div><div class="panel">${top}${editorTabs(p, v.tab, v.kinds)}</div></div>`;
 }
-
-function wardrobe() {
-  const src = byId(view.id); if (!src) return go({ name: 'house' });
-  if (!view.p) { view.p = JSON.parse(JSON.stringify(src)); view.kinds = ['hair', 'top', 'bottom', 'extra', 'skin']; view.tab = 'top'; }
-  editorScreen(`Dress up ${esc(src.name)}`, view.p, view.kinds, '', 'Done ✨');
+function refreshEditor() {
+  const p = view.p, pv = app.querySelector('.preview'), panelEl = app.querySelector('.panel');
+  if (pv) pv.innerHTML = draw(p, 'happy');
+  const keep = panelEl.querySelector('.opts') ? panelEl.querySelector('.opts').scrollTop : 0;
+  const wrap = document.createElement('div'); wrap.innerHTML = editorTabs(p, view.tab, view.kinds);
+  panelEl.querySelector('nav.tabs').replaceWith(wrap.querySelector('nav.tabs'));
+  panelEl.querySelector('.opts').replaceWith(wrap.querySelector('.opts'));
+  panelEl.querySelector('.opts').scrollTop = keep;
 }
-
-// ----- the house -----
-function house() {
-  const room = R[S.room] ? S.room : 'living';
-  if (!byId(S.sel)) S.sel = (S.people.find(p => !p.mum) || mum()).id;
-  const sel = byId(S.sel);
-  app.innerHTML = `<header class="top hud">
-      <div class="clock">${night() ? '🌙' : '☀️'} Day ${S.day} · ${hourLabel(S.hour)}</div>
-      <div class="hbtns"><button class="btn" data-act="baby">👶 <span>New baby</span></button><button class="btn ${S.hour >= 20 ? 'pink pulse' : ''}" data-act="night">🌙 <span>Goodnight</span></button><button class="btn round" data-act="settings" aria-label="Settings">⚙️</button></div>
-    </header>
-    <nav class="rooms">${Object.entries(R).map(([id, r]) => `<button class="${id === room ? 'on' : ''}" data-act="room" data-r="${id}"><span>${r.icon}</span>${r.name}</button>`).join('')}</nav>
-    <section class="scene"><svg class="bg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMax slice">${R[room].draw(night())}</svg>
-      <div class="folk">${S.people.map(p => personHtml(p, p.id === S.sel)).join('')}</div></section>
-    <section class="card selcard">${selHtml(sel, room)}</section>`;
-  const folk = app.querySelector('.folk .on');
-  if (folk) folk.scrollIntoView({ block: 'nearest', inline: 'center' });
-}
-function personHtml(p, on) {
-  const low = p.mum ? null : NEEDS.filter(([k]) => p.needs[k] < 35).sort((a, b) => p.needs[a[0]] - p.needs[b[0]])[0];
-  return `<button class="pp${on ? ' on' : ''}" data-act="sel" data-id="${p.id}" data-pid="${p.id}">
-    ${low ? `<span class="need">${low[1]}</span>` : ''}${P.draw(Object.assign({ stage: stage(p) }, p), { mood: mood(p) })}<span class="nm">${esc(p.name)}</span></button>`;
-}
-function selHtml(p, room) {
-  const st = stage(p);
-  const head = `<div class="who"><div class="mini">${P.draw(p, { mood: mood(p) })}</div><div><h2>${esc(p.name)}</h2>
-    <p>${p.mum ? 'That\'s you, the mum!' : `${relation(p)} · ${p.age >= 100 ? '100 forever 💛' : 'Age ' + p.age} · ${P.STAGES[st].label}`}${p.job ? ' · ' + esc(p.job) : ''}</p></div></div>`;
-  if (p.mum) return head + `<p class="small">Tap one of your family to look after them.</p><div class="acts"><button class="act" data-act="dress"><span>👗</span>Dress up</button><button class="act" data-act="baby"><span>👶</span>Have a baby</button></div>`;
-  const bars = `<div class="needs">${NEEDS.map(([k, e, l]) => `<div class="nd" title="${l}"><span>${e}</span><i><b style="width:${Math.round(p.needs[k])}%;background:${p.needs[k] < 30 ? '#ff6f6f' : p.needs[k] < 60 ? '#ffc24f' : '#5fd08f'}"></b></i></div>`).join('')}</div>`;
-  const acts = ACTIONS.filter(a => a.room === room && a.who.includes(st) && (!a.winter || isWinter()));
-  return head + bars + `<div class="acts">${acts.map(a => `<button class="act" data-act="do" data-a="${a.id}"><span>${a.emoji}</span>${esc(a.label)}</button>`).join('')}
-    <button class="act soft" data-act="dress"><span>👗</span>Dress up</button><button class="act soft" data-act="life"><span>📖</span>Life story</button></div>`;
-}
-
-function doAction(id) {
-  const a = ACTIONS.find(x => x.id === id), p = byId(S.sel); if (!a || !p) return;
-  const hours = a.hours || 1;
-  for (let h = 0; h < hours; h++) passHour();
-  for (const [k, v] of Object.entries(a.fx)) p.needs[k] = Math.max(0, Math.min(100, p.needs[k] + v));
-  if (a.hair) { const opts = P.HAIR_STYLES.map(x => x[0]).filter(x => x !== p.hairStyle); p.hairStyle = pick(opts); }
-  save(); sfx.pop();
-  house();
-  speak(p.id, a.emoji + ' ' + pick(a.say));
-  if (S.hour === 20) setTimeout(() => toast('It\'s getting late. Time for bed? 🌙'), 900);
-}
-function passHour() {
-  S.hour = Math.min(S.hour + 1, 23);
-  for (const p of S.people) {
-    if (p.mum) continue;
-    const k = ['baby', 'toddler'].includes(stage(p)) ? 1.2 : 1;
-    for (const [n, d] of Object.entries(DECAY)) p.needs[n] = Math.max(0, p.needs[n] - d * k);
+function editorDone() {
+  const v = view, p = v.p, inp = document.getElementById('nm');
+  if (inp) p.name = inp.value.trim();
+  if (v.mode === 'mum') {
+    p.id = newId(); p.name = p.name || 'Mum'; p.at = 'home'; p.f = 4; p.x = 700; p.needs = { food: 90, sleep: 90, clean: 90, fun: 90, love: 100 };
+    S.people = [p]; S.lastPay = new Date().toDateString(); S.lastAge = Math.floor(Date.now() / DAY); save();
+    go({ name: 'editor', mode: 'baby', from: 'home' });
+  } else if (v.mode === 'baby') {
+    p.id = newId(); p.name = p.name || pick(p.boy ? BOYS : GIRLS); p.born = Date.now(); p.bday = 0;
+    p.needs = { food: 80, sleep: 80, clean: 90, fun: 70, love: 100 };
+    assignRoom(p);
+    if (v.from === 'hospital') { p.at = 'hospital'; S.people.push(p); save(); confetti(); sfx.chime(); toast('Welcome, ' + p.name + '! \ud83d\udc95'); go({ name: 'place', id: 'hospital' }); return; }
+    const m = mum(), mr = rtOf(m);
+    p.at = 'home'; p.f = mr.f; p.x = mr.x + 30; S.people.push(p); sel = p.id; save();
+    go({ name: 'house' }); confetti(); sfx.chime(); toast('Welcome, ' + p.name + '! \ud83d\udc95');
+  } else {
+    const src = byId(v.id);
+    for (const k of ['skin', 'hairColour', 'hairStyle', 'top', 'topStyle', 'bottom', 'bottomStyle', 'shoes', 'extra', 'extraColour', 'dummy']) src[k] = p[k];
+    save(); go(v.back || { name: 'house' });
   }
 }
-function speak(id, text) {
-  const el = app.querySelector(`.pp[data-pid="${id}"]`); if (!el) return;
-  const b = document.createElement('span'); b.className = 'say'; b.textContent = text; el.appendChild(b);
-  const svg = el.querySelector('svg'); svg.classList.remove('hop'); void svg.getBoundingClientRect(); svg.classList.add('hop');
-  setTimeout(() => b.remove(), 2200);
+
+// ---------- going out: the car ----------
+function tripStart(fromPlace) {
+  const here = fromPlace ? S.people.filter(p => p.at === fromPlace) : S.people.filter(p => p.at === 'home');
+  if (!here.length) { toast('Nobody here'); return; }
+  const chosen = new Set(here.map(p => p.id));
+  const body = () => `<h2>\ud83d\ude97 Who's coming?</h2><p>Tap to choose. Anyone not chosen stays ${fromPlace ? 'here' : 'at home'}.</p>
+    <div class="fam">${here.map(p => `<button class="fm${chosen.has(p.id) ? ' on' : ''}" data-m="tog" data-v="${p.id}" data-keep="1"><span class="mini">${draw(p)}</span><b>${esc(p.name)}</b><small>${chosen.has(p.id) ? '\u2714 coming' : 'staying'}</small></button>`).join('')}</div>
+    <div class="row"><button class="btn" data-m="close">Cancel</button><button class="btn pink big" data-m="go">Let's go! \ud83d\ude97</button></div>`;
+  const handle = res => {
+    if (res.a === 'tog') {
+      if (chosen.has(res.v)) chosen.delete(res.v); else chosen.add(res.v);
+      res.m.querySelector('.box').innerHTML = body(); sfx.tap();
+      return new Promise(r2 => { res.m._res = r2; }).then(handle);
+    }
+    if (res.a !== 'go') return;
+    if (!chosen.size) { toast('Choose who is coming'); return; }
+    const goers = here.filter(p => chosen.has(p.id));
+    if (!goers.some(grown)) { sfx.no(); toast('A grown-up needs to come to drive the car'); return; }
+    savePositions();
+    for (const p of goers) { p.at = 'car'; const r = rtOf(p); r.q = []; r.busy = null; r.pose = 'stand'; r.carriedBy = null; r.inLift = 0; }
+    S.carAt = 'out'; save(); sfx.honk();
+    go({ name: 'town', from: fromPlace || 'home' });
+  };
+  modal(body()).then(handle);
 }
 
-async function goodnight() {
-  sfx.night();
-  await modal(`<div class="moon">🌙</div><h2>Goodnight, everyone</h2><p>Everyone snuggles into bed. Sweet dreams!</p><div class="row"><button class="btn pink" data-m="ok">Good morning! ☀️</button></div>`, 'nightm');
-  S.day++; S.hour = 7;
-  const birthdays = [];
-  for (const p of S.people) {
-    if (p.mum) continue;
-    p.needs.sleep = 100;
-    p.needs.food = Math.max(0, p.needs.food - 25); p.needs.clean = Math.max(0, p.needs.clean - 15); p.needs.fun = Math.max(0, p.needs.fun - 10);
-    if (p.age >= 100) continue;
-    p.bdayIn = (p.bdayIn ?? S.speed) - 1;
-    if (p.bdayIn <= 0) { p.bdayIn = S.speed; birthdays.push(p); }
+// ---------- the town, from above ----------
+let town = null;
+function townScreen() {
+  const from = D.PLACES.find(q => q.id === view.from) || D.PLACES[0];
+  app.innerHTML = `<div class="ts">
+    <header class="hud"><div class="money">${money(S.money)}</div><div class="carppl">${S.people.filter(p => p.at === 'car').map(p => `<span class="mini">${draw(p)}</span>`).join('')}</div></header>
+    <div class="twrap"><canvas class="town"></canvas><button class="btn pink big goin" hidden data-act="goin"></button></div>
+    <nav class="dests">${D.PLACES.map(q => `<button class="dest" data-act="dest" data-v="${q.id}"><span>${q.icon}</span>${esc(signName(q.id))}</button>`).join('')}</nav>
+    <p class="small tip">Hold your finger on the map and the car drives towards it. Or tap a place below.</p>
+  </div>`;
+  const cv = app.querySelector('canvas.town');
+  town = { cv, cx: cv.getContext('2d'), car: { x: from.park[0], y: from.park[1], a: from.id === 'home' ? 0 : -Math.PI / 2, v: 0 }, finger: null, path: null, near: null, last: performance.now(), dpr: 1, run: true };
+  const resize = () => { const b = cv.parentElement.getBoundingClientRect(); town.dpr = Math.min(2, devicePixelRatio || 1); cv.width = b.width * town.dpr; cv.height = b.height * town.dpr; cv.style.width = b.width + 'px'; cv.style.height = b.height + 'px'; };
+  resize(); town.resize = resize; addEventListener('resize', resize);
+  const pt = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  cv.addEventListener('pointerdown', e => { town.finger = pt(e); town.path = null; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
+  cv.addEventListener('pointermove', e => { if (town.finger) town.finger = pt(e); });
+  const up = () => { town.finger = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  requestAnimationFrame(townLoop);
+}
+function stopTown() { if (town) { town.run = false; removeEventListener('resize', town.resize); town = null; } }
+const onRoad = (x, y) => D.TOWN.ROADS_X.some(r => Math.abs(x - r) < D.TOWN.RW) || D.TOWN.ROADS_Y.some(r => Math.abs(y - r) < D.TOWN.RW);
+// a route along the roads: from the car to the nearest crossing, across the grid, then to the place
+function roadPath(from, to) {
+  const X = D.TOWN.ROADS_X, Y = D.TOWN.ROADS_Y, pts = [];
+  const nearest = (a, v) => a.reduce((b, c) => Math.abs(c - v) < Math.abs(b - v) ? c : b);
+  // get onto a road
+  let x = from.x, y = from.y;
+  const vx = nearest(X, x), hy = nearest(Y, y);
+  if (Math.abs(vx - x) < Math.abs(hy - y)) x = vx; else y = hy;
+  pts.push({ x, y });
+  const tx = to[0], ty = to[1];
+  const onV = X.includes(tx) ? tx : null, onH = Y.includes(ty) ? ty : null;
+  // which road the car is on
+  const carV = X.includes(x), carH = Y.includes(y);
+  if (onV !== null) {
+    // target sits on a vertical road
+    if (carV && x === onV) { pts.push({ x: tx, y: ty }); return pts; }
+    const yy = carH ? y : nearest(Y, y);
+    if (!carH) pts.push({ x, y: yy });
+    pts.push({ x: onV, y: yy }); pts.push({ x: tx, y: ty });
+  } else {
+    if (carH && y === onH) { pts.push({ x: tx, y: ty }); return pts; }
+    const xx = carV ? x : nearest(X, x);
+    if (!carV) pts.push({ x: xx, y });
+    pts.push({ x: xx, y: onH }); pts.push({ x: tx, y: ty });
   }
-  save(); house();
-  for (const p of birthdays) await birthday(p);
-  nextBaby();
+  return pts;
 }
-async function birthday(p) {
-  const before = stage(p);
-  p.age = Math.min(100, p.age + (p.age < 20 ? 1 : 5));
-  const after = stage(p);
-  story(p, `Turned ${p.age}. 🎂`);
-  save(); house(); confetti(); sfx.chime();
-  const grow = before !== after ? `<p class="grow">${esc(p.name)} is ${after === 'toddler' ? 'a toddler' : after === 'child' ? 'a big kid' : after === 'teen' ? 'a teenager' : after === 'adult' ? 'all grown up' : after === 'elder' ? 'a grandparent age now' : '100 and will stay in the family forever'}! 🌟</p>` : '';
-  await modal(`${cake(p.age)}<h2>Happy ${ord(p.age)} birthday, ${esc(p.name)}!</h2><div class="bdp">${P.draw(p)}</div>${grow}<div class="row"><button class="btn pink" data-m="ok">🎉 Hooray!</button></div>`, 'bday');
-  const m = MS[p.age];
-  if (m) await milestone(p, m);
-}
-async function milestone(p, m) {
-  let html = `<h2>${esc(m.t(p))}</h2><div class="bdp">${P.draw(p)}</div><p>${esc(m.q.replace('they', she(p)).replace('their', her(p)).replace('They', she(p)[0].toUpperCase() + she(p).slice(1)))}</p>`;
-  if (m.input) html += `<div class="row"><input class="field" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Name" value="${pick(p.boy ? BOYS : GIRLS)}"><button class="btn round" data-m="rname" data-boy="${Math.random() < 0.5 ? 1 : 0}">🎲</button></div><div class="row"><button class="btn pink" data-m="ok">That's it!</button></div>`;
-  else html += `<div class="choices">${m.c.map((c, i) => `<button class="btn${i === 0 ? ' pink' : ''}" data-m="${i}">${esc(c)}</button>`).join('')}</div>`;
-  const r = await modal(html, 'ms');
-  const choice = m.input ? (r.v || pick(GIRLS)) : m.c[+r.a] || m.c[0];
-  if (m.set) p[m.set] = choice.replace(/\s*\S+$/u, '').trim() || choice;
-  if (m.partner && choice.startsWith('Get married')) {
-    const rr = await modal(`<h2>Who is ${esc(p.name)} marrying?</h2><div class="row"><input class="field" maxlength="20" autocomplete="off" autocapitalize="words" value="${pick([...BOYS, ...GIRLS])}"><button class="btn round" data-m="rname" data-boy="${p.boy ? 0 : 1}">🎲</button></div><div class="row"><button class="btn pink" data-m="ok">💍 Wedding time!</button></div>`, 'ms');
-    p.partner = rr.v || pick(BOYS);
-    confetti(); sfx.chime();
+function townLoop(now) {
+  if (!town || !town.run) return;
+  const t = town, dt = Math.min(0.05, (now - t.last) / 1000); t.last = now;
+  const c = t.car, cv = t.cv, W = cv.width / t.dpr, Hh = cv.height / t.dpr;
+  const sc = Math.min(1.1, Math.max(0.55, Math.min(W, Hh) / 700));
+  const cam = { x: c.x - W / 2 / sc, y: c.y - Hh / 2 / sc };
+  // steering
+  let target = null;
+  if (t.finger) target = { x: cam.x + t.finger.x / sc, y: cam.y + t.finger.y / sc };
+  else if (t.path && t.path.length) { target = t.path[0]; if (Math.hypot(target.x - c.x, target.y - c.y) < 12) { t.path.shift(); target = t.path[0] || null; } }
+  const road = onRoad(c.x, c.y), max = (road ? 330 : 140) * (t.path ? 1.1 : 1);
+  if (target) {
+    const want = Math.atan2(target.y - c.y, target.x - c.x);
+    let da = want - c.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    c.a += Math.max(-1, Math.min(1, da)) * dt * (t.path ? 9 : 5);
+    const dist = Math.hypot(target.x - c.x, target.y - c.y);
+    const goal = Math.min(max, dist * 3) * (Math.abs(da) > 1.5 ? 0.3 : 1);
+    c.v += (goal - c.v) * Math.min(1, dt * 3);
+  } else c.v *= Math.max(0, 1 - dt * 4);
+  c.x = Math.max(20, Math.min(D.TOWN.W - 20, c.x + Math.cos(c.a) * c.v * dt));
+  c.y = Math.max(20, Math.min(D.TOWN.H - 20, c.y + Math.sin(c.a) * c.v * dt));
+  // close to a place?
+  const near = D.PLACES.find(q => Math.hypot(q.park[0] - c.x, q.park[1] - c.y) < 70);
+  if (near !== t.near) {
+    t.near = near;
+    const b = app.querySelector('.goin');
+    if (b) { b.hidden = !near; if (near) { b.textContent = (near.id === 'home' ? '\ud83c\udfe0 Go home' : '\ud83d\udeaa Go in to ' + signName(near.id)); b.dataset.v = near.id; sfx.pop(); } }
   }
-  const line = m.s(p, choice);
-  if (line) story(p, line);
-  save(); house();
-  if (m.baby && choice.startsWith('Yes')) pendingBabies.push(p.id);
+  if (t.path && !t.path.length) { t.path = null; }
+  drawTown(t, W, Hh, sc, cam);
+  requestAnimationFrame(townLoop);
+}
+function drawTown(t, W, Hh, sc, cam) {
+  const g = t.cx, T = D.TOWN, nt = night();
+  g.setTransform(t.dpr, 0, 0, t.dpr, 0, 0);
+  g.fillStyle = nt ? '#2f5a3a' : '#8fdc8f'; g.fillRect(0, 0, W, Hh);
+  g.save(); g.scale(sc, sc); g.translate(-cam.x, -cam.y);
+  // grass texture
+  g.fillStyle = nt ? '#3a6a46' : '#a3e6a0';
+  for (let i = 0; i < 160; i++) { const x = (i * 337) % T.W, y = (i * 571) % T.H; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+  // roads
+  g.fillStyle = '#5b5866';
+  for (const x of T.ROADS_X) g.fillRect(x - T.RW, 0, T.RW * 2, T.H);
+  for (const y of T.ROADS_Y) g.fillRect(0, y - T.RW, T.W, T.RW * 2);
+  g.strokeStyle = '#fff'; g.lineWidth = 4; g.setLineDash([22, 18]);
+  for (const x of T.ROADS_X) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, T.H); g.stroke(); }
+  for (const y of T.ROADS_Y) { g.beginPath(); g.moveTo(0, y); g.lineTo(T.W, y); g.stroke(); }
+  g.setLineDash([]);
+  // trees
+  for (let i = 0; i < 50; i++) { const x = (i * 613 + 100) % T.W, y = (i * 389 + 60) % T.H; if (onRoad(x, y) || D.PLACES.some(q => Math.abs(q.x - x) < 190 && Math.abs(q.y - y) < 150)) continue; g.fillStyle = '#3ec47a'; g.beginPath(); g.arc(x, y, 26, 0, 7); g.fill(); g.fillStyle = '#2f9a5e'; g.beginPath(); g.arc(x + 8, y + 8, 14, 0, 7); g.fill(); }
+  // places
+  for (const q of D.PLACES) {
+    const w = q.w || 280, h = 200;
+    if (q.green) {
+      g.fillStyle = '#6fcf6f'; roundRect(g, q.x - w / 2, q.y - h / 2, w, h, 30); g.fill();
+      g.fillStyle = '#6fb6ff'; g.beginPath(); g.ellipse(q.x + 60, q.y + 10, 60, 34, 0, 0, 7); g.fill();
+      g.fillStyle = '#ffd23f'; g.fillRect(q.x - 100, q.y - 40, 60, 10);
+    } else {
+      g.fillStyle = 'rgba(0,0,0,.18)'; roundRect(g, q.x - w / 2 + 8, q.y - h / 2 + 10, w, h, 18); g.fill();
+      g.fillStyle = q.col; roundRect(g, q.x - w / 2, q.y - h / 2, w, h, 18); g.fill();
+      g.fillStyle = q.roof; roundRect(g, q.x - w / 2 + 16, q.y - h / 2 + 16, w - 32, h - 32, 12); g.fill();
+      if (q.id === 'hospital') { g.fillStyle = '#fff'; g.fillRect(q.x - 12, q.y - 40, 24, 80); g.fillRect(q.x - 40, q.y - 12, 80, 24); }
+      if (q.id === 'pool') { g.fillStyle = '#9fe3ff'; roundRect(g, q.x - 90, q.y - 50, 180, 100, 20); g.fill(); }
+    }
+    // the sign
+    const name = signName(q.id);
+    g.font = '900 30px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tw = g.measureText(name).width + 70;
+    g.fillStyle = '#fff'; roundRect(g, q.x - tw / 2, q.y - 24, tw, 48, 24); g.fill();
+    g.strokeStyle = '#3a2442'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = '#3a2442'; g.fillText(q.icon + ' ' + name, q.x, q.y + 2);
+    // parking spot
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5; g.setLineDash([10, 8]); g.beginPath(); g.arc(q.park[0], q.park[1], 34, 0, 7); g.stroke(); g.setLineDash([]);
+    // people waiting there
+    const n = S.people.filter(p => p.at === q.id).length;
+    if (n) { g.fillStyle = '#ff4f8b'; g.beginPath(); g.arc(q.x + tw / 2 - 6, q.y - 26, 20, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '900 22px system-ui'; g.fillText(n, q.x + tw / 2 - 6, q.y - 25); }
+  }
+  // path
+  if (t.path && t.path.length) { g.strokeStyle = 'rgba(255,79,139,.7)'; g.lineWidth = 10; g.setLineDash([2, 18]); g.lineCap = 'round'; g.beginPath(); g.moveTo(t.car.x, t.car.y); for (const p of t.path) g.lineTo(p.x, p.y); g.stroke(); g.setLineDash([]); }
+  // the car
+  const c = t.car;
+  g.save(); g.translate(c.x, c.y); g.rotate(c.a);
+  g.fillStyle = 'rgba(0,0,0,.25)'; roundRect(g, -34, -18, 72, 42, 12); g.fill();
+  g.fillStyle = S.carColour; roundRect(g, -38, -22, 76, 44, 14); g.fill(); g.strokeStyle = '#3a2442'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#c7f0ff'; roundRect(g, 4, -17, 18, 34, 6); g.fill(); roundRect(g, -30, -15, 12, 30, 5); g.fill();
+  g.fillStyle = '#fff3a6'; g.fillRect(34, -18, 5, 9); g.fillRect(34, 9, 5, 9);
+  g.restore();
+  g.restore();
+  if (t.finger) { g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 4; g.beginPath(); g.arc(t.finger.x, t.finger.y, 26, 0, 7); g.stroke(); }
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function arrive(id) {
+  const inCar = S.people.filter(p => p.at === 'car');
+  for (const p of inCar) p.at = id;
+  if (id === 'home') {
+    S.carAt = 'home';
+    inCar.forEach((p, i) => { const r = rtOf(p); r.f = 0; r.x = D.HX0 + 40 + i * 36; r.q = []; r.pose = 'stand'; r.carriedBy = null; p.f = 0; p.x = r.x; });
+    const b = inCar.find(isBaby); if (b) { const c = inCar.find(grown); if (c) rtOf(b).carriedBy = c.id; }
+    save(); sfx.chime(); go({ name: 'house' }); toast('Home sweet home \ud83c\udfe0'); return;
+  }
+  save(); sfx.pop(); go({ name: 'place', id });
 }
 
-async function lifeStory(p) {
-  const list = (p.story || []).map(e => `<li><b>Day ${e.d}</b> ${esc(e.t)}</li>`).join('') || '<li>Nothing yet. Their story is just beginning!</li>';
-  const kids = S.people.filter(q => q.parent === p.id).map(q => esc(q.name));
-  await modal(`<div class="bdp">${P.draw(p)}</div><h2>${esc(p.name)}'s life story</h2>
-    <p class="small">${relation(p)}${p.partner ? ` · married to ${esc(p.partner)}` : ''}${p.hobby ? ` · loves ${esc(p.hobby.toLowerCase())}` : ''}${kids.length ? ` · children: ${kids.join(', ')}` : ''}</p>
-    <ol class="life">${list}</ol><div class="row"><button class="btn pink" data-m="ok">Close</button></div>`, 'lifem');
+// ---------- places in town ----------
+const PLACE_INFO = {
+  toys: { bg: ['#ffe1e1', '#ffd23f'], hi: 'Toys for every room in the house. They go in your bag.' },
+  homeshop: { bg: ['#d4f5ee', '#5ccfa4'], hi: 'Things to make the house lovely. They go in your bag.' },
+  super: { bg: ['#d6ebff', '#2f80ed'], hi: 'Fill the fridge, and you can work on the tills.' },
+  burger: { bg: ['#fff2c4', '#d93025'], hi: 'Eat here, everyone together. You can work here too.' },
+  clothes: { bg: ['#f6d6ff', '#c56cf0'], hi: 'New clothes for the wardrobe. Everyone in the family can wear them.' },
+  park: { bg: ['#d9f7d2', '#3ec47a'], hi: 'Swings, a slide and ducks. Free!' },
+  pool: { bg: ['#d6f3ff', '#2a7fbf'], hi: 'Splash about. Comes out clean too!' },
+  school: { bg: ['#ffe8cc', '#f2a65a'], hi: 'Children from 4 to 17 can stay here while you go somewhere else. Come back to pick them up.' },
+  hospital: { bg: ['#f4f6fb', '#d93025'], hi: 'Have a new baby here.' },
+};
+function placeScreen() {
+  const id = view.id, q = D.PLACES.find(x => x.id === id), info = PLACE_INFO[id];
+  const here = S.people.filter(p => p.at === id);
+  let body = '';
+  if (D.SHOPS[id]) {
+    const per = id === 'burger' ? Math.max(1, here.length) : 1;
+    body = `<div class="shopgrid">${D.SHOPS[id].map(it => `<button class="item" data-act="buy" data-v="${it.id}">${art(it.art)}<b>${esc(it.name)}</b>${it.desc ? `<small>${esc(it.desc)}</small>` : ''}<em>${money(it.price * (id === 'burger' ? per : 1))}${id === 'burger' && per > 1 ? ` <small>(${per} \u00d7 ${money(it.price)})</small>` : ''}</em></button>`).join('')}</div>`;
+  }
+  if (id === 'clothes') {
+    const m = here.find(p => !isBaby(p)) || mum();
+    body = `<div class="shopgrid">${D.CLOTHES.map(c => { const own = S.owned.includes(c.id); const look = Object.assign({}, m, c.kind === 'topStyle' ? { topStyle: c.id } : c.kind === 'bottomStyle' ? { bottomStyle: c.id, topStyle: 'tee' } : { extra: c.id }); return `<button class="item${own ? ' owned' : ''}" data-act="buyc" data-v="${c.id}"><span class="mini big">${draw(look, 'happy')}</span><b>${esc(c.name)}</b><em>${own ? '\u2714 In the wardrobe' : money(c.price)}</em></button>`; }).join('')}</div>
+      <div class="row">${here.filter(p => !isBaby(p) || true).map(p => `<button class="btn" data-act="tryon" data-v="${p.id}">\ud83d\udc57 Dress ${esc(p.name)}</button>`).join('')}</div>`;
+  }
+  const acts = [];
+  if (id === 'burger' || id === 'super') acts.push(`<button class="btn pink big" data-act="work" data-v="${id}">\ud83d\udcbc Work a shift</button>`);
+  if (id === 'park') acts.push(`<button class="btn big" data-act="fun" data-v="swings">\ud83c\udfa0 Swings</button><button class="btn big" data-act="fun" data-v="slide">\ud83d\udedd Slide</button><button class="btn big" data-act="fun" data-v="ducks">\ud83e\udd86 Feed the ducks</button><button class="btn big" data-act="fun" data-v="picnic">\ud83e\uddfa Picnic</button>`);
+  if (id === 'pool') acts.push(`<button class="btn big" data-act="fun" data-v="swim">\ud83c\udfca Swim</button><button class="btn big" data-act="fun" data-v="splash">\ud83d\udca6 Water slide</button>`);
+  if (id === 'hospital') acts.push(here.some(p => p.mum) ? `<button class="btn pink big" data-act="havebaby">\ud83d\udc76 Have a baby</button>` : `<p class="small">Mum needs to be here to have a baby.</p>`);
+  if (id === 'school') acts.push(`<button class="btn big" data-act="fun" data-v="learn">\ud83d\udcda Learn something</button>`);
+  app.innerHTML = `<div class="ps" style="--a:${info.bg[0]};--b:${info.bg[1]}">
+    <header class="hud"><div class="money">${money(S.money)}</div><h1 class="pname">${q.icon} ${esc(signName(id))}</h1><button class="btn round" data-act="sign" data-v="${id}" aria-label="Rename">\u270f\ufe0f</button></header>
+    <section class="pscene">${sceneSvg(id)}<div class="row folkrow">${here.map(p => `<div class="pp2" data-id="${p.id}">${draw(p)}<span>${esc(p.name)}</span></div>`).join('')}</div></section>
+    <p class="hi">${esc(info.hi)}</p>
+    ${acts.length ? `<div class="row">${acts.join('')}</div>` : ''}
+    ${body}
+    <div class="row"><button class="btn big" data-act="leave">\ud83d\ude97 Back to the car</button></div>
+  </div>`;
+}
+function sceneSvg(id) {
+  const L = 'stroke="#3a2442" stroke-width="3"';
+  const back = {
+    toys: `<rect width="800" height="300" fill="#ffe1e1"/>${[0, 1, 2, 3].map(i => `<rect x="${30 + i * 190}" y="30" width="170" height="200" fill="#fff" ${L}/>${[0, 1, 2].map(j => `<path d="M${30 + i * 190} ${90 + j * 60}h170" ${L}/>${[0, 1, 2].map(k => `<g transform="translate(${40 + i * 190 + k * 55},${40 + j * 60}) scale(.45)">${D.ART[['teddy', 'robot', 'unicorn', 'ball', 'doll', 'train', 'bunny', 'puppy', 'castle'][(i + j * 3 + k) % 9]]()}</g>`).join('')}`).join('')}`).join('')}`,
+    homeshop: `<rect width="800" height="300" fill="#d4f5ee"/><g transform="translate(40,120) scale(1.6)">${D.ART.sofa2()}</g><g transform="translate(240,80) scale(1.8)">${D.ART.lamp()}</g><g transform="translate(420,120) scale(1.4)">${D.ART.fishtank()}</g><g transform="translate(600,60) scale(1.8)">${D.ART.bookcase()}</g>`,
+    super: `<rect width="800" height="300" fill="#d6ebff"/>${[0, 1, 2, 3].map(i => `<rect x="${20 + i * 200}" y="40" width="180" height="190" fill="#fff" ${L}/>${[0, 1, 2].map(j => `<path d="M${20 + i * 200} ${100 + j * 50}h180" ${L}/>${[0, 1, 2, 3, 4].map(k => `<rect x="${30 + i * 200 + k * 34}" y="${66 + j * 50}" width="26" height="32" rx="4" fill="${['#ff5c5c', '#ffd23f', '#3ec4a0', '#2f80ed', '#ff9f43'][(k + j + i) % 5]}"/>`).join('')}`).join('')}`).join('')}`,
+    burger: `<rect width="800" height="300" fill="#fff2c4"/><rect x="0" y="0" width="800" height="70" fill="#d93025"/><text x="400" y="50" font-size="34" text-anchor="middle" font-weight="900" fill="#ffcd3c">MENU</text>${['burger', 'fries', 'shake', 'icecream', 'kidsmeal'].map((a, i) => `<g transform="translate(${60 + i * 140},90) scale(.9)">${D.ART[a]()}</g>`).join('')}<rect x="0" y="200" width="800" height="100" fill="#c98a55"/>`,
+    clothes: `<rect width="800" height="300" fill="#f6d6ff"/><path d="M20 60H780" stroke="#c9a227" stroke-width="8"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => `<g transform="translate(${30 + i * 68},50) scale(.8)">${D.ART.hanger(['#ff6f9f', '#b68cff', '#6fd3ff', '#ffd23f', '#3ec4a0', '#ff9f43'][i % 6])}</g>`).join('')}`,
+    park: `<rect width="800" height="300" fill="#bfe8ff"/><rect y="200" width="800" height="100" fill="#7bd389"/><path d="M80 200 L120 60 L160 200 M120 60 H260 M220 60 L260 200 L300 60" stroke="#ff5c5c" stroke-width="8" fill="none"/><path d="M150 60 V150 M190 60 V150" stroke="#3a2442" stroke-width="3"/><rect x="140" y="148" width="60" height="10" fill="#ffd23f"/><path d="M450 200 L540 80 L560 80 L560 200" stroke="#2f80ed" stroke-width="10" fill="none"/><path d="M540 80 L640 200" stroke="#ffd23f" stroke-width="18"/><ellipse cx="700" cy="250" rx="80" ry="24" fill="#6fb6ff"/><text x="690" y="255" font-size="26">\ud83e\udd86</text>`,
+    pool: `<rect width="800" height="300" fill="#e8f7ff"/><rect y="160" width="800" height="140" fill="#4fc3f7"/>${[0, 1, 2, 3, 4].map(i => `<path d="M0 ${180 + i * 24} q50 -12 100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0" stroke="#fff" stroke-width="3" fill="none" opacity=".6"/>`).join('')}<path d="M620 160 Q700 40 760 20" stroke="#ff8fc1" stroke-width="20" fill="none"/>`,
+    school: `<rect width="800" height="300" fill="#ffe8cc"/><rect x="200" y="40" width="400" height="160" fill="#3c6b4a" stroke="#a06a42" stroke-width="12"/><text x="400" y="110" font-size="40" text-anchor="middle" fill="#fff" font-weight="800">A B C  1 2 3</text><text x="400" y="160" font-size="30" text-anchor="middle" fill="#fff">\u2b50 \ud83c\udf08 \u2b50</text>`,
+    hospital: `<rect width="800" height="300" fill="#f4f6fb"/><rect x="340" y="30" width="120" height="120" rx="20" fill="#fff" ${L}/><rect x="385" y="45" width="30" height="90" fill="#d93025"/><rect x="355" y="75" width="90" height="30" fill="#d93025"/><rect x="60" y="150" width="180" height="60" rx="10" fill="#d6ebff" ${L}/><rect x="560" y="150" width="180" height="60" rx="10" fill="#ffe3ef" ${L}/>`,
+  }[id] || '';
+  return `<svg viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice" class="pbg">${back}</svg>`;
+}
+async function buy(itemId) {
+  const id = view.id, it = D.SHOPS[id].find(x => x.id === itemId);
+  const here = S.people.filter(p => p.at === id);
+  const cost = it.price * (id === 'burger' ? Math.max(1, here.length) : 1);
+  if (S.money < cost) { sfx.no(); toast('Not enough money! Work a shift at the burger place or the supermarket \ud83d\udcbc'); return; }
+  S.money -= cost; sfx.coin();
+  if (id === 'toys' || id === 'homeshop') { S.bag.push(it.id); toast(it.name + ' is in your bag \ud83c\udf92'); }
+  else if (id === 'super') {
+    if (it.stock) { S[it.stock[0]] += it.stock[1]; toast('Bought: ' + it.name + ' \ud83d\uded2'); }
+    if (it.treat) { here.forEach(p => p.needs.fun = Math.min(100, p.needs.fun + 30)); hopHere('\ud83c\udf67'); toast('Ice lollies for everyone!'); }
+  } else if (id === 'burger') {
+    here.forEach(p => { p.needs.food = Math.min(100, p.needs.food + 100 * it.meal); if (it.fun) p.needs.fun = Math.min(100, p.needs.fun + 25); });
+    hopHere('\ud83d\ude0b');
+    if (it.toy) { const kids = here.filter(p => !p.mum); const n = Math.max(1, kids.length); for (let i = 0; i < n; i++) S.bag.push(pick(D.MEAL_TOYS)); toast('Yum! And ' + (n > 1 ? n + ' toys' : 'a toy') + ' in your bag \ud83c\udf81'); }
+    else toast('Yum! \ud83c\udf54');
+  }
+  save(); const m = app.querySelector('.money'); if (m) m.textContent = money(S.money);
+}
+function hopHere(e) {
+  app.querySelectorAll('.pp2').forEach((el, i) => { setTimeout(() => { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); const s = document.createElement('span'); s.className = 'bub'; s.textContent = e; el.appendChild(s); setTimeout(() => s.remove(), 1600); }, i * 120); });
+}
+function placeFun(kind) {
+  const here = S.people.filter(p => p.at === view.id);
+  const fx = { swings: ['\ud83c\udfa0', { fun: 35 }], slide: ['\ud83d\udedd', { fun: 35 }], ducks: ['\ud83e\udd86', { fun: 25, love: 15 }], picnic: ['\ud83e\uddfa', { food: 40, fun: 15 }], swim: ['\ud83c\udfca', { fun: 35, clean: 50 }], splash: ['\ud83d\udca6', { fun: 45, clean: 30 }], learn: ['\u2b50', { fun: 10 }] }[kind];
+  for (const p of here) for (const k in fx[1]) p.needs[k] = Math.min(100, p.needs[k] + fx[1][k]);
+  if (kind === 'picnic' && S.food > 0) S.food--;
+  hopHere(fx[0]); sfx.pop(); save();
+  if (kind === 'learn') toast(pick(['Learned to count to 100!', 'Learned about dinosaurs!', 'Learned a new song!', 'Painted a picture!', 'Learned some French!']));
 }
 
-function settings() {
-  const kids = S.people.filter(p => !p.mum);
-  app.innerHTML = `<header class="top"><button class="btn" data-act="home">‹ Back</button><h1>Settings</h1><span class="spacer"></span></header>
-    <div class="card"><h2>Birthdays</h2><p class="small">How often does everyone have a birthday?</p>
-      <div class="seg">${[[1, 'Every night'], [2, 'Every 2 nights'], [3, 'Every 3 nights']].map(([n, l]) => `<button class="${S.speed === n ? 'on' : ''}" data-act="speed" data-n="${n}">${l}</button>`).join('')}</div></div>
-    <div class="card"><h2>Sounds</h2><button class="btn${S.sound ? ' pink' : ''}" data-act="sound">${S.sound ? '🔊 On' : '🔇 Off'}</button></div>
-    <div class="card"><h2>Your family</h2><p>${kids.length} in the family, ${S.day} days so far.</p>
-      <div class="famlist">${kids.map(p => `<span>${esc(p.name)} (${p.age >= 100 ? '100+' : p.age})</span>`).join('')}</div></div>
-    <div class="card"><h2>Privacy</h2><p class="small">Everything stays on this device. No accounts, no ads and nothing is ever sent anywhere.</p></div>
-    <div class="card"><h2>Start again</h2><p class="small">This clears the whole family. It can't be undone.</p><button class="btn" data-act="reset">Start a new family</button></div>`;
+// ---------- jobs ----------
+function jobScreen() {
+  const id = view.id;
+  app.innerHTML = `<div class="js"><header class="hud"><div class="money">${money(S.money)}</div><h1 class="pname">\ud83d\udcbc ${esc(signName(id))}</h1><div class="timer">60</div></header><div class="jobarea"></div><p class="hi jobhint"></p></div>`;
+  if (id === 'burger') burgerJob(); else tillJob();
+}
+let jobT = null;
+function endJob(earned, label) {
+  clearInterval(jobT); jobT = null;
+  S.money += earned; save(); sfx.chime(); if (earned > 10) confetti();
+  modal(`<h2>Shift over!</h2><p>${label}</p><p class="earn">+${money(earned)}</p><div class="row"><button class="btn pink big" data-m="ok">Brilliant!</button></div>`).then(() => go({ name: 'place', id: view.id }));
+}
+function countdown(secs, onTick, onEnd) {
+  let left = secs; const el = app.querySelector('.timer');
+  jobT = setInterval(() => { left--; if (el) el.textContent = left; onTick && onTick(left); if (left <= 0) onEnd(); }, 1000);
+}
+function burgerJob() {
+  const parts = [['bun', '#e8a24c', 'Bun'], ['burger', '#7a3f22', 'Burger'], ['cheese', '#ffd23f', 'Cheese'], ['lettuce', '#7bd389', 'Lettuce'], ['tomato', '#ff5c5c', 'Tomato'], ['onion', '#e9d4ff', 'Onion']];
+  let order = [], made = [], done = 0, earned = 0;
+  const area = app.querySelector('.jobarea'), hint = app.querySelector('.jobhint');
+  hint.textContent = 'Make the burger on the ticket, from the bottom up. Each one earns \u00a33.';
+  const layer = (id, i, total) => { const p = parts.find(x => x[0] === id); const top = id === 'bun' && i === total - 1 && i > 0; return `<div class="layer ${id}${top ? ' top' : ''}" style="background:${p[1]}"></div>`; };
+  const newOrder = () => { const fill = 1 + Math.floor(Math.random() * 3) + (done > 3 ? 1 : 0); order = ['bun']; const mids = parts.slice(1); for (let i = 0; i < fill; i++) order.push(pick(mids)[0]); order.push('bun'); made = []; };
+  const show = () => {
+    area.innerHTML = `<div class="bjob"><div class="ticket"><b>Order ${done + 1}</b>${order.slice().reverse().map(o => `<span>${parts.find(x => x[0] === o)[2]}</span>`).join('')}</div>
+      <div class="plate">${made.map((m, i) => layer(m, i, order.length)).reverse().join('')}</div>
+      <div class="bins">${parts.map(p => `<button class="bin" data-act="part" data-v="${p[0]}"><i style="background:${p[1]}"></i>${p[2]}</button>`).join('')}</div>
+      <div class="earned">Earned: ${money(earned)}</div></div>`;
+  };
+  newOrder(); show();
+  view.part = v => {
+    if (v !== order[made.length]) { sfx.no(); made = []; area.querySelector('.plate').classList.add('shake'); setTimeout(show, 350); return; }
+    made.push(v); sfx.pop();
+    if (made.length === order.length) { done++; earned += 3; sfx.coin(); setTimeout(() => { newOrder(); show(); }, 450); }
+    show();
+  };
+  countdown(60, null, () => endJob(earned, `You made ${done} burger${done === 1 ? '' : 's'}.`));
+}
+function tillJob() {
+  const goods = ['shopping', 'milk', 'fruit', 'bubbles', 'cake', 'lolly', 'burger', 'shake', 'teddy', 'ball'];
+  let earned = 0, scanned = 0, items = [], t0 = performance.now(), spawn = 0;
+  const area = app.querySelector('.jobarea'), hint = app.querySelector('.jobhint');
+  hint.textContent = 'Tap each thing on the belt to scan it before it falls off the end. 50p each.';
+  area.innerHTML = `<div class="tjob"><div class="belt"></div><div class="scanner">\ud83d\udd34 SCAN</div><div class="earned">Earned: \u00a30</div></div>`;
+  const belt = area.querySelector('.belt');
+  belt.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.good'); if (!el || el.classList.contains('done')) return;
+    el.classList.add('done'); sfx.beep(); scanned++; earned = Math.floor(scanned / 2);
+    area.querySelector('.earned').textContent = 'Earned: ' + money(earned) + (scanned % 2 ? '.50' : '');
+  });
+  let last = performance.now(), live = true;
+  const loop = now => {
+    if (!live || view.name !== 'job') return;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const w = belt.clientWidth, sp = 130 + scanned * 3;
+    spawn -= dt;
+    if (spawn <= 0) { spawn = Math.max(0.55, 1.3 - scanned * 0.02) * (0.7 + Math.random() * 0.6); const el = document.createElement('div'); el.className = 'good'; el.innerHTML = art(pick(goods)); el._x = -80; belt.appendChild(el); items.push(el); }
+    for (const el of items) { el._x += sp * dt; el.style.transform = `translateX(${el._x}px)`; }
+    items = items.filter(el => { if (el._x > w + 10) { el.remove(); return false; } return true; });
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  countdown(45, null, () => { live = false; endJob(Math.floor(scanned / 2), `You scanned ${scanned} thing${scanned === 1 ? '' : 's'}.`); });
 }
 
-// ---------- events ----------
-app.addEventListener('input', e => {
-  if (e.target.id === 'pname' && view.p) view.p.name = e.target.value.slice(0, 20);
-  if (e.target.id === 'bname' && view.p) view.p.name = e.target.value.slice(0, 20);
-});
+// ---------- taps on buttons ----------
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
-  if (a !== 'do') sfx.tap();
   switch (a) {
-    case 'room': S.room = b.dataset.r; save(); house(); break;
-    case 'sel': S.sel = b.dataset.id; save(); house(); break;
-    case 'do': doAction(b.dataset.a); break;
-    case 'night': goodnight(); break;
-    case 'baby': go({ name: 'newbaby' }); break;
-    case 'settings': go({ name: 'settings' }); break;
-    case 'home': go({ name: 'house' }); break;
-    case 'life': lifeStory(byId(S.sel)); break;
-    case 'dress': go({ name: 'wardrobe', id: S.sel }); break;
+    case 'newmum': go({ name: 'editor', mode: 'mum' }); break;
+    case 'import': importOld(); break;
+    case 'zin': setZoom(Z * 1.25); break;
+    case 'zout': setZoom(Z / 1.25); break;
+    case 'drive': tripStart(); break;
+    case 'bag': bagMenu(); break;
+    case 'family': familyMenu(); break;
+    case 'settings': settingsMenu(); break;
+    case 'do': doAct(b.dataset.a, b.dataset.u); break;
     case 'etab': view.tab = b.dataset.k; refreshEditor(); break;
     case 'set': {
-      const k = b.dataset.k; let v = b.dataset.v;
-      if (k === 'skin') v = +v;
-      view.p[k] = v; refreshEditor(); break;
+      if (b.dataset.locked) { sfx.no(); toast('Buy this at the Clothes Shop in town \ud83d\udc57'); return; }
+      const k = b.dataset.k; let v = b.dataset.v; if (k === 'skin') v = +v;
+      view.p[k] = v; refreshEditor(); sfx.tap(); break;
     }
     case 'dummy': view.p.dummy = !view.p.dummy; refreshEditor(); break;
     case 'sex': { const p = view.p, boy = b.dataset.v === '1'; if (p.boy !== boy) { p.boy = boy; p.name = pick(boy ? BOYS : GIRLS); p.top = boy ? '#6fd3ff' : '#ffb3cf'; p.hairStyle = boy ? 'short' : 'long'; } render(); break; }
-    case 'rname': { view.p.name = pick(view.p.boy ? BOYS : GIRLS); const inp = document.getElementById('bname'); if (inp) inp.value = view.p.name; break; }
-    case 'mumdone': {
-      const p = view.p; p.id = newId(); p.name = (p.name || '').trim() || 'Mum'; p.needs = {};
-      S.people = [p]; S.sel = p.id; save();
-      go({ name: 'newbaby' }); break;
+    case 'rname': { view.p.name = pick(view.p.boy ? BOYS : GIRLS); const inp = document.getElementById('nm'); if (inp) inp.value = view.p.name; break; }
+    case 'ecancel': if (view.mode === 'mum') go({ name: 'welcome' }); else if (view.mode === 'baby' && view.from === 'hospital') go({ name: 'place', id: 'hospital' }); else if (view.mode === 'baby' && !S.people.some(p => !p.mum)) { /* first baby can be skipped */ go({ name: 'house' }); } else go(view.back || { name: 'house' }); break;
+    case 'edone': editorDone(); break;
+    case 'dest': { if (!town) return; const q = D.PLACES.find(x => x.id === b.dataset.v); town.path = roadPath(town.car, q.park); sfx.tap(); break; }
+    case 'goin': arrive(b.dataset.v); break;
+    case 'buy': buy(b.dataset.v); break;
+    case 'buyc': {
+      const c = D.CLOTHES.find(x => x.id === b.dataset.v);
+      if (S.owned.includes(c.id)) { toast('Already in the wardrobe. Tap Dress to try it on.'); return; }
+      if (S.money < c.price) { sfx.no(); toast('Not enough money! Work a shift at the burger place or the supermarket \ud83d\udcbc'); return; }
+      S.money -= c.price; S.owned.push(c.id); save(); sfx.coin(); toast(c.name + ' is in the wardrobe! \ud83d\udc57'); render(); break;
     }
-    case 'cancel': go({ name: 'house' }); break;
-    case 'done': {
-      if (view.name === 'newbaby') {
-        const p = view.p, par = view.parent ? byId(view.parent) : null;
-        p.name = (p.name || '').trim() || pick(p.boy ? BOYS : GIRLS);
-        p.needs = { food: 70, sleep: 80, fun: 70, clean: 80, love: 90 };
-        p.bdayIn = S.speed; p.parent = par ? par.id : mum().id; p.born = S.day; p.story = [];
-        story(p, par ? `Born to ${par.name}${par.partner ? ' and ' + par.partner : ''}. Welcome to the family! 💕` : 'Born! Welcome to the world, little one. 💕');
-        if (par) story(par, `Had a baby called ${p.name}! 👶`);
-        S.people.push(p); S.sel = p.id; S.room = 'bedroom'; save();
-        if (nextBaby()) { confetti(); sfx.chime(); break; }
-        go({ name: 'house' }); confetti(); sfx.chime();
-        setTimeout(() => speak(p.id, '👶 Hello!'), 300);
-        toast(par ? `${p.name} is your new grandchild! 💕` : `Welcome, ${p.name}! 💕`);
-      } else if (view.name === 'wardrobe') {
-        const i = S.people.findIndex(q => q.id === view.id);
-        if (i >= 0) { const keep = S.people[i]; S.people[i] = Object.assign(keep, view.p, { needs: keep.needs, story: keep.story, age: keep.age }); }
-        save(); go({ name: 'house' }); speak(view.id || S.sel, '✨ Love it!');
+    case 'tryon': go({ name: 'editor', mode: 'wardrobe', id: b.dataset.v, back: { name: 'place', id: view.id } }); break;
+    case 'work': {
+      const here = S.people.filter(p => p.at === view.id);
+      if (!here.some(grown)) { toast('Only grown-ups can work'); return; }
+      go({ name: 'job', id: b.dataset.v }); break;
+    }
+    case 'part': view.part && view.part(b.dataset.v); break;
+    case 'fun': placeFun(b.dataset.v); break;
+    case 'havebaby': go({ name: 'editor', mode: 'baby', from: 'hospital' }); break;
+    case 'sign': await renameSign(b.dataset.v); render(); break;
+    case 'leave': {
+      const id = view.id, here = S.people.filter(p => p.at === id);
+      if (!here.some(grown)) {
+        toast('Only children are here. They\u2019ll wait for a grown-up to come.');
       }
-      break;
-    }
-    case 'speed': S.speed = +b.dataset.n; for (const p of S.people) if (p.bdayIn > S.speed) p.bdayIn = S.speed; save(); settings(); break;
-    case 'sound': S.sound = !S.sound; save(); settings(); break;
-    case 'reset': {
-      const r = await modal(`<h2>Start a new family?</h2><p>Everyone in this family will be gone for good.</p><div class="row"><button class="btn pink" data-m="no">Keep my family</button><button class="btn" data-m="yes">Start again</button></div>`);
-      if (r.a === 'yes') { const r2 = await modal(`<h2>Are you really sure?</h2><div class="row"><button class="btn pink" data-m="no">No, keep them</button><button class="btn" data-m="yes">Yes, start again</button></div>`); if (r2.a === 'yes') { S = fresh(); save(); view = { name: 'house' }; render(); } }
-      break;
+      tripStart(id); break;
     }
   }
 });
 
+// ---------- the loop ----------
+let last = performance.now(), acc = 0, secs = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (view.name === 'house' && houseEls) {
+    step(dt); place(); followCam(dt);
+    acc += dt;
+    if (acc > 1) {
+      acc = 0; secs++;
+      decay(1 / 3600);
+      syncFolk(); updateBars();
+      if (secs % 4 === 0) { const p = byId(sel); if (p) { const r = rtOf(p); const key = (D.roomAt(r.f, r.x) || {}).id + r.pose + !!r.busy + r.q.length; if (key !== panel.key) { panel.key = key; panel(); } } }
+      if (secs % 15 === 0) { savePositions(); save(); if (night() !== lastNight) drawHouse(); }
+      if (secs % 60 === 0) birthdays();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { savePositions(); save(); } else { const m = catchUp(); m.forEach((x, i) => setTimeout(() => toast(x), i * 3000)); birthdays(); } });
+
+const msgs = catchUp();
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+msgs.forEach((x, i) => setTimeout(() => toast(x), 600 + i * 3000));
+setTimeout(birthdays, 800);
+requestAnimationFrame(frame);
+window.__fam = { get S() { return S; }, rt, go, get view() { return view; }, doAct, arrive, save };
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

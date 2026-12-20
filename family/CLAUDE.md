@@ -1,29 +1,36 @@
 # My Family (family folder)
 
-A life game for a child, played on an iPad. She makes herself as the mum, has as many babies as she likes and looks after them in a house until they are 100. Her children grow up, marry and have babies of their own, so the family grows into grandchildren and great-grandchildren. No fail states: needs run low and faces go grumpy, but nobody is ever ill, taken away or lost.
+A life game for a child, played on an iPad. She makes herself as the mum, has babies and looks after them in a big five storey house. Everyone walks around, she drives them into town, buys things and earns money at jobs. Children grow one month for every real day. No fail states: needs run low and faces go grumpy, but nobody is ever ill, taken away or lost.
+
+Version 2 (December 2026) was rebuilt from her feedback: move around, look after the kids, drive them anywhere, bath, feed and bed them, a five storey house with eight bedrooms (her own big one), buy clothes, earn money, a toy superstore, a supermarket and a burger place, grow a month a day.
 
 ## Hard rules
 
 - No ads, purchases, accounts, chat, external links or network calls. The page has a Content Security Policy with connect-src 'none'. No external fonts, images or scripts.
-- Nothing that identifies the child goes in this repo. Every name is typed in (or picked from the built in list) and kept in localStorage (key fam.v1) on the device only.
-- Characters are original.
+- Nothing that identifies the child goes in this repo. Every name is typed in and kept in localStorage (key fam.v2, imported once from fam.v1) on the device only.
+- Characters are original. No real shop brands in the code. Shops have generic names and she can rename the signs herself on her device (Settings, or the pencil in each shop). Those names live only in her localStorage.
+
+## Files
+
+- people.js draws every person as an SVG string (viewBox 0 0 200 300, feet at y 292). Stage comes from age in years.
+- data.js holds the house layout (5 floors, 17 rooms, lift in the middle), the town map and places, shop stock, clothes and the little SVG drawings for items.
+- house.js draws the house side on as two SVG layers: back (rooms, furniture, wall and shelf items) and front (bath fronts, duvets, cot bars, table, floor toys) so people can sit in baths and lie in beds.
+- app.js holds state, the house screen (people DOM layer, movement queues, lift rides, carrying babies, actions), menus, the editor, the town (canvas, drive with a finger or tap a place) and places, shops and the two jobs (burger builder, supermarket till).
+- sw.js caches the files for offline use. Bump VERSION when files change.
 
 ## How it works
 
-- people.js draws every person as an SVG string (viewBox 0 0 200 300, feet at y 292). Stage comes from age: baby under 1, toddler under 4, child under 13, teen under 20, adult under 65, elder under 100, then 100 forever. Hair goes grey as an elder and white at 100, with a walking stick from 85.
-- rooms.js draws the five rooms (kitchen, bathroom, bedroom, living room, garden) as SVG backgrounds, with night versions.
-- app.js holds the state, screens (make mum, new baby, wardrobe, house, settings) and sounds made with Web Audio.
-- Needs: food, sleep, fun, clean and love. Each action costs an hour and changes needs. Actions depend on the room and the person's age. Winter only actions show in December to February.
-- Goodnight ends the day. Birthdays come every 1, 2 or 3 nights (Settings). A year a birthday under 20, then 5 years a birthday, so a life takes about 36 birthdays.
-- Milestones (MS in app.js) at 1, 2, 4, 6, 8, 11, 13, 16, 18, 20, 25, 30, 40, 45, 65, 80 and 100. At 25 they can marry. At 30 and 45 they can have a baby, which becomes a grandchild (pendingBabies queue so it waits until all birthdays are done). At 100 there is a card from the King and they stay forever.
-- Each person keeps a life story, shown from the Life story button.
-- sw.js caches the files for offline use. Bump VERSION when files change.
+- Tap a person to select them, tap a room to send them there. Actions in the panel walk them to the right room and do the thing. Babies under a year are carried by a grown-up.
+- Needs (food, sleep, clean, fun, love) drop each real hour, capped at 12 hours of catch-up.
+- Age: one month per real day from the born timestamp. Birthday party modal every 12 days. Payday £15 on the first open each day.
+- Go out: pick who comes (a grown-up has to drive). Anyone left behind stays where they are. Children can be left at school and picked up later.
+- Hospital: mum has a new baby there.
 
 ## Decisions to revisit with her
 
-- What happens at 100 (now: party, card from the King, stay forever).
 - The name.
+- Whether the children should marry and have babies of their own again (v1 did this, v2 dropped it for now).
 
 ## Ideas for later
 
-- Pets, a dad or partner who lives in the house, more rooms, school and work trips, holidays as places to visit.
+- Pets, a dad or partner, holidays, more jobs.
