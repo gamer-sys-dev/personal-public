@@ -276,6 +276,25 @@ function hoarding(Z, title, sub) {
 }
 function drawCounter(t) {
   for (let z = 0; z <= S.stage; z++) drawSite(z, t);
+  drawTin();
+}
+// standing on something that spends: a ring fills before the money moves
+function drawDwell() {
+  const d = S.dwell; if (!d || d.t >= d.need) return;
+  const f = Math.min(1, d.t / d.need), r = 26;
+  g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(d.x, d.y, r, 0, 7); g.stroke();
+  g.strokeStyle = '#ffd34a'; g.lineCap = 'round'; g.beginPath(); g.arc(d.x, d.y, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g.stroke(); g.lineCap = 'butt';
+}
+// the bills tin: a money box on a little stand, with what's in it against what's due
+function drawTin() {
+  const [x, y] = B.TINS[S.stage], due = B.due(S), st = billState(), col = st === 'ok' ? '#9fe3b0' : st === 'bad' ? '#ff9a8a' : '#ffe08a';
+  ring(x, y, 20, st === 'ok' ? 'rgba(159,227,176,.7)' : 'rgba(255,224,138,.6)');
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x, y + 6, 14, 5, 0, 0, 7); g.fill();
+  g.fillStyle = '#3a6a8a'; rr(x - 11, y - 14, 22, 18, 4); g.fill(); g.fillStyle = '#2a4a62'; g.fillRect(x - 6, y - 12, 12, 2.5);
+  g.fillStyle = '#f2e6c8'; g.font = 'bold 7px system-ui'; g.textAlign = 'center'; g.fillText('BILLS', x, y - 1);
+  const fill = due ? Math.min(1, S.pot / due) : 1;
+  g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x - 14, y + 8, 28, 4); g.fillStyle = col; g.fillRect(x - 14, y + 8, 28 * fill, 4);
+  label(money(S.pot) + ' / ' + money(due), x, y + 20, col, 8);
 }
 // one place: its counter, its shelves, its cash pile. Old places stay shut unless someone's minding them.
 function drawSite(z, t) {
@@ -387,7 +406,7 @@ function render(dt, t) {
   view.ox = ox; view.oy = oy;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#2b2a33'; g.fillRect(0, 0, cw, ch);
   g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
-  drawGround(t); drawDecor(t); drawCrates(t); drawOvens(t); drawPads(t); drawCounter(t);
+  drawGround(t); drawDecor(t); drawCrates(t); drawOvens(t); drawPads(t); drawCounter(t); drawDwell();
   // people, back to front
   const ppl = [];
   for (const T of S.sites) for (const c of T.cust) ppl.push([c.y, () => { person(c.x, c.y, lookOf(c.look), c.face || -1, c.walk, t, null, { mood: c.out === 'cross' ? 'cross' : '' }); if (!c.out) want(c, t); }]);
@@ -418,6 +437,7 @@ function want(c, t) {
 function guideTarget() {
   const C = B.COUNTERS[S.stage];
   if (S.intro < 6) return [[B.CRATES[0].at, B.CRATES[1].at][S.intro === 0 ? 0 : 1], null, B.OVENS[0].in, B.OVENS[0].out, C.drop, C.cash][S.intro] || null;
+  if (B.daysToBills(S) <= 2 && B.tinShort(S) > 0 && S.bank >= 1) return B.TINS[S.stage];
   const mvp = B.PADS.find(p => p.kind === 'move' && B.padShown(S, p) && !B.padLock(S, p) && S.bank >= p.cost - (S.paid[p.id] || 0));
   if (mvp) return mvp.at;
   const p = B.PADS.filter(p => B.padShown(S, p) && !B.padLock(S, p) && p.kind !== 'move' && S.bank >= p.cost - (S.paid[p.id] || 0)).sort((a, b) => a.cost - b.cost)[0];
@@ -450,12 +470,12 @@ function drawJoy() {
 const view = { name: 'title' };
 function hud() {
   if (view.name !== 'play') return;
-  const st = B.STAGES[S.stage], due = B.daysToBills(S), bill = B.billOf(S) * (S.grace ? 0 : 1) + B.wages(S), short = S.bank + B.site(S).pile < bill;
+  const st = B.STAGES[S.stage], due = B.daysToBills(S), bill = B.due(S), cover = billState();
   const h = B.hour(S), hh = Math.floor(h), mm = Math.floor((h - hh) * 4) * 15;
   const set = (sel, html) => { const el = ui.querySelector(sel); if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } };
   set('.h-bank', money(S.bank));
   set('.h-carry', `\ud83e\udd67 ${S.stack.length}/${B.carry(S)}`);
-  set('.h-place', `<b>${esc(st.name)}</b><span class="${short && due <= 3 ? 'bad' : ''}">${S.grace ? 'First week free' : esc(st.billName)}${S.staff.length ? ' + wages' : ''}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''}</span>`);
+  set('.h-place', `<b>${esc(st.name)}</b><span class="${cover}">${S.grace && !bill ? 'First week free' : `${S.grace ? 'Wages' : esc(st.billName) + (S.staff.length ? ' + wages' : '')}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''} \u00b7 tin ${money(S.pot)}`}${S.strikes ? ' \u00b7 1 missed' : ''}</span>`);
   set('.h-lv', `<b>Lv ${S.level}</b> ${esc(st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
   set('.h-chain', `\ud83c\udfc5 Mayor\u2019s chain ${B.chain(S)}%`);
   set('.h-day', `${B.dayName(S.day).slice(0, 3)} ${(hh > 12 ? hh - 12 : hh)}:${String(mm).padStart(2, '0')}${hh >= 12 ? 'pm' : 'am'} \u00b7 ${esc(B.WEATHER[S.forecast].name)} \u00b7 \u2764\ufe0f ${Math.round(S.rep)}`);
@@ -466,7 +486,7 @@ function playScreen() {
   ui.innerHTML = `
     <div class="hud">
       <div class="row1"><div class="pill money h-bank"></div><div class="pill h-lv"></div><div class="pill h-carry"></div></div>
-      <div class="h-place"></div>
+      <div class="h-place" data-a="bills"></div>
       <div class="row2"><div class="h-day"></div><div class="pill gold h-chain"></div></div>
     </div>
     <div class="nan" hidden></div>
@@ -480,7 +500,7 @@ function playScreen() {
 }
 // Nan's tips along the bottom during the tutorial and at moments that matter
 const TUT = [
-  'Grab some steak from the butcher\u2019s crate. Just walk over it. It comes out of your money.',
+  'Grab some steak from the butcher\u2019s crate. Stand on it a second till the ring fills. It comes out of your money.',
   'Now a bag of flour. One flour and one filling make two pies.',
   'Take them to my oven and drop them in the tray on the left.',
   'They\u2019re baking. Stand by the tray on the right and pick them up when they\u2019re done.',
@@ -507,6 +527,9 @@ function handle(ev) {
     else if (e.t === 'built') built(e);
     else if (e.t === 'cross') { float('Tut!', e.x, e.y - 60, '#ffb0a0'); sfx.no(); if (crossT <= 0) { nanSay(pick(['They gave up waiting. Keep that shelf full, love.', 'Lost one. They\u2019ll be off to Crustco now.', 'Empty shelf, empty pockets. Your grandad used to say that.']), 4); crossT = 25; } }
     else if (e.t === 'swap') float('Go on then', e.x, e.y - 60, '#fff');
+    else if (e.t === 'tin') { if (++upN % 3 === 0) tone(700 + rnd() * 200, 0.05, 'square', 0.04); if (rnd() < 0.3) fx.flies.push({ k: 'coin', x0: S.pos[0], y0: S.pos[1] - 30, x1: e.x, y1: e.y, t: 0 }); }
+    else if (e.t === 'tinfull') { float('Sunday\u2019s covered', B.TINS[S.stage][0], B.TINS[S.stage][1] - 34, '#9fe3b0', 12); sfx.up(); }
+    else if (e.t === 'shortwarn') { sfx.no(); buzz([40, 40, 40]); nanSay(`Hang on. Spend that and you\u2019re ${money(e.short)} short for Sunday\u2019s bills. Step off and on again if you\u2019re sure.`, 7); float('Bills due!', e.x, e.y - 40, '#ffb0a0', 12); }
     else if (e.t === 'broke' && brokeT <= 0) { brokeT = 6; float('Not enough money', e.x, e.y - 30, '#ffb0a0', 11); sfx.no(); }
     else if (e.t === 'full' && fullT <= 0) { fullT = 4; float('Hands full', S.pos[0], S.pos[1] - 60, '#ffb0a0', 11); }
     else if (e.t === 'locked' && lockT <= 0) { lockT = 4; const p = B.PAD[e.id]; float('Needs ' + B.padLock(S, p).toLowerCase(), p.at[0], p.at[1] - 40, '#ffcf9a', 11); }
@@ -531,7 +554,8 @@ async function built(e) {
 }
 async function endDay(e) {
   diary(`${B.dayName(e.day)}: sold ${e.sold}, took ${money(Math.round(e.take))}${e.lost ? ', ' + e.lost + ' walked off' : ''}.`, true);
-  if (!e.week) { toast(`${B.dayName(e.day)} done: sold ${e.sold}, took ${money(Math.round(e.take))}. ${B.dayName(S.day)} tomorrow, ${B.WEATHER[S.forecast].name.toLowerCase()}.`); if (B.daysToBills(S) <= 2) { const bill = B.billOf(S) * (S.grace ? 0 : 1) + B.wages(S); if (S.bank + B.site(S).pile < bill) nanSay(`${B.STAGES[S.stage].billName} is due in ${B.daysToBills(S)} day${B.daysToBills(S) > 1 ? 's' : ''} and you\u2019re short. Don\u2019t go spending.`, 7); } save(); return; }
+  if (!e.week && !S.story.tin && S.intro >= 6) { S.story.tin = 1; nanSay('See the blue tin by the counter? That\u2019s for the bills. Stand on it to put money by, and Sunday comes out of there first. I\u2019ll pop a quarter of your takings in too. Tap the bar at the top to see what\u2019s due.', 12); diary('Started a bills tin.', true); save(); return; }
+  if (!e.week) { toast(`${B.dayName(e.day)} done: sold ${e.sold}, took ${money(Math.round(e.take))}. ${B.dayName(S.day)} tomorrow, ${B.WEATHER[S.forecast].name.toLowerCase()}.`); if (B.daysToBills(S) <= 3 && billState() !== 'ok') { const d = B.daysToBills(S), short = B.due(S) - S.pot - S.bank; nanSay(short > 0 ? `Bills in ${d} day${d > 1 ? 's' : ''} and you\u2019re ${money(short)} short. Sell, and don\u2019t spend.` : `Bills in ${d} day${d > 1 ? 's' : ''}. The tin\u2019s ${money(B.tinShort(S))} short. Stand on it by the counter and top it up.`, 8); } save(); return; }
   const w = e.week; paused = true; save();
   if (w.lost) diary('Lost ' + w.lost.toLowerCase() + '. Couldn\u2019t pay two weeks running.', false);
   if (w.rival) diary('Crustco: ' + w.rival.t + ' ' + w.rival.fx, false);
@@ -540,8 +564,11 @@ async function endDay(e) {
     <table class="sums"><tr><td>Taken this week</td><td>${r2(w.take)}</td></tr><tr><td>Spent on ingredients</td><td>\u2212${r2(w.spent)}</td></tr>
     ${w.grace ? `<tr><td>${esc(B.STAGES[w.stage].billName)}</td><td>free this week</td></tr>` : w.bill ? `<tr><td>${esc(B.STAGES[w.stage].billName)}</td><td>\u2212${r2(w.bill)}</td></tr>` : ''}
     ${w.wages ? `<tr><td>Wages</td><td>\u2212${r2(w.wages)}</td></tr>` : ''}${w.skim ? `<tr><td>The till came up short</td><td>\u2212${r2(w.skim)}</td></tr>` : ''}
+    <tr class="tot"><td>Bills due</td><td>${r2(w.due)}</td></tr>
+    <tr><td>Paid from the bills tin</td><td>${r2(w.fromTin)}</td></tr><tr><td>Paid from the bank</td><td>${r2(w.fromBank)}</td></tr>
+    ${w.short ? `<tr class="bad"><td>Couldn\u2019t pay</td><td>${money(w.short)}</td></tr>` : ''}
     <tr class="tot"><td>In the bank</td><td>${r2(S.bank)}</td></tr></table>
-    ${w.lost ? `<p class="bad">You couldn\u2019t pay two weeks running. You\u2019ve lost ${esc(w.lost.toLowerCase())}.${w.left && w.left.length ? ' ' + esc(w.left.join(' and ')) + ' had to go.' : ''}</p>` : w.short ? `<p class="bad">You were ${money(w.short)} short. Miss again next week and you lose ${esc(B.STAGES[S.stage].name.toLowerCase())}.</p>` : ''}
+    ${w.lost ? `<p class="bad">You owed ${money(w.due)} and only had ${money(w.due - w.short)} between the tin and the bank. That\u2019s two weeks running, so you\u2019ve lost ${esc(w.lost.toLowerCase())}.${w.left && w.left.length ? ' ' + esc(w.left.join(' and ')) + ' had to go.' : ''}</p>` : w.short ? `<p class="bad">You owed ${money(w.due)} and had ${money(w.due - w.short)}: ${money(w.short)} short. ${S.stage ? `Miss again next week and you lose ${esc(B.STAGES[S.stage].name.toLowerCase())}.` : ''}</p>` : ''}
     ${w.nan ? '<p>Nan slipped you \u00a320 for flour.</p>' : ''}
     ${w.rival ? `<div class="rival"><span class="por"></span><p><b>${esc(w.rival.t)}</b> ${esc(w.rival.fx)}</p></div>` : ''}
     <p class="small">${esc(B.dayName(S.day))} tomorrow, ${esc(B.WEATHER[S.forecast].name.toLowerCase())}.</p>
@@ -573,6 +600,31 @@ function skillsMenu() {
     <p class="small">Luck now: ${Math.round(B.goodChance(S) * 100)}% of what happens while you\u2019re away is good.</p>
     <button class="big" data-m="close">Done</button>`).then(r => { if (r.a === 'train') { B.train(S, r.v); sfx.up(); save(); return skillsMenu(); } resume(); });
 }
+// green: the tin covers Sunday. amber: tin and bank between them do. red: you're short.
+function billState() {
+  const due = B.due(S); if (!due || S.pot >= due - 0.001) return 'ok';
+  return S.bank + S.pot >= due ? (B.daysToBills(S) <= 2 ? 'warn' : '') : 'bad';
+}
+function billsMenu() {
+  paused = true;
+  const st = B.STAGES[S.stage], due = B.due(S), days = B.daysToBills(S), short = Math.max(0, due - S.pot - S.bank), state = billState();
+  sheet(`<h2>Bills</h2>
+    <table class="sums">
+      <tr><td>${esc(st.billName)}</td><td>${S.grace ? 'free this week' : money(B.billOf(S))}</td></tr>
+      ${B.wages(S) ? `<tr><td>Wages</td><td>${money(B.wages(S))}</td></tr>` : ''}
+      <tr class="tot"><td>Due ${esc(B.DAYS[6])}${days > 1 ? `, in ${days} days` : ', tonight'}</td><td>${money(due)}</td></tr>
+      <tr><td>In the bills tin</td><td>${money(S.pot)}</td></tr>
+      <tr><td>In the bank</td><td>${money(S.bank)}</td></tr></table>
+    <p class="${state === 'bad' ? 'bad' : state === 'ok' ? 'g' : ''}">${state === 'ok' ? 'The tin covers it. Spend the bank how you like.' : state === 'bad' ? `You\u2019re ${money(short)} short even with the bank. Sell more before ${esc(B.DAYS[6])} and don\u2019t spend.` : `The tin\u2019s ${money(B.tinShort(S))} short. The bank covers it for now, but spend it and you won\u2019t.`}</p>
+    ${S.strikes ? `<p class="bad">You missed last week. Miss this one too and you lose ${esc(st.name.toLowerCase())}.</p>` : S.stage ? `<p class="small">Miss two weeks running and you lose ${esc(st.name.toLowerCase())}.</p>` : ''}
+    <p class="small">The tin only pays bills. Stand on it by the counter to put money in. Sunday takes it from the tin first, then the bank.</p>
+    <div class="it"><div><b>Put aside from takings</b><small>Every pile you scoop, until Sunday\u2019s covered.</small></div>
+      <span class="fl">${B.ASIDE.map(v => `<button class="${S.aside === v ? '' : 'ghost'}" data-m="aside" data-v="${v}" data-keep="1">${Math.round(v * 100)}%</button>`).join('')}</span></div>
+    <button class="big" data-m="close">Done</button>`).then(r => {
+    if (r.a === 'aside') { S.aside = +r.v; save(); return billsMenu(); }
+    resume();
+  });
+}
 function staffMenu() {
   paused = true;
   const cap = B.STAGES[S.stage].staff, crew = S.staff.filter(w => w.site == null), row = w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small>${money(w.wage)} a week${w.sick ? ' \u00b7 off sick' : ''}</small></div><button class="ghost" data-m="fire" data-v="${w.id}" data-keep="1">Let go</button></div>`;
@@ -602,7 +654,7 @@ function settingsMenu() {
   sheet(`<h2>Settings</h2><button class="wide" data-m="sound">${S.sound ? '\ud83d\udd0a Sound on' : '\ud83d\udd07 Sound off'}</button><button class="wide" data-m="name">Change your name</button><button class="wide" data-m="help">How to play</button><button class="wide ghost" data-m="reset">Start again</button><button class="big" data-m="close">Done</button>`).then(async r => {
     if (r.a === 'sound') { S.sound = !S.sound; save(); return settingsMenu(); }
     if (r.a === 'name') { const q = await sheet(`<h2>Your name</h2><input class="field" maxlength="16" value="${esc(S.name)}"><button class="big" data-m="ok">Save</button>`); if (q.text.trim()) S.name = q.text.trim(); save(); }
-    if (r.a === 'help') await sheet(`<h2>How to play</h2><p>Put your thumb down anywhere and drag to walk.</p><p>Walk over a crate to buy what\u2019s in it. One flour and one filling in an oven make two pies. Pick them up from the oven\u2019s right tray, stand by the counter to put them out, and scoop the money off the pile.</p><p>Stand on a green pad to pour money into it. When it\u2019s paid, it\u2019s built.</p><p>Bills come out every Sunday. Can\u2019t pay two weeks running and you lose the place.</p><p>Got a stack you can\u2019t use? Stand on the bin.</p><button class="big" data-m="ok">Got it</button>`);
+    if (r.a === 'help') await sheet(`<h2>How to play</h2><p>Put your thumb down anywhere and drag to walk.</p><p>Stand on a crate for a second to start buying what\u2019s in it. One flour and one filling in an oven make two pies. Pick them up from the oven\u2019s right tray, stand by the counter to put them out, and scoop the money off the pile.</p><p>Stand on a green pad for two seconds and money starts pouring in. When it\u2019s paid, it\u2019s built. Walking past costs nothing.</p><p>Bills come out every Sunday, from the blue bills tin first, then the bank. Stand on the tin to put money by, or tap the bar at the top to see what\u2019s due. If a pad would leave you short, it stops and warns you. Can\u2019t pay two weeks running and you lose the place.</p><p>Got a stack you can\u2019t use? Stand on the bin.</p><button class="big" data-m="ok">Got it</button>`);
     if (r.a === 'reset') { const q = await sheet(`<h2>Start again?</h2><p>Everything goes: the money, the shop, the skills.</p><button class="wide" data-m="no">Keep going</button><button class="wide ghost" data-m="yes">Wipe it and start again</button>`); if (q.a === 'yes') { localStorage.removeItem(KEY); S = null; return titleScreen(); } }
     resume();
   });
@@ -674,6 +726,7 @@ ui.addEventListener('click', e => {
   if (a === 'continue') { playScreen(); return awayCheck(); }
   if (a === 'skills') return skillsMenu();
   if (a === 'staff') return staffMenu();
+  if (a === 'bills') return billsMenu();
   if (a === 'diary') return diaryMenu();
   if (a === 'settings') return settingsMenu();
 });

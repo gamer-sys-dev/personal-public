@@ -196,7 +196,7 @@ B.newSave = () => ({
   built: {}, paid: {}, staff: [], stack: [], pos: [200, 1200], face: 1,
   crates: {}, ovens: {}, sites: [newSite(), newSite(), newSite()], strikes: 0, mods: [], forecast: 'cloud',
   week: { take: 0, spent: 0, sold: 0, lost: 0 }, today: { take: 0, sold: 0, lost: 0 },
-  story: {}, diary: [], intro: 0, lastSeen: Date.now(), sound: true, total: 0, sold: 0, hire: null, nanLoans: 0,
+  pot: 0, aside: 0.25, story: {}, diary: [], intro: 0, lastSeen: Date.now(), sound: true, total: 0, sold: 0, hire: null, nanLoans: 0,
 });
 
 // ---------- places ----------
@@ -207,7 +207,17 @@ B.site = (S, z) => S.sites[z == null ? S.stage : z];
 B.zoneOf = (S, w) => w.site != null ? w.site : S.stage;
 B.siteOpen = (S, z) => z === S.stage || (z < S.stage && S.staff.some(w => w.site === z));
 // an old place only sells what its own crates make
-B.siteKinds = (S, z) => z === S.stage ? B.piesOpen(S) : B.piesOpen(S).filter(k => B.CRATES.some(c => c.zone === z && c.item === B.PIES[k].fill && B.crateOpen(S, c)));
+// what a place can sell: only pies whose filling you can buy there. Where you are, that's any crate open to you;
+// an old place sticks to its own crates. Drop back a stage and the stall's pies go with it.
+B.siteKinds = (S, z) => B.piesOpen(S).filter(k => B.CRATES.some(c => c.item === B.PIES[k].fill && B.crateOpen(S, c) && (z === S.stage ? c.zone <= z : c.zone === z)));
+// ---------- the bills tin ----------
+// Money in the tin only goes on Sunday's bills. Stand on the tin to put money in; a share of every pile you scoop goes in too.
+B.DWELL = { crate: 1, pad: 2 };   // seconds stood still before money moves
+B.TINS = [[322, 1112], [342, 628], [356, 196]];
+B.ASIDE = [0, 0.25, 0.5];
+B.due = S => (S.grace ? 0 : B.billOf(S)) + B.wages(S);
+B.tinShort = S => Math.max(0, r2(B.due(S) - S.pot));          // still to find for Sunday
+B.wouldShort = (S, spend) => B.daysToBills(S) <= 3 && S.bank - spend + S.pot < B.due(S);
 B.purse = (S, z) => z === S.stage ? S.bank : S.sites[z].float;
 const r2 = v => Math.round(v * 100) / 100;
 function spend(S, z, v) { if (z === S.stage) S.bank = r2(S.bank - v); else S.sites[z].float = r2(S.sites[z].float - v); S.week.spent += v; }
@@ -227,6 +237,7 @@ B.fix = S => {
   // saves from before places had their own counters: what was on the counter goes to where you are
   if (S.shelf || S.pile) { const T = S.sites[S.stage]; T.shelf = S.shelf || T.shelf; T.pile = r2(T.pile + (S.pile || 0)); }
   delete S.shelf; delete S.cust; delete S.pile;
+  if (S.pot == null) S.pot = 0; if (S.aside == null) S.aside = 0.25;
   for (const w of S.staff) { w.stack = w.stack || []; if (w.x == null) { const c = B.COUNTERS[B.zoneOf(S, w)]; w.x = c.drop[0]; w.y = c.drop[1] + 30; } }
   // older saves had the barrow and stall lads as a number: give them a real person and a float
   for (let z = 0; z < 2; z++) if (S.built[B.SITE_PAD[z]] && z < S.stage && !S.staff.some(w => w.site === z)) { B.hire(S, B.candidates(S, Math.random, z)[0], z); B.setFloat(S, z, B.FLOAT[z]); }
@@ -451,7 +462,10 @@ B.player = (S, dt, mv, ev) => {
     P[1] = clamp(P[1] + mv[1] * sp * dt, B.ZONE_TOP[S.stage] + 20, B.WH - 14);
     if (Math.abs(mv[0]) > 0.1) S.face = mv[0] < 0 ? -1 : 1;
   }
-  S.tick = (S.tick || 0) + dt; if (S.tick < 0.09) return; S.tick = 0;
+  S.tick = (S.tick || 0) + dt; if (S.tick < 0.09) return; const tk = S.tick; S.tick = 0;
+  // anything that spends or throws away waits for you to stand still on it first (B.DWELL), so walking past costs nothing
+  const prev = S.dwell; S.dwell = null;
+  const wait = (id, need, x, y) => { const d = prev && prev.id === id ? prev : { id, t: 0, need, x, y }; d.t += tk; S.dwell = d; return d.t >= need; };
   const st = S.stack, cap = B.carry(S);
   const drop = (pred, to) => { for (let i = st.length - 1; i >= 0; i--) if (pred(st[i])) { const k = st.splice(i, 1)[0]; to(k); ev.push({ t: 'down', k }); return true; } return false; };
   // put things down first, so a full stack can always be emptied
@@ -464,6 +478,7 @@ B.player = (S, dt, mv, ev) => {
   // pick up
   for (const o of ovensNow(S)) if (near(P, ...o.out, 26) && S.ovens[o.id].out.length && st.length < cap) { st.push(S.ovens[o.id].out.shift()); ev.push({ t: 'up' }); if (S.intro === 3) S.intro = 4; return; }
   for (const c of cratesNow(S)) if (near(P, ...c.at, 24)) {
+    if (st.length < cap && S.crates[c.id] > 0 && !wait('c:' + c.id, B.DWELL.crate, ...c.at)) return;
     if (st.length >= cap) { ev.push({ t: 'full' }); break; }
     const cost = B.costOf(S, c.item);
     if (S.crates[c.id] <= 0) { ev.push({ t: 'empty', x: c.at[0], y: c.at[1] }); break; }
@@ -474,15 +489,31 @@ B.player = (S, dt, mv, ev) => {
     if (S.intro < 2 && st.includes('flour') && st.some(k => !B.isPie(k) && k !== 'flour')) S.intro = 2; else if (S.intro === 0) S.intro = 1;
     return;
   }
-  if (st.length && near(P, ...B.BINS[S.stage], 22)) { st.pop(); ev.push({ t: 'bin' }); return; }
+  if (st.length && near(P, ...B.BINS[S.stage], 22)) { if (!wait('bin', B.DWELL.crate, ...B.BINS[S.stage])) return; st.pop(); ev.push({ t: 'bin' }); return; }
   for (let z = 0; z <= S.stage; z++) { const T = S.sites[z];
-    if (T.pile > 0 && near(P, ...B.COUNTERS[z].cash)) { const n = Math.min(T.pile, Math.max(1, Math.ceil(T.pile / 5))); T.pile = r2(T.pile - n); S.bank = r2(S.bank + n); ev.push({ t: 'coins', n }); if (S.intro === 5) S.intro = 6; return; } }
+    if (T.pile > 0 && near(P, ...B.COUNTERS[z].cash)) { const n = Math.min(T.pile, Math.max(1, Math.ceil(T.pile / 5))); T.pile = r2(T.pile - n);
+      const tin = S.intro >= 6 ? Math.min(B.tinShort(S), r2(n * S.aside)) : 0; S.pot = r2(S.pot + tin); S.bank = r2(S.bank + n - tin); ev.push({ t: 'coins', n, tin }); if (S.intro === 5) S.intro = 6; return; } }
+  // the bills tin: pour in until Sunday is covered
+  const tin = B.TINS[S.stage];
+  if (near(P, ...tin, 24)) {
+    const short = B.tinShort(S);
+    if (short <= 0) { if (!S.tinFull) { S.tinFull = 1; ev.push({ t: 'tinfull' }); } return; }
+    S.tinFull = 0;
+    if (S.bank >= 0.01 && !wait('tin', B.DWELL.crate, ...tin)) return;
+    if (S.bank < 0.01) { ev.push({ t: 'broke', x: tin[0], y: tin[1] }); return; }
+    const n = Math.min(short, S.bank, Math.max(1, Math.ceil(B.due(S) / 16)));
+    S.bank = r2(S.bank - n); S.pot = r2(S.pot + n); ev.push({ t: 'tin', n, x: tin[0], y: tin[1] });
+    return;
+  } else S.tinFull = 0;
   // pads
-  if (S.padLock && !near(P, ...B.PAD[S.padLock].at, 30)) S.padLock = null;
+  if (S.padLock && !near(P, ...B.PAD[S.padLock].at, 30)) { S.padLock = null; }
   for (const p of B.PADS) if (B.padShown(S, p) && near(P, ...p.at, 24) && S.padLock !== p.id) {
     if (B.padLock(S, p)) { ev.push({ t: 'locked', id: p.id }); return; }
+    if (S.bank >= 0.01 && !wait('p:' + p.id, B.DWELL.pad, ...p.at)) return;
     if (S.bank < 0.01) { ev.push({ t: 'broke', x: p.at[0], y: p.at[1] }); return; }
     const need = p.cost - (S.paid[p.id] || 0), n = Math.min(need, S.bank, Math.max(1, Math.ceil(p.cost / 16)));
+    // about to leave Sunday's bills short: stop once and say so. Step off and on again to spend anyway.
+    if (S.warned !== p.id && B.wouldShort(S, need)) { S.warned = p.id; S.padLock = p.id; ev.push({ t: 'shortwarn', id: p.id, short: r2(B.due(S) - (S.bank - need + S.pot)), x: p.at[0], y: p.at[1] }); return; }
     S.bank -= n; S.paid[p.id] = (S.paid[p.id] || 0) + n; ev.push({ t: 'pay', n, x: p.at[0], y: p.at[1] });
     if (S.paid[p.id] >= p.cost - 0.001) B.build(S, p, ev);
     return;
@@ -513,9 +544,12 @@ B.endWeek = (S, r) => {
   // light fingers
   for (const s of S.staff) if (s.traits.includes('sticky')) w.skim += Math.round(S.week.take * 0.06);
   const due = w.bill + w.wages + w.skim;
-  if (S.bank >= due) { S.bank -= due; S.strikes = 0; }
+  // the tin pays first, then the bank
+  w.fromTin = Math.min(S.pot, due); w.fromBank = Math.min(S.bank, due - w.fromTin); w.due = due;
+  S.pot = r2(S.pot - w.fromTin); S.warned = null;
+  if (S.bank + w.fromTin >= due - 0.001) { S.bank = r2(S.bank - w.fromBank); S.strikes = 0; }
   else {
-    w.short = Math.round((due - S.bank) * 100) / 100; S.bank = 0; S.strikes++;
+    w.short = r2(due - w.fromTin - S.bank); S.bank = 0; S.strikes++; w.strikes = S.strikes;
     if (S.strikes >= 2 && S.stage > 0) {
       w.lost = B.STAGES[S.stage].name;
       S.built[S.stage === 1 ? 'move1' : 'move2'] = 0;
@@ -530,6 +564,7 @@ B.endWeek = (S, r) => {
     } else w.warned = S.stage > 0;
   }
   S.grace = 0;
+  if (S.pot == null) S.pot = 0;
   if (S.stage === 0 && S.bank < 5) { S.bank += 20; S.nanLoans++; w.nan = true; }
   w.rival = B.rivalMove(S, r);
   S.week = { take: 0, spent: 0, sold: 0, lost: 0 };

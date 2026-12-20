@@ -17,6 +17,9 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - Staff fetch, bake and stock on their own and cost wages. Traits cut both ways. Each works one place. If no oven can take what they hold they take it back to the crate; if the shelf is full they put spare pies back on an oven tray.
 - Old places keep trading once you hire someone onto them (the barrow and stall pads). Each place has its own shelf, queue and cash pile (S.sites). Its worker buys only from that area's crates and pays from its float, set in Staff. Takings top the float up first, the rest waits on that place's pile for you to collect.
 - Ingredient ids differ from pie ids (dairy, poultry, apples, spuds) so B.isPie can tell them apart. Old saves are migrated in B.fix.
+- Bills tin (S.pot) by each counter: only pays bills, and Sunday takes from it first, then the bank. A share of each scooped pile (S.aside, 25% by default) goes in until the week is covered. A pad that would leave the bills short within 3 days stops once and warns. The place bar in the HUD opens the Bills sheet.
+- Dwell (B.DWELL): crates, bin and tin start after 1 second stood on them, pads after 2, with a filling ring, so walking past never spends.
+- A place only sells pies whose filling it can buy (B.siteKinds), so dropping back a stage drops those pies.
 - Away: staff trade for up to two days of play with the clock frozen, then one luck roll per 4 hours.
 - Skills: luck, charm, hustle, baking, nous. One point a level.
 - Bot sim (sharp play): stall about 30 minutes, shop about 2.5 hours. The van pad is the end of what's built.

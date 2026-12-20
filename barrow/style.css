@@ -149,3 +149,7 @@ p.bad { color: #a02a1a; font-weight: 600; }
 #ui > .hud, #ui > .nan, #ui > .bar-bottom { pointer-events: none; }
 #ui > .bar-bottom button { pointer-events: auto; }
 .sheet .fl { display: flex; gap: 8px; } .sheet .fl button { min-width: 48px; min-height: 44px; font-size: 22px; padding: 0; }
+.hud .h-place { pointer-events: auto; cursor: pointer; }
+.h-place span.ok { color: #9fe3b0; }
+.h-place span.warn { color: #ffcf7a; font-weight: 700; }
+.sums tr.bad td { color: #b8322a; font-weight: 700; }
