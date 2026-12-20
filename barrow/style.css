@@ -1,6 +1,6 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #3b2a4a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #2a1f2d; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
-#cv { position: fixed; inset: 0; display: block; }
+#cv { position: fixed; inset: 0; display: block; touch-action: none; -webkit-touch-callout: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; }
@@ -146,3 +146,5 @@ p.bad { color: #a02a1a; font-weight: 600; }
 .bar-bottom button span { font-size: 11px; font-weight: 600; }
 .sheet-wrap.storyw { background: rgba(20,12,24,.25); }
 .nan[hidden] { display: none; }
+#ui > .hud, #ui > .nan, #ui > .bar-bottom { pointer-events: none; }
+#ui > .bar-bottom button { pointer-events: auto; }
