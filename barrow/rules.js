@@ -1,372 +1,534 @@
-// Barrow to Mayor: the rules. No drawing in here, so it can be tested in node.
+// Barrow to Mayor: the rules. Walk-about tycoon: steer the lad, buy ingredients at the crates, feed the ovens,
+// carry pies to the counter, scoop up the takings and stand on pads to build. No drawing here, so node can test it.
 (function (root) {
 'use strict';
 const B = {};
-
-// ---------- small helpers ----------
-B.rng = seed => { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; };
+const d2 = (ax, ay, bx, by) => (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
+const near = (p, x, y, r) => d2(p[0], p[1], x, y) < r * r;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pickW = (r, items, w) => { const tot = items.reduce((s, it) => s + w(it), 0); let x = r() * tot; for (const it of items) { x -= w(it); if (x < 0) return it; } return items[items.length - 1]; };
-B.clamp = clamp; B.pickW = pickW;
-B.money = v => (v < 0 ? '-' : '') + '\u00a3' + Math.abs(v).toFixed(2).replace(/\.00$/, '');
+B.near = near; B.clamp = clamp;
+B.money = v => (v < 0 ? '-' : '') + '\u00a3' + (Math.abs(v) >= 1000 ? Math.round(Math.abs(v)).toLocaleString('en-GB') : Math.abs(v).toFixed(2).replace(/\.00$/, ''));
+B.rng = seed => { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; };
 
-// ---------- pies ----------
-// price is the fair price; cost is ingredients. meat pies sell better in the cold.
+// ---------- the town (world units) ----------
+// One map, bottom to top: Clock Square (the barrow), the market hall (the stall), the high street (the shop).
+B.WW = 420; B.WH = 1440;
+B.ZONE_TOP = [940, 480, 0];       // the furthest north you can walk at each stage
+B.ZONES = [
+  { name: 'Clock Square', y0: 940, y1: 1440 },
+  { name: 'Kettlewick Market', y0: 480, y1: 940 },
+  { name: 'The high street', y0: 0, y1: 480 },
+];
+B.STAGES = [
+  { id: 'barrow', name: "Nan's barrow", title: 'Stall boy', bill: 30, billName: 'Street licence', staff: 1, gap: 4.2, queue: 4, price: 1, chain: 1 },
+  { id: 'stall', name: 'The market stall', title: 'Market trader', bill: 160, billName: 'Pitch fee', staff: 2, gap: 2.6, queue: 5, price: 1.15, chain: 6 },
+  { id: 'shop', name: 'The pie shop', title: 'Shop owner', bill: 900, billName: 'Rent', staff: 4, gap: 1.7, queue: 7, price: 1.3, chain: 15 },
+];
+// a counter per stage: where pies go, where the cash lands, where the queue stands
+const Q = (x0, y) => [[x0, y], [x0 + 40, y - 8], [x0 + 80, y - 14], [x0 + 120, y - 18], [x0 + 160, y - 22], [x0 + 196, y - 24], [x0 + 230, y - 26], [x0 + 260, y - 28]];
+B.COUNTERS = [
+  { x: 200, y: 1120, w: 110, h: 34, drop: [200, 1156, 34], cash: [96, 1128, 26], q: Q(200, 1078), enter: [480, 1040], exit: [-60, 1040] },
+  { x: 200, y: 640, w: 170, h: 34, drop: [200, 676, 40], cash: [70, 650, 26], q: Q(200, 598), enter: [480, 560], exit: [-60, 560] },
+  { x: 210, y: 170, w: 200, h: 36, drop: [210, 208, 44], cash: [70, 180, 26], q: Q(210, 126), enter: [480, 90], exit: [-60, 90] },
+];
+
+// ---------- pies and what goes in them ----------
 B.PIES = {
-  steak:   { name: 'Steak', price: 3.2, cost: 1.15, meat: 1, buy: 0, stage: 0 },
-  cheese:  { name: 'Cheese & onion', price: 2.6, cost: 0.8, meat: 0, buy: 0, stage: 0 },
-  chicken: { name: 'Chicken', price: 3.0, cost: 1.0, meat: 1, buy: 45, stage: 0 },
-  mince:   { name: 'Mince & onion', price: 2.9, cost: 0.95, meat: 1, buy: 90, stage: 0 },
-  pork:    { name: 'Pork pie', price: 2.4, cost: 0.7, meat: 1, buy: 160, stage: 1 },
-  pasty:   { name: 'Pasty', price: 3.4, cost: 1.1, meat: 1, buy: 260, stage: 1 },
-  apple:   { name: 'Apple pie', price: 2.8, cost: 0.85, meat: 0, sweet: 1, buy: 380, stage: 1 },
-  potato:  { name: 'Meat & potato', price: 3.1, cost: 0.95, meat: 1, buy: 600, stage: 2 },
+  steak:   { name: 'Steak', fill: 'meat', price: 3, meat: 1 },
+  cheese:  { name: 'Cheese & onion', fill: 'cheese', price: 2.6 },
+  chicken: { name: 'Chicken', fill: 'chicken', price: 3.2, meat: 1, need: 'chicken' },
+  apple:   { name: 'Apple', fill: 'apple', price: 2.8, sweet: 1, need: 'apple' },
+  potato:  { name: 'Meat & potato', fill: 'potato', price: 3.6, meat: 1, need: 'potato' },
 };
 B.PIE_IDS = Object.keys(B.PIES);
+B.FILL_PIE = {}; for (const k of B.PIE_IDS) B.FILL_PIE[B.PIES[k].fill] = k;
+B.ITEM_NAME = { flour: 'Flour', meat: 'Steak', cheese: 'Cheese', chicken: 'Chicken', apple: 'Apples', potato: 'Potatoes' };
+B.COST = { flour: 0.3, meat: 0.9, cheese: 0.6, chicken: 0.8, apple: 0.5, potato: 0.7 };
+B.isPie = k => !!B.PIES[k];
+// a bin in each place: stand on it to throw away the top of the stack
+B.BINS = [[376, 1180], [384, 730], [384, 250]];
+B.pieOpen = (S, k) => !B.PIES[k].need || !!S.built[B.PIES[k].need];
+B.piesOpen = S => B.PIE_IDS.filter(k => B.pieOpen(S, k));
 
-// ---------- where you trade ----------
-B.STAGES = [
-  { id: 'barrow', name: "Nan's barrow", queue: 3, oven: 18, bill: 0, billName: '', spawn: 0.42, staff: 0 },
-  { id: 'stall', name: 'The market stall', queue: 4, oven: 30, bill: 55, billName: 'Pitch fee', spawn: 0.62, staff: 1 },
-  { id: 'shop', name: 'Pie shop', queue: 5, oven: 50, bill: 260, billName: 'Rent', spawn: 0.85, staff: 3 },
+// crates: walk past and an item goes on your stack, paid for from the bank
+B.CRATES = [
+  { id: 'meat', item: 'meat', zone: 0, at: [64, 1240], name: 'Butcher' },
+  { id: 'flour', item: 'flour', zone: 0, at: [64, 1330], name: 'Flour' },
+  { id: 'cheese', item: 'cheese', zone: 0, at: [140, 1390], name: 'Dairy' },
+  { id: 'chicken', item: 'chicken', zone: 1, at: [60, 790], name: 'Poulterer', need: 'chicken' },
+  { id: 'apple', item: 'apple', zone: 1, at: [60, 870], name: 'Greengrocer', need: 'apple' },
+  { id: 'flour2', item: 'flour', zone: 1, at: [140, 880], name: 'Flour' },
+  { id: 'meat2', item: 'meat', zone: 1, at: [140, 800], name: 'Butcher' },
+  { id: 'potato', item: 'potato', zone: 2, at: [60, 330], name: 'Potatoes', need: 'potato' },
+  { id: 'flour3', item: 'flour', zone: 2, at: [60, 410], name: 'Flour' },
+  { id: 'meat3', item: 'meat', zone: 2, at: [140, 410], name: 'Butcher' },
+  { id: 'cheese3', item: 'cheese', zone: 2, at: [140, 330], name: 'Dairy' },
 ];
-// what it takes to move up
-B.NEXT = [
-  { money: 450, rep: 30, level: 4, text: 'Take a pitch on the market' },
-  { money: 2600, rep: 55, level: 9, text: 'Take the lease on the old cobbler\u2019s' },
+B.crateOpen = (S, c) => S.stage >= c.zone && (!c.need || S.built[c.need]);
+B.crateCap = S => 8 + (S.built.deal2 ? 6 : 0) + S.stage * 2;
+B.costOf = (S, item) => B.COST[item] * (1 - 0.04 * S.skills.nous) * (item === 'meat' && S.built.deal ? 0.75 : 1) * B.mod(S, 'cost');
+
+// ovens: one flour and one filling bake into two pies
+B.OVENS = [
+  { id: 'nan', zone: 0, at: [330, 1270], in: [284, 1318], out: [376, 1318], name: "Nan's oven" },
+  { id: 'nan2', zone: 0, at: [330, 1390], in: [284, 1418], out: [376, 1418], name: 'Second oven', need: 'oven2' },
+  { id: 'mk', zone: 1, at: [330, 800], in: [284, 848], out: [376, 848], name: 'Market oven' },
+  { id: 'mk2', zone: 1, at: [330, 900], in: [284, 930], out: [376, 930], name: 'Big oven', need: 'mkoven2' },
+  { id: 'sh', zone: 2, at: [330, 320], in: [284, 368], out: [376, 368], name: 'Bakehouse oven' },
+  { id: 'sh2', zone: 2, at: [330, 420], in: [284, 456], out: [376, 456], name: 'Second bakehouse oven', need: 'shoven2' },
 ];
+B.ovenOpen = (S, o) => S.stage >= o.zone && (!o.need || S.built[o.need]);
+B.OVEN_IN = 8;
+B.ovenOutCap = S => 10 + S.stage * 4;
+B.bakeTime = (S, o) => 6.5 * (1 - 0.05 * S.skills.baking) * (S.built.fast ? 0.7 : 1) * (o.zone === 2 ? 0.8 : 1);
 
-// ---------- weather ----------
-B.WEATHER = {
-  sun:   { name: 'Sunny', foot: 1.1, meat: 0.85, sweet: 1.3, icon: 'sun' },
-  cloud: { name: 'Grey', foot: 1.0, meat: 1.0, sweet: 1, icon: 'cloud' },
-  rain:  { name: 'Raining', foot: 0.75, meat: 1.2, sweet: 0.9, wet: 1, icon: 'rain' },
-  cold:  { name: 'Bitter cold', foot: 0.9, meat: 1.45, sweet: 0.8, icon: 'cold' },
-  snow:  { name: 'Snow', foot: 0.65, meat: 1.6, sweet: 0.9, wet: 1, icon: 'snow' },
-  heat:  { name: 'Heatwave', foot: 0.8, meat: 0.6, sweet: 1.5, icon: 'heat' },
-};
-B.weatherRoll = r => pickW(r, ['sun', 'cloud', 'rain', 'cold', 'snow', 'heat'], k => ({ sun: 3, cloud: 4, rain: 4, cold: 2.5, snow: 0.8, heat: 0.8 })[k]);
-B.DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-B.DAY_FOOT = [0.9, 0.9, 0.95, 1, 1.15, 1.4, 0.7];   // Saturday is market day
-B.dayName = d => B.DAYS[(d - 1) % 7];
-
-// ---------- prices ----------
-B.PRICES = [
-  { name: 'Bargain', m: 0.8 },
-  { name: 'Fair', m: 1 },
-  { name: 'Dear', m: 1.2 },
-  { name: 'Cheeky', m: 1.4 },
-];
-
-// ---------- the lad's skills ----------
+// ---------- skills ----------
 B.SKILLS = {
-  luck:   { name: 'Luck', desc: 'Tips the odds. What happens while you\u2019re away, big orders, how bad the bad days are.' },
+  luck:   { name: 'Luck', desc: 'What happens while you\u2019re away, big orders, Crustco\u2019s schemes going wrong.' },
   charm:  { name: 'Charm', desc: 'People wait longer and tip more.' },
-  speed:  { name: 'Hustle', desc: 'Serve faster.' },
-  baking: { name: 'Baking', desc: 'Better pies: people pay dearer prices, more fit in the oven, word gets round.' },
-  nous:   { name: 'Nous', desc: 'Cheaper ingredients and bills, better people to hire.' },
+  hustle: { name: 'Hustle', desc: 'Walk faster. Every two points carry one more.' },
+  baking: { name: 'Baking', desc: 'Faster ovens, dearer pies, word gets round.' },
+  nous:   { name: 'Nous', desc: 'Cheaper ingredients, bills and wages. Better people want to work for you.' },
 };
 B.SKILL_MAX = 10;
-B.levelXP = L => Math.round(30 * Math.pow(L, 1.45));   // xp to go from L to L+1
+B.levelXP = L => Math.round(24 * Math.pow(L, 1.5));
 
-// ---------- upgrades ----------
-B.UPGRADES = {
-  board:   { name: 'Chalkboard', desc: 'People wait 15% longer', cost: 30, stage: 0 },
-  umbrella:{ name: 'Big umbrella', desc: 'Rain and snow keep fewer away', cost: 45, stage: 0 },
-  bell:    { name: 'Hand bell', desc: '15% more people stop', cost: 70, stage: 0 },
-  oven1:   { name: 'Nan\u2019s second oven', desc: '+8 pies a day', cost: 90, stage: 0 },
-  flask:   { name: 'Tea flask', desc: 'Some buy a tea with their pie (80p)', cost: 60, stage: 0 },
-  warmer:  { name: 'Pie warmer', desc: 'Leftovers keep for tomorrow', cost: 140, stage: 1 },
-  awning:  { name: 'Striped awning', desc: 'Weather hardly matters', cost: 120, stage: 1 },
-  sign:    { name: 'Painted sign', desc: '20% more people stop', cost: 220, stage: 1 },
-  oven2:   { name: 'Proper oven', desc: '+15 pies a day', cost: 280, stage: 1 },
-  radio:   { name: 'Radio', desc: 'People wait 15% longer', cost: 90, stage: 1 },
-  window:  { name: 'Shop window', desc: '25% more people come in', cost: 500, stage: 2 },
-  shelf:   { name: 'Grab-and-go shelf', desc: 'People serve themselves when you\u2019re busy', cost: 700, stage: 2 },
-  cafe:    { name: 'Caf\u00e9 corner', desc: 'Sit-in teas (\u00a31.50) and more patience', cost: 900, stage: 2 },
-  ovens:   { name: 'Bakehouse ovens', desc: '+30 pies a day', cost: 1200, stage: 2 },
-  van:     { name: 'The old van', desc: 'Deliveries. The street is next.', cost: 2500, stage: 2 },
-};
+// ---------- pads: stand on one and the bank pours in ----------
+// zone: where it sits. after: built first. lv/rep: needed before it takes money. kind: what happens when built.
+B.PADS = [
+  // Clock Square
+  { id: 'tray', name: 'A bigger tray', desc: 'Carry 10', cost: 40, zone: 0, at: [200, 1260], icon: 'tray' },
+  { id: 'board', name: 'Chalkboard', desc: 'People wait 20% longer', cost: 30, zone: 0, at: [300, 1180], icon: 'board' },
+  { id: 'bell', name: 'Hand bell', desc: '15% more people stop', cost: 70, zone: 0, at: [200, 1340], after: ['tray'], icon: 'bell' },
+  { id: 'umbrella', name: 'Big umbrella', desc: 'Rain keeps fewer away', cost: 60, zone: 0, at: [300, 1180], after: ['board'], icon: 'umbrella' },
+  { id: 'oven2', name: 'A second oven', desc: 'Two ovens on the go', cost: 120, zone: 0, at: [200, 1410], after: ['bell'], icon: 'oven' },
+  { id: 'deal', name: 'Butcher\u2019s deal', desc: 'Steak 25% cheaper', cost: 90, zone: 0, at: [120, 1200], after: ['tray'], icon: 'meat' },
+  { id: 'hire1', name: 'Hire a helper', desc: 'Someone to fetch and carry', cost: 220, zone: 0, at: [120, 1280], after: ['oven2'], icon: 'hand', kind: 'hire' },
+  { id: 'move1', name: 'Take a market pitch', desc: 'The stall. Pitch fee \u00a3160 a week', cost: 600, zone: 0, at: [200, 990], lv: 5, rep: 30, icon: 'stall', kind: 'move' },
+  // the market
+  { id: 'chicken', name: 'Chicken pies', desc: 'A new recipe from Nan', cost: 140, zone: 1, at: [200, 780], icon: 'chicken' },
+  { id: 'rack', name: 'Bakery rack', desc: 'Carry 16', cost: 180, zone: 1, at: [200, 860], icon: 'tray' },
+  { id: 'awning', name: 'Striped awning', desc: 'Weather hardly matters', cost: 160, zone: 1, at: [330, 690], icon: 'umbrella' },
+  { id: 'warmer', name: 'Pie warmer', desc: 'Shelves hold 4 more of each', cost: 200, zone: 1, at: [120, 720], after: ['chicken'], icon: 'tray' },
+  { id: 'apple', name: 'Apple pies', desc: 'Sell well in the sun', cost: 240, zone: 1, at: [200, 780], after: ['chicken'], icon: 'apple' },
+  { id: 'fast', name: 'Hotter ovens', desc: 'Every oven 30% quicker', cost: 260, zone: 1, at: [200, 860], after: ['rack'], icon: 'oven' },
+  { id: 'mkoven2', name: 'A big oven', desc: 'Another oven at the market', cost: 300, zone: 1, at: [330, 920], after: ['fast'], icon: 'oven' },
+  { id: 'hire2', name: 'Hire a helper', desc: 'Room for two at the stall', cost: 380, zone: 1, at: [120, 720], after: ['warmer'], icon: 'hand', kind: 'hire' },
+  { id: 'sign', name: 'Painted sign', desc: '20% more people stop', cost: 320, zone: 1, at: [330, 690], after: ['awning'], icon: 'board' },
+  { id: 'barrowlad', name: 'A lad on Nan\u2019s barrow', desc: 'Sells while you\u2019re here. \u00a360 a week', cost: 300, zone: 0, at: [56, 1010], after: ['move1'], icon: 'hand', kind: 'site' },
+  { id: 'deal2', name: 'Bigger deliveries', desc: 'Crates hold 6 more', cost: 280, zone: 1, at: [120, 940], after: ['rack'], icon: 'crate' },
+  { id: 'band', name: 'Sponsor the brass band', desc: 'Good name +5, the mayor notices', cost: 350, zone: 1, at: [330, 690], after: ['sign'], icon: 'civic', civic: 4 },
+  { id: 'move2', name: 'Lease the old cobbler\u2019s', desc: 'A shop. Rent \u00a3900 a week', cost: 2600, zone: 1, at: [200, 530], lv: 9, rep: 55, icon: 'shop', kind: 'move' },
+  // the high street
+  { id: 'potato', name: 'Meat & potato pies', desc: 'The dearest pie', cost: 500, zone: 2, at: [210, 300], icon: 'potato' },
+  { id: 'trolley', name: 'Shelving trolley', desc: 'Carry 24', cost: 700, zone: 2, at: [210, 380], icon: 'tray' },
+  { id: 'shoven2', name: 'Second bakehouse oven', desc: 'Two in the bakehouse', cost: 800, zone: 2, at: [330, 230], after: ['potato'], icon: 'oven' },
+  { id: 'window', name: 'Shop window', desc: '25% more people come in', cost: 900, zone: 2, at: [210, 250], after: ['trolley'], icon: 'board' },
+  { id: 'hire3', name: 'Hire a helper', desc: 'A third pair of hands', cost: 800, zone: 2, at: [120, 250], after: ['potato'], icon: 'hand', kind: 'hire' },
+  { id: 'hire4', name: 'Hire a helper', desc: 'A full team', cost: 1200, zone: 2, at: [120, 250], after: ['hire3', 'window'], icon: 'hand', kind: 'hire' },
+  { id: 'cafe', name: 'Caf\u00e9 tables', desc: 'A cuppa with the pie, more patience', cost: 1100, zone: 2, at: [330, 230], after: ['shoven2'], icon: 'cup' },
+  { id: 'till', name: 'A proper till', desc: 'Takings bank themselves', cost: 1500, zone: 2, at: [50, 250], after: ['window'], icon: 'coin' },
+  { id: 'stalllad', name: 'Keep the stall going', desc: 'Sells while you\u2019re here. \u00a3140 a week', cost: 1000, zone: 1, at: [50, 540], after: ['move2'], icon: 'hand', kind: 'site' },
+  { id: 'park', name: 'Mend the park benches', desc: 'Good name +8, the mayor notices', cost: 1800, zone: 2, at: [370, 40], after: ['cafe'], icon: 'civic', civic: 6 },
+  { id: 'van', name: 'The old van', desc: 'The street is next', cost: 5000, zone: 2, at: [210, 40], after: ['till', 'cafe'], lv: 14, rep: 70, icon: 'van', kind: 'end' },
+];
+B.PAD = {}; for (const p of B.PADS) B.PAD[p.id] = p;
+B.padShown = (S, p) => !S.built[p.id] && S.stage >= p.zone && (p.after || []).every(a => S.built[a]) && !(p.kind === 'move' && p.zone !== S.stage);
+B.padLock = (S, p) => p.lv && S.level < p.lv ? 'Level ' + p.lv : p.rep && S.rep < p.rep ? 'Name ' + p.rep : p.kind === 'hire' && S.staff.length >= B.STAGES[S.stage].staff ? 'No room' : '';
+B.carry = S => (S.built.trolley ? 24 : S.built.rack ? 16 : S.built.tray ? 10 : 6) + Math.floor(S.skills.hustle / 2);
+B.speed = S => 130 * (1 + 0.06 * S.skills.hustle);
+B.shelfCap = S => 6 + S.stage * 2 + (S.built.warmer ? 4 : 0);
+B.chain = S => clamp(B.STAGES[S.stage].chain + B.PADS.filter(p => p.civic && S.built[p.id]).reduce((a, p) => a + p.civic, 0) + Math.floor(S.rep / 20), 0, 100);
 
 // ---------- staff ----------
 B.NAMES = ['Kez', 'Bev', 'Dougie', 'Shaz', 'Tommo', 'Jackie', 'Raj', 'Lou', 'Mags', 'Big Al', 'Priya', 'Gaz', 'Wendy', 'Col', 'Nadia', 'Stu', 'Yvonne', 'Deano', 'Fran', 'Ade'];
 B.TRAITS = {
-  speedy: { name: 'Speedy', desc: 'serves fast' },
-  steady: { name: 'Steady', desc: 'never flustered' },
-  charmer: { name: 'Charmer', desc: 'gets tips' },
-  clumsy: { name: 'Clumsy', desc: 'drops the odd pie' },
-  honest: { name: 'Honest', desc: 'guards the takings' },
-  sticky: { name: 'Light-fingered', desc: 'the till comes up short' },
-  sickly: { name: 'Sickly', desc: 'catches everything' },
-  hardy: { name: 'Hardy', desc: 'never ill' },
-  lazy: { name: 'Idle', desc: 'slow' },
+  speedy: { name: 'Speedy', desc: 'Quick on their feet', good: 1 },
+  steady: { name: 'Steady', desc: 'Carries more', good: 1 },
+  honest: { name: 'Honest', desc: 'Crustco can\u2019t buy them', good: 1 },
+  hardy: { name: 'Hardy', desc: 'Never ill', good: 1 },
+  clumsy: { name: 'Clumsy', desc: 'Drops the odd pie' },
+  sticky: { name: 'Light-fingered', desc: 'Takings come up short' },
+  sickly: { name: 'Sickly', desc: 'Catches everything' },
+  lazy: { name: 'Idle', desc: 'Slow, stops for a sit down' },
 };
-B.candidates = (save, r) => {
-  const nous = save.skills.nous, out = [];
+B.candidates = (S, r) => {
+  const out = [], good = ['speedy', 'steady', 'honest', 'hardy'], bad = ['clumsy', 'sticky', 'sickly', 'lazy'];
   for (let i = 0; i < 3; i++) {
-    const good = ['speedy', 'steady', 'charmer', 'honest', 'hardy'], bad = ['clumsy', 'sticky', 'sickly', 'lazy'];
-    const traits = [good[Math.floor(r() * good.length)]];
-    if (r() > 0.25 + 0.06 * nous) traits.push(bad[Math.floor(r() * bad.length)]);
-    const t0 = traits[0];
-    const wage = Math.round((60 + r() * 40 + (traits.length === 1 ? 25 : 0)) * (1 - 0.03 * nous));
-    out.push({ id: 's' + Math.floor(r() * 1e9), name: B.NAMES[Math.floor(r() * B.NAMES.length)], traits: t0 === traits[1] ? [t0] : traits, wage, sick: 0 });
+    const t = [good[Math.floor(r() * good.length)]];
+    if (r() > 0.25 + 0.06 * S.skills.nous) t.push(bad[Math.floor(r() * bad.length)]);
+    const wage = Math.round((55 + r() * 30 + (t.length === 1 ? 20 : 0)) * (1 + 0.6 * S.stage) * (1 - 0.03 * S.skills.nous));
+    out.push({ id: 's' + Math.floor(r() * 1e9), name: B.NAMES[Math.floor(r() * B.NAMES.length)], traits: t, wage, sick: 0 });
   }
   return out;
 };
-B.serveTimeOf = w => (w.traits.includes('speedy') ? 1.5 : w.traits.includes('lazy') ? 3.2 : 2.2);
+B.hire = (S, w) => { const c = B.COUNTERS[S.stage]; S.staff.push(Object.assign(w, { x: c.drop[0] + 20, y: c.drop[1] + 30, stack: [], task: null })); };
+B.wages = S => S.staff.reduce((a, w) => a + w.wage, 0) + (S.built.barrowlad && S.stage >= 1 ? 60 : 0) + (S.built.stalllad && S.stage >= 2 ? 140 : 0);
+B.billOf = S => Math.round(B.STAGES[S.stage].bill * (1 - 0.02 * S.skills.nous));
+
+// ---------- weather, days ----------
+B.WEATHER = {
+  sun:   { name: 'Sunny', foot: 1.1, meat: 0.85, sweet: 1.4 },
+  cloud: { name: 'Grey', foot: 1, meat: 1, sweet: 1 },
+  rain:  { name: 'Raining', foot: 0.7, meat: 1.2, sweet: 0.9, wet: 1 },
+  cold:  { name: 'Bitter cold', foot: 0.9, meat: 1.45, sweet: 0.8 },
+  snow:  { name: 'Snow', foot: 0.6, meat: 1.6, sweet: 0.9, wet: 1 },
+};
+B.weatherRoll = r => pickW(r, ['sun', 'cloud', 'rain', 'cold', 'snow'], k => ({ sun: 3, cloud: 4, rain: 4, cold: 2.5, snow: 0.8 })[k]);
+B.DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+B.DAY_FOOT = [0.9, 0.9, 0.95, 1, 1.15, 1.45, 0.75];
+B.dayName = d => B.DAYS[(d - 1) % 7];
+B.DAY = 120;                                  // seconds of play from 8am to 6pm
+B.daysToBills = S => 7 - ((S.day - 1) % 7);
+B.hour = S => 8 + S.clock / B.DAY * 10;
+B.mod = (S, k) => S.mods.filter(m => m.k === k).reduce((p, m) => p * m.v, 1);
+B.addMod = (S, k, v, days, label) => { S.mods = S.mods.filter(m => m.k !== k); S.mods.push({ k, v, days, label }); };
 
 // ---------- a new game ----------
 B.newSave = () => ({
-  v: 1, name: '', money: 25, day: 1, stage: 0, rep: 10, xp: 0, level: 1, sp: 0,
-  skills: { luck: 0, charm: 0, speed: 0, baking: 0, nous: 0 },
-  pies: ['steak', 'cheese'], stock: {}, bake: { steak: 8, cheese: 8 }, price: 1,
-  ups: {}, staff: [], hire: null, mods: [], strikes: 0, nanLoan: 0,
-  forecast: 'cloud', lastSeen: Date.now(), story: {}, diary: [], inDay: null, best: 0, total: 0, sold: 0,
-  sound: true, seed: Math.floor(Math.random() * 1e9),
+  v: 2, name: '', bank: 30, pile: 0, day: 1, clock: 0, stage: 0, rep: 10, xp: 0, level: 1, sp: 0,
+  skills: { luck: 0, charm: 0, hustle: 0, baking: 0, nous: 0 },
+  built: {}, paid: {}, staff: [], stack: [], pos: [200, 1200], face: 1,
+  crates: {}, ovens: {}, shelf: {}, cust: [], strikes: 0, mods: [], forecast: 'cloud',
+  week: { take: 0, spent: 0, sold: 0, lost: 0 }, today: { take: 0, sold: 0, lost: 0 },
+  story: {}, diary: [], intro: 0, lastSeen: Date.now(), sound: true, total: 0, sold: 0, hire: null, nanLoans: 0,
 });
-
-// active effects that last a few days (from events)
-B.mod = (save, k) => save.mods.filter(m => m.k === k).reduce((p, m) => p * m.v, 1);
-B.hasMod = (save, k) => save.mods.some(m => m.k === k);
-B.addMod = (save, k, v, days, label) => { save.mods = save.mods.filter(m => m.k !== k); save.mods.push({ k, v, days, label }); };
-
-// ---------- the numbers for a day ----------
-B.oven = save => {
-  const s = save, st = B.STAGES[s.stage];
-  return st.oven + (s.ups.oven1 ? 8 : 0) + (s.ups.oven2 ? 15 : 0) + (s.ups.ovens ? 30 : 0) + 2 * s.skills.baking;
-};
-B.costOf = (save, id) => B.PIES[id].cost * (1 - 0.04 * save.skills.nous) * B.mod(save, 'cost');
-B.priceOf = (save, id) => Math.round(B.PIES[id].price * B.PRICES[save.price].m * 10) / 10;
-B.billOf = save => Math.round(B.STAGES[save.stage].bill * (1 - 0.03 * save.skills.nous));
-B.wages = save => save.staff.reduce((s, w) => s + w.wage, 0);
-B.params = save => {
-  const s = save, st = B.STAGES[s.stage], w = B.WEATHER[s.forecast], sk = s.skills, pm = B.PRICES[s.price].m;
-  // shelter softens bad weather: a shop is indoors, an awning is nearly as good, an umbrella helps in the wet
-  const shelter = s.stage === 2 ? 1 : s.ups.awning ? 0.85 : (w.wet && s.ups.umbrella) ? 0.5 : 0;
-  const weatherFoot = w.foot < 1 ? 1 - (1 - w.foot) * (1 - shelter) : w.foot;
-  // price: dearer means fewer buy, softened by baking skill
-  const priceFoot = Math.pow(1 / pm, 2.2 - 0.09 * sk.baking);
-  let foot = st.spawn * weatherFoot * B.DAY_FOOT[(s.day - 1) % 7] * (0.65 + s.rep / 100 * 0.85) * priceFoot;
-  foot *= (s.ups.bell ? 1.15 : 1) * (s.ups.sign ? 1.2 : 1) * (s.ups.window ? 1.25 : 1) * B.mod(s, 'foot');
-  let patience = 7.5 * (1 + 0.06 * sk.charm) * Math.pow(1 / pm, 0.6) * (s.ups.board ? 1.15 : 1) * (s.ups.radio ? 1.15 : 1) * (s.ups.cafe ? 1.2 : 1) * B.mod(s, 'patience');
-  const serve = 1.25 * (1 - 0.05 * sk.speed) * B.mod(s, 'serve');
-  const wants = {};
-  for (const id of s.pies) { const p = B.PIES[id]; wants[id] = (p.meat ? w.meat : 1) * (p.sweet ? w.sweet : 1) * (B.mod(s, 'want_' + id) || 1); }
-  return {
-    foot, patience, serve, wants, len: 75,
-    tip: 0.08 * (1 + 0.1 * sk.charm), gold: 0.03 + 0.012 * sk.luck,
-    queue: st.queue + (s.ups.cafe ? 1 : 0),
-  };
+B.fix = S => {
+  for (const c of B.CRATES) if (S.crates[c.id] == null) S.crates[c.id] = B.crateCap(S);
+  for (const o of B.OVENS) if (!S.ovens[o.id]) S.ovens[o.id] = { flour: 0, fill: [], t: 0, out: [] };
+  for (const w of S.staff) { w.stack = w.stack || []; if (w.x == null) { w.x = 200; w.y = B.COUNTERS[S.stage].drop[1] + 30; } }
+  return S;
 };
 
-// a customer: what they want and how they behave
-B.customer = (save, P, r) => {
-  const ids = save.pies, want = pickW(r, ids, id => P.wants[id]);
-  const k = r();
-  if (k < P.gold && save.day > 2) return { kind: 'order', want, n: 3 + Math.floor(r() * (3 + save.stage * 2)), pat: P.patience * 1.6, tip: 0.3 };
-  if (k < P.gold + 0.12) return { kind: 'rush', want, n: 1, pat: P.patience * 0.6, tip: P.tip * 2 };
-  if (save.rep > 35 && k < P.gold + 0.24) return { kind: 'regular', want, n: 1, pat: P.patience * 1.4, tip: P.tip * 1.5 };
-  return { kind: 'walkin', want, n: 1, pat: P.patience, tip: P.tip };
+// ---------- the world ticks ----------
+function patience(S) { return 20 * (1 + 0.06 * S.skills.charm) * (S.built.board ? 1.2 : 1) * (S.built.cafe ? 1.2 : 1) * B.mod(S, 'patience'); }
+B.patience = patience;
+// how often someone joins the queue, in seconds
+B.gap = S => {
+  const st = B.STAGES[S.stage], w = B.WEATHER[S.forecast];
+  const shelter = S.stage === 2 ? 1 : S.built.awning ? 0.85 : (w.wet && S.built.umbrella) ? 0.5 : 0;
+  const wf = w.foot < 1 ? 1 - (1 - w.foot) * (1 - shelter) : w.foot;
+  const h = B.hour(S), lunch = h >= 11.5 && h < 14 ? 1.35 : h >= 16.5 ? 0.8 : 1;
+  const foot = wf * B.DAY_FOOT[(S.day - 1) % 7] * (0.7 + S.rep / 100 * 0.5) * lunch * (S.built.bell ? 1.1 : 1) * (S.built.sign ? 1.15 : 1) * (S.built.window ? 1.2 : 1) * B.mod(S, 'foot');
+  return st.gap / foot;
 };
+B.priceOf = (S, k) => Math.round(B.PIES[k].price * B.STAGES[S.stage].price * (1 + 0.02 * S.skills.baking) * 10) / 10;
 
-// ---------- starting a day ----------
-// bake what was planned, as far as money and the oven allow
-B.planCost = save => save.pies.reduce((s, id) => s + (save.bake[id] || 0) * B.costOf(save, id), 0);
-B.planCount = save => save.pies.reduce((s, id) => s + (save.bake[id] || 0), 0);
-B.startDay = save => {
-  const s = save, cost = B.planCost(s);
-  if (cost > s.money + 0.001) return { ok: false, why: 'money' };
-  if (B.planCount(s) > B.oven(s)) return { ok: false, why: 'oven' };
-  s.money -= cost;
-  for (const id of s.pies) s.stock[id] = (s.stock[id] || 0) + (s.bake[id] || 0);
-  s.inDay = { sold: 0, missed: 0, wrong: 0, takings: 0, tips: 0, teas: 0, spent: cost, xp: 0, orders: 0, served: 0, byPie: {} };
-  return { ok: true };
-};
-
-// a pie (or an order) handed over: returns money taken
-B.sell = (save, c, quick, by) => {
-  const s = save, d = s.inDay, n = Math.min(c.n, s.stock[c.want] || 0);
-  if (n <= 0) return 0;
-  s.stock[c.want] -= n;
-  const price = B.priceOf(s, c.want) * n;
-  let tip = price * c.tip * (quick ? 1.6 : 1) * (by && by.traits.includes('charmer') ? 1.6 : 1);
-  if (c.kind === 'order') tip = price * c.tip * (1 + 0.05 * s.skills.luck);
-  tip = Math.round(tip * 10) / 10;
-  let tea = 0;
-  if (s.ups.flask && Math.random() < 0.35) tea += 0.8;
-  if (s.ups.cafe && Math.random() < 0.3) tea += 1.5;
-  let take = price + tip + tea;
-  if (by && by.traits.includes('sticky') && Math.random() < 0.25) take *= 0.7;
-  s.money += take; d.takings += price; d.tips += tip; d.teas += tea; d.sold += n; d.served++;
-  d.byPie[c.want] = (d.byPie[c.want] || 0) + n;
-  if (c.kind === 'order') d.orders++;
-  const xp = n + (c.kind === 'order' ? 4 : 0) + (quick ? 0.5 : 0);
-  d.xp += xp;
-  s.rep = clamp(s.rep + (0.22 + 0.03 * s.skills.baking) * (quick ? 1.3 : 1) * (s.rep > 70 ? 0.5 : 1), 0, 100);
-  return take;
-};
-B.miss = (save, why) => {
-  const s = save, d = s.inDay;
-  d.missed++;
-  s.rep = clamp(s.rep - (why === 'out' ? 0.25 : 0.45) * (1 - 0.04 * s.skills.luck), 0, 100);
-};
-B.wrong = save => { save.inDay.wrong++; save.rep = clamp(save.rep - 0.15, 0, 100); };
-
-// ---------- end of a day ----------
-B.endDay = (save, r) => {
-  const s = save, d = s.inDay, out = { day: s.day, d, lines: [], events: [], week: null, level: 0 };
-  // leftovers
-  const left = s.pies.reduce((n, id) => n + (s.stock[id] || 0), 0);
-  if (left) {
-    if (s.ups.warmer || s.stage === 2) out.lines.push(left + ' left over, kept warm for tomorrow');
-    else { out.lines.push(left + ' left over went to the birds'); for (const id of s.pies) s.stock[id] = 0; }
+function sell(S, c, n, ev) {
+  S.shelf[c.k] -= n;
+  const price = B.priceOf(S, c.k) * n, tip = Math.round(price * (c.order ? 0.25 : 0.05 + 0.015 * S.skills.charm) * 10) / 10;
+  const tea = S.built.cafe && Math.random() < 0.35 ? 1.2 : 0, pay = Math.round((price + tip + tea) * 10) / 10;
+  S.pile += pay; S.today.take += pay; S.week.take += pay; S.today.sold += n; S.week.sold += n; S.sold += n; S.total += pay;
+  S.xp += n + (c.order ? 3 : 0);
+  S.rep = clamp(S.rep + (0.2 + 0.03 * S.skills.baking) * (S.rep > 70 ? 0.5 : 1), 0, 100);
+  c.out = 'happy';
+  ev.push({ t: 'sale', n: pay, x: c.x, y: c.y, k: c.k, order: c.order });
+  while (S.xp >= B.levelXP(S.level)) { S.xp -= B.levelXP(S.level); S.level++; S.sp++; ev.push({ t: 'level', lv: S.level }); }
+}
+function crossOut(S, c, ev) {
+  c.out = 'cross'; S.today.lost++; S.week.lost++;
+  S.rep = clamp(S.rep - 0.6 * (1 - 0.04 * S.skills.luck), 0, 100);
+  ev.push({ t: 'cross', x: c.x, y: c.y });
+}
+// an oven: in goes flour and fillings, out come pies two at a time
+function stepOven(S, o, st, dt, ev) {
+  if (!B.ovenOpen(S, o)) return;
+  const cap = B.ovenOutCap(S);
+  if (st.flour > 0 && st.fill.length && st.out.length <= cap - 2) {
+    st.t += dt;
+    if (st.t >= B.bakeTime(S, o)) { st.t = 0; st.flour--; const k = B.FILL_PIE[st.fill.shift()]; st.out.push(k, k); ev.push({ t: 'baked', o: o.id, k }); }
+  } else st.t = 0;
+}
+// staff: fetch what the queue wants, top the shelves up, keep the ovens fed
+const STAFF_SP = w => 82 * (w.traits.includes('speedy') ? 1.4 : w.traits.includes('lazy') ? 0.7 : 1);
+const STAFF_CARRY = w => w.traits.includes('steady') ? 6 : 4;
+function ovensNow(S) { return B.OVENS.filter(o => B.ovenOpen(S, o)); }
+function cratesNow(S) { return B.CRATES.filter(c => B.crateOpen(S, c)); }
+function nearest(list, x, y, at) { let b = null, bd = 1e12; for (const it of list) { const p = at(it), d = d2(p[0], p[1], x, y); if (d < bd) { bd = d; b = it; } } return b; }
+function think(S, w) {
+  const C = B.COUNTERS[S.stage], cap = B.shelfCap(S), kinds = B.piesOpen(S);
+  if (w.stack.length) { const top = w.stack[w.stack.length - 1]; w.task = { ph: 'put', k: top, to: B.isPie(top) ? 'counter' : 'oven' }; return; }
+  const coming = {}; for (const o of S.staff) if (o !== w && o.task && o.task.to === 'counter') coming[o.task.k] = (coming[o.task.k] || 0) + 3;
+  const outHas = k => ovensNow(S).find(o => S.ovens[o.id].out.includes(k));
+  // 1 what the front of the queue wants  2 any shelf under half
+  const want = S.cust.filter(c => !c.out).map(c => c.k);
+  for (const k of want.concat(kinds.filter(k => (S.shelf[k] || 0) + (coming[k] || 0) < cap / 2))) {
+    if ((S.shelf[k] || 0) + (coming[k] || 0) >= cap) continue;
+    const o = outHas(k); if (o) { w.task = { ph: 'get', from: 'oven', o: o.id, k, n: Math.min(STAFF_CARRY(w), cap - (S.shelf[k] || 0)) }; return; }
   }
-  // xp and levels
-  s.xp += d.xp;
-  while (s.xp >= B.levelXP(s.level)) { s.xp -= B.levelXP(s.level); s.level++; s.sp++; out.level++; }
-  s.total += d.takings + d.tips + d.teas; s.sold += d.sold;
-  out.profit = d.takings + d.tips + d.teas - d.spent;
-  s.best = Math.max(s.best, out.profit);
-  // tick down effects
-  s.mods.forEach(m => m.days--); s.mods = s.mods.filter(m => m.days > 0);
-  s.staff.forEach(w => { if (w.sick > 0) w.sick--; });
-  // end of the week: bills, then the rival moves
-  if (s.day % 7 === 0) out.week = B.endWeek(s, r);
-  s.day++;
-  s.forecast = B.weatherRoll(r);
-  s.inDay = null;
-  s.hire = null;
+  // 3 feed the emptiest oven, if there's money for it
+  const ovs = ovensNow(S).filter(o => S.ovens[o.id].out.length < B.ovenOutCap(S) - 2);
+  for (const o of ovs.sort((a, b) => S.ovens[a.id].fill.length - S.ovens[b.id].fill.length)) {
+    const st = S.ovens[o.id], fillTaken = S.staff.filter(x => x !== w && x.task && x.task.o === o.id).length;
+    if (fillTaken) continue;
+    const need = st.flour <= st.fill.length ? 'flour' : null;
+    let item = need;
+    if (!item && st.fill.length < 4) {
+      const stockOf = k => (S.shelf[k] || 0) + ovs.reduce((a, oo) => a + S.ovens[oo.id].out.filter(x => x === k).length + S.ovens[oo.id].fill.filter(f => B.FILL_PIE[f] === k).length * 2, 0);
+      const k = kinds.slice().sort((a, b) => stockOf(a) - stockOf(b))[0]; item = B.PIES[k].fill;
+    }
+    if (!item || S.bank < B.costOf(S, item) * 3) continue;
+    const cr = nearest(cratesNow(S).filter(c => c.item === item && S.crates[c.id] > 0), w.x, w.y, c => c.at);
+    if (cr) { w.task = { ph: 'get', from: 'crate', c: cr.id, k: item, n: item === 'flour' ? 3 : 3, o: o.id }; return; }
+  }
+  w.task = null;
+}
+function stepStaff(S, w, dt, ev) {
+  if (w.y < B.ZONE_TOP[S.stage]) { w.y = B.ZONE_TOP[S.stage] + 40; w.task = null; }
+  if (w.sick > 0) { w.x += (20 - w.x) * dt; return; }
+  if (!w.task) { w.th = (w.th || 0) - dt; if (w.th > 0) return; w.th = w.traits.includes('lazy') ? 1.5 : 0.4; think(S, w); }
+  const T = w.task, C = B.COUNTERS[S.stage];
+  let tg;
+  if (!T) tg = [C.drop[0] + 60, C.drop[1] + 40];
+  else if (T.ph === 'get') tg = T.from === 'oven' ? B.OVENS.find(o => o.id === T.o).out : B.CRATES.find(c => c.id === T.c).at;
+  else if (T.to === 'counter') tg = C.drop;
+  else tg = (B.OVENS.find(o => o.id === T.o) || nearest(ovensNow(S), w.x, w.y, o => o.in)).in;
+  const dx = tg[0] - w.x, dy = tg[1] - w.y, dist = Math.hypot(dx, dy), sp = STAFF_SP(w) * dt;
+  w.walk = dist > 6;
+  if (dist > 6) { const s = Math.min(sp, dist); w.x += dx / dist * s; w.y += dy / dist * s; w.face = dx < 0 ? -1 : 1; return; }
+  if (!T) return;
+  w.tk = (w.tk || 0) + dt; if (w.tk < 0.18) return; w.tk = 0;
+  if (T.ph === 'get') {
+    if (T.from === 'oven') { const st = S.ovens[T.o], i = st.out.indexOf(T.k); if (i >= 0 && w.stack.length < T.n) { st.out.splice(i, 1); w.stack.push(T.k); return; } }
+    else { const cost = B.costOf(S, T.k); if (S.crates[T.c] > 0 && S.bank >= cost && w.stack.length < T.n) { S.crates[T.c]--; S.bank -= cost; S.week.spent += cost; w.stack.push(T.k); return; } }
+    w.task = w.stack.length ? { ph: 'put', k: w.stack[w.stack.length - 1], to: T.from === 'oven' ? 'counter' : 'oven', o: T.o } : null;
+    return;
+  }
+  const k = w.stack[w.stack.length - 1];
+  if (k == null) { w.task = null; return; }
+  if (T.to === 'counter') {
+    if (!B.isPie(k)) { w.task = { ph: 'put', k, to: 'oven' }; return; }
+    if ((S.shelf[k] || 0) < B.shelfCap(S)) {
+      w.stack.pop();
+      if (w.traits.includes('clumsy') && Math.random() < 0.06) ev.push({ t: 'drop', x: w.x, y: w.y, who: w.name });
+      else S.shelf[k] = (S.shelf[k] || 0) + 1;
+      if (!w.stack.length) w.task = null;
+    } else if ((T.wait = (T.wait || 0) + 0.18) > 3) w.task = null;
+    return;
+  }
+  const st = S.ovens[T.o] || S.ovens[nearest(ovensNow(S), w.x, w.y, o => o.in).id];
+  if (k === 'flour' && st.flour < B.OVEN_IN) { st.flour++; w.stack.pop(); }
+  else if (k !== 'flour' && !B.isPie(k) && st.fill.length < B.OVEN_IN) { st.fill.push(k); w.stack.pop(); }
+  else if ((T.wait = (T.wait || 0) + 0.18) > 3) w.task = null;
+  if (!w.stack.length) w.task = null;
+}
+
+// One tick. ev collects what happened. live: customers and staff move, the clock runs (catch-up runs it with clock false).
+B.step = (S, dt, ev, live, clock) => {
+  // deliveries top up the crates
+  S.tm = S.tm || {}; S.tm.crate = (S.tm.crate || 0) + dt;
+  const cc = B.crateCap(S);
+  while (S.tm.crate >= 2.5) { S.tm.crate -= 2.5; for (const c of B.CRATES) if (S.crates[c.id] < cc) S.crates[c.id]++; }
+  for (const o of B.OVENS) stepOven(S, o, S.ovens[o.id], dt, ev);
+  if (!live) return;
+  // the clock
+  if (clock !== false) {
+    S.clock += dt;
+    if (S.clock >= B.DAY) { S.clock = 0; B.endDay(S, Math.random, ev); }
+  }
+  // customers
+  const C = B.COUNTERS[S.stage], st = B.STAGES[S.stage];
+  S.tm.cust = (S.tm.cust || 0) - dt;
+  const queue = S.cust.filter(c => !c.out);
+  if (S.tm.cust <= 0 && queue.length < st.queue + (S.built.cafe ? 1 : 0)) {
+    S.tm.cust = B.gap(S) * (0.6 + Math.random() * 0.8);
+    const kinds = B.piesOpen(S), w = B.WEATHER[S.forecast];
+    const stocked = kinds.filter(k => (S.shelf[k] || 0) > 0);
+    const wt = k => (B.PIES[k].meat ? w.meat : 1) * (B.PIES[k].sweet ? w.sweet : 1);
+    let k = stocked.length && Math.random() < 0.7 ? pickW(Math.random, stocked, wt) : pickW(Math.random, kinds, wt);
+    if (S.intro < 6) k = 'steak';
+    const order = S.day > 2 && Math.random() < 0.03 + 0.01 * S.skills.luck;
+    S.cust.push({ x: C.enter[0], y: C.enter[1], k, n: order ? 4 + Math.floor(Math.random() * (3 + S.stage * 2)) : 1 + (Math.random() < 0.3 ? 1 : 0), wait: 0, order, look: Math.floor(Math.random() * 1e6), pat: patience(S) * (order ? 1.6 : 1) });
+  }
+  let qi = 0;
+  for (const c of S.cust) {
+    const slot = c.out ? -1 : qi++, tgt = c.out ? C.exit : C.q[Math.min(slot, C.q.length - 1)];
+    const dx = tgt[0] - c.x, dy = tgt[1] - c.y, dist = Math.hypot(dx, dy), sp = 95 * dt;
+    c.walk = dist > 1; if (dist > sp) { c.x += dx / dist * sp; c.y += dy / dist * sp; c.face = dx < 0 ? -1 : 1; } else { c.x = tgt[0]; c.y = tgt[1]; }
+    if (c.out) continue;
+    if (dist < 30) c.wait += dt;
+    if (slot === 0 && dist < 2) {
+      const have = S.shelf[c.k] || 0;
+      if (have >= c.n && c.wait > 0.3) sell(S, c, c.n, ev);
+      else if (have > 0 && c.wait > c.pat * 0.35) sell(S, c, have, ev);
+      else if (!have && c.wait > c.pat * 0.45 && !c.swapped) {
+        const ok = B.piesOpen(S).filter(k => (S.shelf[k] || 0) > 0);
+        if (ok.length) { c.k = ok[Math.floor(Math.random() * ok.length)]; c.n = Math.min(c.n, S.shelf[c.k]); c.swapped = true; ev.push({ t: 'swap', x: c.x, y: c.y }); }
+      }
+    }
+    if (c.wait > c.pat) crossOut(S, c, ev);
+  }
+  S.cust = S.cust.filter(c => !(c.out && (c.x < -40 || c.x > 470)));
+  for (const w of S.staff) stepStaff(S, w, dt, ev);
+  // the barrow and the stall left in other hands
+  const site = (S.built.barrowlad && S.stage >= 1 ? 0.12 : 0) + (S.built.stalllad && S.stage >= 2 ? 0.3 : 0);
+  if (site) { S.tm.site = (S.tm.site || 0) + dt * site * (0.6 + S.rep / 100); while (S.tm.site >= 1) { S.tm.site -= 1; const v = 3 * B.STAGES[S.stage].price; S.bank += v; S.today.take += v; S.week.take += v; S.total += v; ev.push({ t: 'site', n: v }); } }
+  // flat broke with nothing to sell: Nan won't see you stuck
+  S.tm.nan = (S.tm.nan || 0) + dt;
+  if (S.tm.nan > 5) { S.tm.nan = 0;
+    const stock = Object.values(S.shelf).reduce((a, n) => a + n, 0) + B.OVENS.reduce((a, o) => a + S.ovens[o.id].out.length + Math.min(S.ovens[o.id].flour, S.ovens[o.id].fill.length), 0) + S.stack.filter(B.isPie).length;
+    if (S.bank + S.pile < 2 && !stock) { S.bank += 10; S.nanLoans++; ev.push({ t: 'nan' }); } }
+  if (S.built.till && S.pile > 0) { S.tm.till = (S.tm.till || 0) + dt; if (S.tm.till > 1) { S.tm.till = 0; S.bank += S.pile; ev.push({ t: 'coins', n: S.pile, till: true }); S.pile = 0; } }
+};
+
+// The lad: walk, then whatever is underfoot happens, one thing a tick.
+B.player = (S, dt, mv, ev) => {
+  const P = S.pos, sp = B.speed(S);
+  if (mv) {
+    P[0] = clamp(P[0] + mv[0] * sp * dt, 14, B.WW - 14);
+    P[1] = clamp(P[1] + mv[1] * sp * dt, B.ZONE_TOP[S.stage] + 20, B.WH - 14);
+    if (Math.abs(mv[0]) > 0.1) S.face = mv[0] < 0 ? -1 : 1;
+  }
+  S.tick = (S.tick || 0) + dt; if (S.tick < 0.09) return; S.tick = 0;
+  const st = S.stack, cap = B.carry(S), C = B.COUNTERS[S.stage];
+  const drop = (pred, to) => { for (let i = st.length - 1; i >= 0; i--) if (pred(st[i])) { const k = st.splice(i, 1)[0]; to(k); ev.push({ t: 'down', k }); return true; } return false; };
+  // put things down first, so a full stack can always be emptied
+  if (near(P, ...C.drop) && drop(k => B.isPie(k) && (S.shelf[k] || 0) < B.shelfCap(S), k => { S.shelf[k] = (S.shelf[k] || 0) + 1; })) { if (S.intro === 4) S.intro = 5; return; }
+  for (const o of ovensNow(S)) if (near(P, ...o.in, 26)) {
+    const ov = S.ovens[o.id];
+    if (drop(k => (k === 'flour' && ov.flour < B.OVEN_IN) || (!B.isPie(k) && k !== 'flour' && ov.fill.length < B.OVEN_IN), k => { if (k === 'flour') ov.flour++; else ov.fill.push(k); })) { if (S.intro === 2 && ov.flour && ov.fill.length) S.intro = 3; return; }
+  }
+  // pick up
+  for (const o of ovensNow(S)) if (near(P, ...o.out, 26) && S.ovens[o.id].out.length && st.length < cap) { st.push(S.ovens[o.id].out.shift()); ev.push({ t: 'up' }); if (S.intro === 3) S.intro = 4; return; }
+  for (const c of cratesNow(S)) if (near(P, ...c.at, 24)) {
+    if (st.length >= cap) { ev.push({ t: 'full' }); break; }
+    const cost = B.costOf(S, c.item);
+    if (S.crates[c.id] <= 0) { ev.push({ t: 'empty', x: c.at[0], y: c.at[1] }); break; }
+    if (S.bank < cost) { ev.push({ t: 'broke', x: c.at[0], y: c.at[1] }); break; }
+    // don't pile up more than the ovens can take of one thing
+    const same = st.filter(k => k === c.item).length; if (same >= Math.max(2, Math.min(6, Math.floor(cap / 2)))) break;
+    S.crates[c.id]--; S.bank -= cost; S.week.spent += cost; st.push(c.item); ev.push({ t: 'buy', n: cost, x: c.at[0], y: c.at[1] });
+    if (S.intro < 2 && st.includes('flour') && st.some(k => !B.isPie(k) && k !== 'flour')) S.intro = 2; else if (S.intro === 0) S.intro = 1;
+    return;
+  }
+  if (st.length && near(P, ...B.BINS[S.stage], 22)) { st.pop(); ev.push({ t: 'bin' }); return; }
+  if (S.pile > 0 && near(P, ...C.cash)) { const n = Math.min(S.pile, Math.max(1, Math.ceil(S.pile / 5))); S.pile = Math.round((S.pile - n) * 100) / 100; S.bank += n; ev.push({ t: 'coins', n }); if (S.intro === 5) S.intro = 6; return; }
+  // pads
+  if (S.padLock && !near(P, ...B.PAD[S.padLock].at, 30)) S.padLock = null;
+  for (const p of B.PADS) if (B.padShown(S, p) && near(P, ...p.at, 24) && S.padLock !== p.id) {
+    if (B.padLock(S, p)) { ev.push({ t: 'locked', id: p.id }); return; }
+    if (S.bank < 0.01) { ev.push({ t: 'broke', x: p.at[0], y: p.at[1] }); return; }
+    const need = p.cost - (S.paid[p.id] || 0), n = Math.min(need, S.bank, Math.max(1, Math.ceil(p.cost / 16)));
+    S.bank -= n; S.paid[p.id] = (S.paid[p.id] || 0) + n; ev.push({ t: 'pay', n, x: p.at[0], y: p.at[1] });
+    if (S.paid[p.id] >= p.cost - 0.001) B.build(S, p, ev);
+    return;
+  }
+};
+B.build = (S, p, ev) => {
+  S.built[p.id] = 1; S.paid[p.id] = 0; S.padLock = p.id;
+  if (p.civic) S.rep = clamp(S.rep + p.civic + 1, 0, 100);
+  if (p.kind === 'move') { S.stage++; S.strikes = 0; S.grace = 1; B.fix(S); }
+  if (p.kind === 'hire') S.hire = B.candidates(S, Math.random);
+  ev.push({ t: 'built', id: p.id, name: p.name, kind: p.kind, x: p.at[0], y: p.at[1] });
+};
+
+// ---------- days and weeks ----------
+B.endDay = (S, r, ev) => {
+  const out = { t: 'day', day: S.day, take: S.today.take, sold: S.today.sold, lost: S.today.lost };
+  S.mods.forEach(m => m.days--); S.mods = S.mods.filter(m => m.days > 0);
+  S.staff.forEach(w => { if (w.sick > 0) w.sick--; });
+  S.today = { take: 0, sold: 0, lost: 0 };
+  if (S.day % 7 === 0) out.week = B.endWeek(S, r);
+  S.day++; S.forecast = B.weatherRoll(r);
+  ev.push(out);
   return out;
 };
-
-// bills. Two weeks in a row you can't pay and you lose the place.
-B.endWeek = (save, r) => {
-  const s = save, w = { bill: B.billOf(s), wages: B.wages(s), lost: false, warned: false, rival: null };
-  s.money -= w.bill + w.wages;
-  if (s.money < 0) {
-    s.strikes++;
-    if (s.strikes >= 2 && s.stage > 0) {
-      w.lost = B.STAGES[s.stage].name;
-      s.stage--; s.strikes = 0; s.money = 0;
-      const cap = B.STAGES[s.stage].staff;
-      w.left = s.staff.slice(cap).map(x => x.name); s.staff = s.staff.slice(0, cap);
-      s.rep = clamp(s.rep - 15, 0, 100);
-    } else w.warned = true;
-  } else s.strikes = 0;
-  // Nan won't see you go without ingredients at the barrow
-  if (s.stage === 0 && s.money < 5) { s.money += 20; s.nanLoan++; w.nan = true; }
-  w.rival = B.rivalMove(s, r);
+B.endWeek = (S, r) => {
+  const w = { grace: !!S.grace, bill: S.grace ? 0 : B.billOf(S), wages: B.wages(S), take: S.week.take, spent: S.week.spent, sold: S.week.sold, lost: false, warned: false, stage: S.stage, rival: null, skim: 0 };
+  // light fingers
+  for (const s of S.staff) if (s.traits.includes('sticky')) w.skim += Math.round(S.week.take * 0.06);
+  const due = w.bill + w.wages + w.skim;
+  if (S.bank >= due) { S.bank -= due; S.strikes = 0; }
+  else {
+    w.short = Math.round((due - S.bank) * 100) / 100; S.bank = 0; S.strikes++;
+    if (S.strikes >= 2 && S.stage > 0) {
+      w.lost = B.STAGES[S.stage].name;
+      S.built[S.stage === 1 ? 'move1' : 'move2'] = 0;
+      S.stage--; S.strikes = 0;
+      const cap = B.STAGES[S.stage].staff; w.left = S.staff.slice(cap).map(x => x.name); S.staff = S.staff.slice(0, cap);
+      S.rep = clamp(S.rep - 15, 0, 100); S.cust = []; S.shelf = {};
+      const C = B.COUNTERS[S.stage]; S.pos = [C.drop[0], C.drop[1] + 40]; S.staff.forEach(x => { x.x = C.drop[0]; x.y = C.drop[1] + 40; x.task = null; x.stack = []; });
+    } else w.warned = S.stage > 0;
+  }
+  S.grace = 0;
+  if (S.stage === 0 && S.bank < 5) { S.bank += 20; S.nanLoans++; w.nan = true; }
+  w.rival = B.rivalMove(S, r);
+  S.week = { take: 0, spent: 0, sold: 0, lost: 0 };
   return w;
 };
 
-// ---------- the rival ----------
-// Crustco moves once a week. Luck softens it, but never stops it.
+// ---------- Crustco ----------
 B.RIVAL = [
-  { id: 'kiosk', t: 'Crustco open a kiosk across the square.', fx: 'Fewer people stop for 4 days.', apply: s => B.addMod(s, 'foot', 0.8, 4, 'Crustco kiosk') },
-  { id: 'undercut', t: 'Crustco knock their pies down to 99p.', fx: 'People wait less for 3 days.', apply: s => B.addMod(s, 'patience', 0.8, 3, 'Crustco 99p pies') },
-  { id: 'supplier', t: 'Crustco buy up the butcher\u2019s stock.', fx: 'Ingredients cost 30% more for 4 days.', apply: s => B.addMod(s, 'cost', 1.3, 4, 'Butcher bought out') },
-  { id: 'flyers', t: 'Crustco leaflet the whole town about \u201cdodgy street food\u201d.', fx: 'Your name takes a knock.', apply: s => { s.rep = clamp(s.rep - 4, 0, 100); } },
-  { id: 'poach', t: 'Crustco offer one of your staff more money.', fx: '', need: s => s.staff.length > 0, apply: (s, r) => {
-    const w = s.staff[Math.floor(r() * s.staff.length)];
-    if (w.traits.includes('honest') || r() < 0.08 * s.skills.luck) return w.name + ' told them where to go.';
-    s.staff = s.staff.filter(x => x !== w); return w.name + ' took the job. You\u2019re a pair of hands down.';
+  { t: 'Crustco open a kiosk across the square.', fx: 'Fewer people stop for 3 days.', apply: S => B.addMod(S, 'foot', 0.8, 3, 'Crustco kiosk') },
+  { t: 'Crustco knock their pies down to 99p.', fx: 'People are less patient for 3 days.', apply: S => B.addMod(S, 'patience', 0.75, 3, 'Crustco 99p pies') },
+  { t: 'Crustco buy up the butcher\u2019s stock.', fx: 'Ingredients cost 30% more for 4 days.', apply: S => B.addMod(S, 'cost', 1.3, 4, 'Butcher bought out') },
+  { t: 'Crustco leaflet the town about \u201cdodgy street food\u201d.', fx: 'Your name takes a knock.', apply: S => { S.rep = clamp(S.rep - 5, 0, 100); } },
+  { t: 'Crustco offer one of your staff more money.', fx: '', need: S => S.staff.length > 0, apply: (S, r) => {
+    const w = S.staff[Math.floor(r() * S.staff.length)];
+    if (w.traits.includes('honest') || r() < 0.08 * S.skills.luck) return w.name + ' told them where to go.';
+    S.staff = S.staff.filter(x => x !== w); return w.name + ' took the job. You\u2019re a pair of hands down.';
   } },
-  { id: 'inspector', t: 'Someone tipped off the food inspector.', fx: '', apply: (s, r) => {
-    if (s.skills.baking >= 3 || r() < 0.15 + 0.06 * s.skills.luck) { s.rep = clamp(s.rep + 3, 0, 100); return 'Spotless. Five stars on the door.'; }
-    const fine = 20 + 30 * s.stage; s.money -= fine; return 'A few marks off. Fined ' + B.money(fine) + '.';
+  { t: 'Someone tipped off the food inspector.', fx: '', apply: (S, r) => {
+    if (S.skills.baking >= 3 || r() < 0.15 + 0.06 * S.skills.luck) { S.rep = clamp(S.rep + 3, 0, 100); return 'Spotless. Five stars on the door.'; }
+    const fine = 25 + 60 * S.stage; S.bank = Math.max(0, S.bank - fine); return 'A few marks off. Fined ' + B.money(fine) + '.';
   } },
 ];
-B.rivalMove = (save, r) => {
-  const s = save;
-  if (s.day < 7) return null;
-  // early on Crustco barely notice a barrow
-  if (s.stage === 0 && r() > 0.5) return null;
-  const opts = B.RIVAL.filter(m => !m.need || m.need(s));
-  const m = opts[Math.floor(r() * opts.length)];
-  // good luck sometimes turns it aside
-  if (r() < 0.05 * s.skills.luck) return { t: m.t, fx: 'It came to nothing. Lucky.' };
-  const res = m.apply(s, r);
-  return { t: m.t, fx: res || m.fx };
+B.rivalMove = (S, r) => {
+  if (S.day < 7) return null;
+  if (S.stage === 0 && r() > 0.5) return null;
+  const opts = B.RIVAL.filter(m => !m.need || m.need(S)), m = opts[Math.floor(r() * opts.length)];
+  if (r() < 0.05 * S.skills.luck) return { t: m.t, fx: 'It came to nothing. Lucky.' };
+  return { t: m.t, fx: m.apply(S, r) || m.fx };
 };
 
 // ---------- while you were away ----------
-// Every few hours away, something happens. Luck decides whether it's good or bad.
 B.AWAY = {
   good: [
-    { id: 'tip', w: 3, f: (s, r) => { const v = 5 + Math.round(r() * 10 * (1 + s.stage)); s.money += v; return 'A regular popped a note through Nan\u2019s door for you. +' + B.money(v); } },
-    { id: 'paper', w: 2, f: s => { B.addMod(s, 'foot', 1.25, 2, 'In the Gazette'); s.rep = clamp(s.rep + 3, 0, 100); return 'The Kettlewick Gazette wrote you up. More people will stop for 2 days.'; } },
-    { id: 'found', w: 2, f: (s, r) => { const v = 2 + Math.round(r() * 8); s.money += v; return 'Found ' + B.money(v) + ' down the side of the barrow.'; } },
-    { id: 'deal', w: 2, f: s => { B.addMod(s, 'cost', 0.75, 3, 'Butcher\u2019s deal'); return 'The butcher owes Nan a favour. Ingredients 25% cheaper for 3 days.'; } },
-    { id: 'busker', w: 2, f: s => { B.addMod(s, 'foot', 1.2, 1, 'Busker'); return 'A busker\u2019s set up by your pitch. Busy day tomorrow.'; } },
-    { id: 'order', w: 1.5, f: (s, r) => { const v = 20 + Math.round(r() * 20) * (1 + s.stage); s.money += v; return 'The bowls club rang Nan for a party order. Paid up front: +' + B.money(v); } },
-    { id: 'nan', w: 1, need: s => s.stage === 0, f: s => { B.addMod(s, 'patience', 1.2, 2, 'Nan\u2019s gossip'); return 'Nan\u2019s been talking you up at bingo. People will wait longer for 2 days.'; } },
+    { w: 3, f: (S, r) => { const v = 5 + Math.round(r() * 10 * (1 + S.stage)); S.bank += v; return 'A regular popped a note through Nan\u2019s door for you. +' + B.money(v); } },
+    { w: 2, f: S => { B.addMod(S, 'foot', 1.25, 2, 'In the Gazette'); S.rep = clamp(S.rep + 3, 0, 100); return 'The Kettlewick Gazette wrote you up. More people will stop for 2 days.'; } },
+    { w: 2, f: (S, r) => { const v = 2 + Math.round(r() * 8); S.bank += v; return 'Found ' + B.money(v) + ' down the side of the barrow.'; } },
+    { w: 2, f: S => { B.addMod(S, 'cost', 0.75, 3, 'Butcher\u2019s favour'); return 'The butcher owes Nan a favour. Ingredients 25% cheaper for 3 days.'; } },
+    { w: 2, f: S => { B.addMod(S, 'foot', 1.2, 1, 'Busker'); return 'A busker\u2019s set up by your pitch. Busy day tomorrow.'; } },
+    { w: 1.5, f: (S, r) => { const v = (20 + Math.round(r() * 20)) * (1 + S.stage); S.bank += v; return 'The bowls club rang Nan for a party order. Paid up front: +' + B.money(v); } },
+    { w: 1, need: S => S.stage === 0, f: S => { B.addMod(S, 'patience', 1.2, 2, 'Nan\u2019s gossip'); return 'Nan\u2019s been talking you up at bingo. People will wait longer for 2 days.'; } },
   ],
   bad: [
-    { id: 'cart', w: 3, need: s => s.stage === 0, f: (s, r) => { const v = 15 + Math.round(r() * 15); s.money -= v; return 'Someone pinched a wheel off the barrow. New one: \u2212' + B.money(v); } },
-    { id: 'stall', w: 2, need: s => s.stage === 1, f: (s, r) => { const v = 30 + Math.round(r() * 30); s.money -= v; return 'The wind took the stall roof off in the night. Repairs: \u2212' + B.money(v); } },
-    { id: 'leak', w: 2, need: s => s.stage === 2, f: (s, r) => { const v = 60 + Math.round(r() * 80); s.money -= v; return 'A pipe burst in the shop. Plumber: \u2212' + B.money(v); } },
-    { id: 'mould', w: 2, need: s => s.pies.some(id => s.stock[id] > 0), f: s => { let n = 0; for (const id of s.pies) { const k = Math.ceil((s.stock[id] || 0) / 2); s.stock[id] -= k; n += k; } return 'Damp got into the stock. ' + n + ' pies binned.'; } },
-    { id: 'flu', w: 2, need: s => s.staff.length > 0, f: (s, r) => {
-      const ill = s.staff.filter(w => !w.traits.includes('hardy') && (w.traits.includes('sickly') || r() < 0.6));
-      ill.forEach(w => w.sick = 2);
+    { w: 3, need: S => S.stage === 0, f: (S, r) => { const v = 15 + Math.round(r() * 15); S.bank = Math.max(0, S.bank - v); return 'Someone pinched a wheel off the barrow. New one: \u2212' + B.money(v); } },
+    { w: 2, need: S => S.stage === 1, f: (S, r) => { const v = 40 + Math.round(r() * 40); S.bank = Math.max(0, S.bank - v); return 'The wind took the stall roof off in the night. Repairs: \u2212' + B.money(v); } },
+    { w: 2, need: S => S.stage === 2, f: (S, r) => { const v = 120 + Math.round(r() * 160); S.bank = Math.max(0, S.bank - v); return 'A pipe burst in the shop. Plumber: \u2212' + B.money(v); } },
+    { w: 2, need: S => Object.values(S.shelf).some(n => n > 0), f: S => { let n = 0; for (const k in S.shelf) { const x = Math.ceil(S.shelf[k] / 2); S.shelf[k] -= x; n += x; } return 'Damp got into the counter. ' + n + ' pies binned.'; } },
+    { w: 2, need: S => S.staff.length > 0, f: (S, r) => {
+      const ill = S.staff.filter(w => !w.traits.includes('hardy') && (w.traits.includes('sickly') || r() < 0.6)); ill.forEach(w => { w.sick = 2; });
       return ill.length ? 'Flu\u2019s going round. ' + ill.map(w => w.name).join(' and ') + (ill.length > 1 ? ' are' : ' is') + ' off for 2 days.' : 'Flu\u2019s going round, but your lot shrugged it off.';
     } },
-    { id: 'cold', w: 2, f: s => { B.addMod(s, 'serve', 1.3, 1, 'Streaming cold'); return 'You\u2019ve caught a stinking cold. Slower serving tomorrow.'; } },
-    { id: 'pigeons', w: 2, f: (s, r) => { const v = 5 + Math.round(r() * 10); s.money -= v; return 'Pigeons got into the pastry. \u2212' + B.money(v); } },
-    { id: 'till', w: 2, need: s => s.staff.some(w => w.traits.includes('sticky')), f: (s, r) => { const v = 10 + Math.round(r() * 25); s.money -= v; return 'The takings tin is lighter than it should be. \u2212' + B.money(v); } },
-    { id: 'gossip', w: 1.5, f: s => { s.rep = clamp(s.rep - 3, 0, 100); return 'Someone swears they got a bad pie off you. Your name takes a knock.'; } },
-    { id: 'quit', w: 1, need: s => s.staff.some(w => w.traits.includes('lazy')), f: s => { const w = s.staff.find(x => x.traits.includes('lazy')); s.staff = s.staff.filter(x => x !== w); return w.name + ' didn\u2019t turn up and won\u2019t be back.'; } },
+    { w: 2, f: S => { B.addMod(S, 'foot', 0.85, 1, 'Roadworks'); return 'Roadworks outside. Fewer people tomorrow.'; } },
+    { w: 2, f: (S, r) => { const v = 5 + Math.round(r() * 10 * (1 + S.stage)); S.bank = Math.max(0, S.bank - v); return 'Pigeons got into the pastry. \u2212' + B.money(v); } },
+    { w: 2, need: S => S.staff.some(w => w.traits.includes('sticky')), f: (S, r) => { const v = 10 + Math.round(r() * 25 * (1 + S.stage)); S.bank = Math.max(0, S.bank - v); return 'The takings tin is lighter than it should be. \u2212' + B.money(v); } },
+    { w: 1.5, f: S => { S.rep = clamp(S.rep - 3, 0, 100); return 'Someone swears they got a bad pie off you. Your name takes a knock.'; } },
+    { w: 1, need: S => S.staff.some(w => w.traits.includes('lazy')), f: S => { const w = S.staff.find(x => x.traits.includes('lazy')); S.staff = S.staff.filter(x => x !== w); return w.name + ' didn\u2019t turn up and won\u2019t be back.'; } },
   ],
 };
-B.goodChance = save => clamp(0.32 + 0.055 * save.skills.luck, 0, 0.88);
-// hours away -> a list of what happened. Staff keep trading while you're gone.
-B.away = (save, hours, r) => {
-  const s = save, out = { hours, events: [], sold: 0, took: 0 };
+B.goodChance = S => clamp(0.32 + 0.055 * S.skills.luck, 0, 0.88);
+// hours away: staff keep trading (up to two trading days, the clock stands still), then luck rolls once every 4 hours
+B.away = (S, hours, r) => {
+  const out = { hours, events: [], take: 0, sold: 0 };
   if (hours < 1) return out;
-  // a helper keeps the stall open for up to 4 hours of what's in stock
-  const working = s.staff.filter(w => !w.sick);
-  if (s.stage > 0 && working.length) {
-    let cap = Math.floor(Math.min(4, hours) * 6 * working.length);
-    for (const id of s.pies) {
-      const n = Math.min(cap, s.stock[id] || 0); if (!n) continue;
-      cap -= n; s.stock[id] -= n; const v = n * B.priceOf(s, id); out.sold += n; out.took += v;
-    }
-    s.money += out.took;
+  if (S.staff.some(w => !w.sick)) {
+    const b0 = S.bank + S.pile, s0 = S.sold, ev = [];
+    const secs = Math.min(240, hours * 60); // staff cover about two trading days at most, the clock stays put
+    for (let t = 0; t < secs; t += 0.5) B.step(S, 0.5, ev, true, false);
+    S.bank += S.pile; S.pile = 0; S.cust = [];
+    out.take = Math.max(0, S.bank - b0); out.sold = S.sold - s0;
   }
-  let rolls = Math.min(5, Math.floor(hours / 4));
-  if (!rolls && r() < hours / 4) rolls = 1;
+  let rolls = Math.min(5, Math.floor(hours / 4)); if (!rolls && r() < hours / 4) rolls = 1;
   for (let i = 0; i < rolls; i++) {
-    const good = r() < B.goodChance(s), list = B.AWAY[good ? 'good' : 'bad'].filter(e => !e.need || e.need(s));
-    const e = pickW(r, list, x => x.w);
-    out.events.push({ good, id: e.id, t: e.f(s, r) });
+    const good = r() < B.goodChance(S), list = B.AWAY[good ? 'good' : 'bad'].filter(e => !e.need || e.need(S));
+    out.events.push({ good, t: pickW(r, list, x => x.w).f(S, r) });
   }
   return out;
 };
-
-// ---------- moving up ----------
-B.canMove = save => {
-  const n = B.NEXT[save.stage]; if (!n) return null;
-  return { ...n, ok: save.money >= n.money && save.rep >= n.rep && save.level >= n.level };
-};
-B.moveUp = save => {
-  const c = B.canMove(save); if (!c || !c.ok) return false;
-  save.money -= c.money; save.stage++; save.strikes = 0;
-  return true;
-};
-B.buyUp = (save, id) => {
-  const u = B.UPGRADES[id];
-  if (save.ups[id] || u.stage > save.stage || save.money < u.cost) return false;
-  save.money -= u.cost; save.ups[id] = 1; return true;
-};
-B.buyPie = (save, id) => {
-  const p = B.PIES[id];
-  if (save.pies.includes(id) || p.stage > save.stage || save.money < p.buy) return false;
-  save.money -= p.buy; save.pies.push(id); save.bake[id] = 4; return true;
-};
-B.train = (save, k) => {
-  if (save.sp < 1 || save.skills[k] >= B.SKILL_MAX) return false;
-  save.sp--; save.skills[k]++; return true;
-};
+B.train = (S, k) => { if (S.sp < 1 || S.skills[k] >= B.SKILL_MAX) return false; S.sp--; S.skills[k]++; return true; };
 
 if (typeof module !== 'undefined') module.exports = B; else root.B = B;
 })(this);

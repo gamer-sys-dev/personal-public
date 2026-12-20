@@ -1,25 +1,14 @@
-// Barrow to Mayor: drawing, screens and the trading day.
+// Barrow to Mayor: the screen. Steer the lad with a thumb, everything else happens underfoot.
 (function () {
 'use strict';
 const B = window.B;
-const KEY = 'barrow.v1';
+const KEY = 'barrow.v2';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const money = B.money;
 const rnd = Math.random;
 const pick = a => a[Math.floor(rnd() * a.length)];
-
-// ---------- save ----------
-let S;
-function load() {
-  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
-  if (!S || S.v !== 1) S = null;
-  if (S) S = Object.assign(B.newSave(), S);
-}
-function save() { if (!S) return; S.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-const shopName = () => S.name ? S.name + '\u2019s Pies' : 'Hot Pies';
-function diary(t, good) { S.diary.unshift({ d: S.day, t, good }); S.diary = S.diary.slice(0, 40); }
-
+let S = null;
 // ---------- sound ----------
 let ac = null;
 function tone(f, d, type, vol, slide) {
@@ -40,73 +29,6 @@ const sfx = {
   up: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle', 0.08), i * 90)),
 };
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
-
-// ---------- canvas ----------
-const cv = $('#cv'), g = cv.getContext('2d'), ui = $('#ui');
-let cw = 0, ch = 0, dpr = 1, k = 1, W = 400, H = 700, ox = 0;
-let gy = 400, fy = 500;   // counter top and where customers stand
-function resizeTo(px) { resize(); fy = Math.max(330, Math.min(fy, H - px / k + 30)); gy = fy - 100; }
-function resize() {
-  dpr = Math.min(2, devicePixelRatio || 1);
-  cw = innerWidth; ch = innerHeight;
-  cv.width = cw * dpr; cv.height = ch * dpr; cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
-  // the scene is drawn 400 wide but the edges can crop on narrow phones
-  k = Math.min(cw / 330, ch / 600);
-  W = cw / k; H = ch / k; ox = (W - 400) / 2;
-  const t = ui.querySelector('.tray'), trayPx = t ? t.offsetHeight : view && view.name === 'day' ? 180 : ch * 0.5;
-  fy = Math.min(H - trayPx / k - 6, H * 0.84);
-  fy = Math.max(fy, 330);
-  gy = fy - 100;
-}
-
-// ---------- art: pies ----------
-const PIE_LOOK = {
-  steak: { crust: '#c97a3a', top: '#a65a24' },
-  cheese: { crust: '#e6b060', top: '#f2cf6b', drip: '#ffe14d' },
-  chicken: { crust: '#e0a050', top: '#d99a46', leaf: 1 },
-  mince: { crust: '#9a5a30', top: '#7d4422' },
-  pork: { crust: '#c98d4e', top: '#b77a3e', tall: 1 },
-  pasty: { crust: '#e0a24f', top: '#d4974a', pasty: 1 },
-  apple: { crust: '#e3b26a', top: '#c98a42', lattice: 1, fill: '#9bc94a' },
-  potato: { crust: '#b0703a', top: '#93582c', cross: 1 },
-};
-function drawPie(c, id, x, y, r) {
-  const L = PIE_LOOK[id] || PIE_LOOK.steak;
-  c.save(); c.translate(x, y); c.lineWidth = Math.max(1, r * 0.12); c.strokeStyle = '#3b2416';
-  if (L.pasty) {
-    c.fillStyle = L.crust; c.beginPath(); c.moveTo(-r, r * 0.35); c.quadraticCurveTo(0, -r * 1.2, r, r * 0.35); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = L.top; for (let i = -3; i <= 3; i++) { const a = i / 3.3; c.beginPath(); c.arc(Math.sin(a) * r * 0.62, -Math.cos(a) * r * 0.6 + r * 0.1, r * 0.13, 0, 7); c.fill(); c.stroke(); }
-    c.restore(); return;
-  }
-  if (L.tall) {
-    c.fillStyle = L.crust; c.beginPath(); c.rect(-r * 0.8, -r * 0.6, r * 1.6, r * 1.1); c.fill(); c.stroke();
-    c.fillStyle = L.top; c.beginPath(); c.ellipse(0, -r * 0.6, r * 0.8, r * 0.3, 0, 0, 7); c.fill(); c.stroke();
-    c.fillStyle = '#7a4a22'; c.beginPath(); c.arc(0, -r * 0.6, r * 0.12, 0, 7); c.fill();
-    c.restore(); return;
-  }
-  // tin and crust
-  c.fillStyle = '#8b8f99'; c.beginPath(); c.moveTo(-r, 0); c.lineTo(-r * 0.82, r * 0.5); c.lineTo(r * 0.82, r * 0.5); c.lineTo(r, 0); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle = L.crust; c.beginPath(); c.ellipse(0, 0, r, r * 0.42, 0, 0, 7); c.fill(); c.stroke();
-  c.fillStyle = L.top; c.beginPath(); c.ellipse(0, -r * 0.08, r * 0.8, r * 0.32, 0, Math.PI, 0); c.ellipse(0, -r * 0.08, r * 0.8, r * 0.26, 0, 0, Math.PI); c.fill();
-  if (L.lattice) { c.fillStyle = L.fill; c.beginPath(); c.ellipse(0, -r * 0.05, r * 0.75, r * 0.28, 0, 0, 7); c.fill(); c.strokeStyle = L.crust; c.lineWidth = r * 0.14; for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(i * r * 0.28 - r * 0.15, -r * 0.3); c.lineTo(i * r * 0.28 + r * 0.15, r * 0.2); c.stroke(); c.beginPath(); c.moveTo(i * r * 0.28 + r * 0.15, -r * 0.3); c.lineTo(i * r * 0.28 - r * 0.15, r * 0.2); c.stroke(); } }
-  else {
-    c.strokeStyle = '#3b2416'; c.lineWidth = Math.max(1, r * 0.09);
-    if (L.cross) { c.beginPath(); c.moveTo(-r * 0.25, -r * 0.15); c.lineTo(r * 0.25, r * 0.05); c.moveTo(r * 0.25, -r * 0.15); c.lineTo(-r * 0.25, r * 0.05); c.stroke(); }
-    else { for (const dx of [-0.3, 0, 0.3]) { c.beginPath(); c.moveTo(dx * r - r * 0.08, -r * 0.1); c.lineTo(dx * r + r * 0.08, -r * 0.02); c.stroke(); } }
-    if (L.leaf) { c.fillStyle = '#e8c070'; c.beginPath(); c.ellipse(0, -r * 0.12, r * 0.28, r * 0.1, 0.3, 0, 7); c.fill(); c.stroke(); }
-    if (L.drip) { c.fillStyle = L.drip; c.beginPath(); c.ellipse(-r * 0.5, r * 0.15, r * 0.12, r * 0.22, 0, 0, 7); c.fill(); }
-  }
-  c.restore();
-}
-// a little canvas of a pie, for buttons
-function pieCanvas(id, size) {
-  const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1);
-  c.width = c.height = size * d; c.style.width = c.style.height = size + 'px';
-  const x = c.getContext('2d'); x.scale(d, d); drawPie(x, id, size / 2, size * 0.55, size * 0.38);
-  return c;
-}
-
-// ---------- art: people ----------
 const SKINS = ['#f6d3b3', '#eebf95', '#d79a6b', '#a8693f', '#7a4a2a', '#5a3620'];
 const HAIRS = ['#2b1d14', '#5a3a1e', '#8a5a2b', '#c98a3a', '#e3c27a', '#9b9b9b', '#d4d4d4', '#b4472a'];
 const COATS = ['#3f5f8f', '#8f3f3f', '#3f7f5f', '#6f4f8f', '#8f7f3f', '#2f2f3f', '#b05a2a', '#5a7f9f', '#9f5f7f', '#4f6f4f'];
@@ -193,352 +115,6 @@ function portrait(who, mood) {
   return c;
 }
 
-// ---------- the scene ----------
-const scene = { walkers: [], drops: [], floats: [], fly: [], t: 0, lad: { reach: 0 } };
-function lookWeather() { return B.WEATHER[S ? S.forecast : 'cloud']; }
-function drawSky(c, w) {
-  const night = view.name === 'evening';
-  const grad = c.createLinearGradient(0, 0, 0, gy);
-  const top = night ? '#2b2f55' : { sun: '#7cc4f0', cloud: '#a9b8c8', rain: '#7f8c9c', cold: '#b9d3e6', snow: '#c9d3dc', heat: '#f6c27a' }[S.forecast] || '#a9b8c8';
-  const bot = night ? '#e08a6a' : { heat: '#fde7b0', snow: '#eef2f5' }[S.forecast] || '#e6eef2';
-  grad.addColorStop(0, top); grad.addColorStop(1, bot); c.fillStyle = grad; c.fillRect(0, 0, W, gy + 10);
-  if (!night && (S.forecast === 'sun' || S.forecast === 'heat')) { c.fillStyle = '#ffe38a'; c.beginPath(); c.arc(ox + 330, 70, 26, 0, 7); c.fill(); }
-  if (night) { c.fillStyle = '#fff6d0'; c.beginPath(); c.arc(ox + 320, 80, 18, 0, 7); c.fill(); }
-  if (['cloud', 'rain', 'snow', 'cold'].includes(S.forecast) && !night) {
-    c.fillStyle = S.forecast === 'rain' ? '#8995a3' : '#eef1f4';
-    for (let i = 0; i < 4; i++) { const x = ((i * 130 + scene.t * 6) % (W + 160)) - 80, y = 50 + (i % 2) * 40; c.beginPath(); c.arc(x, y, 22, 0, 7); c.arc(x + 24, y - 10, 26, 0, 7); c.arc(x + 50, y, 20, 0, 7); c.fill(); }
-  }
-}
-function drawStreet(c) {
-  // terraced shops behind
-  const base = gy - 30, cols = ['#a2563a', '#8f4a33', '#b06a48', '#985238'];
-  for (let i = -2; i < 9; i++) {
-    const x = ox + i * 80 - 20, hgt = 190 + (i % 3) * 18;
-    c.fillStyle = cols[(i + 8) % 4]; c.fillRect(x, base - hgt, 80, hgt);
-    c.fillStyle = '#5a3a2a'; c.fillRect(x, base - hgt - 8, 80, 8);
-    c.fillStyle = '#cfe2ee'; for (const wx of [14, 46]) { c.fillRect(x + wx, base - hgt + 26, 20, 28); c.fillRect(x + wx, base - hgt + 74, 20, 28); }
-    // shop fronts
-    const crust = i === 5;
-    c.fillStyle = crust ? '#5b2a86' : ['#2e5c4a', '#6b2f2f', '#2f4a6b', '#5a5a2f'][(i + 8) % 4]; c.fillRect(x + 4, base - 62, 72, 62);
-    c.fillStyle = crust ? '#ffd84d' : '#e9dcc0'; c.fillRect(x + 6, base - 60, 68, 14);
-    if (crust) { c.fillStyle = '#5b2a86'; c.font = 'bold 11px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('CRUSTCO', x + 40, base - 49); }
-    c.fillStyle = 'rgba(200,225,240,.8)'; c.fillRect(x + 10, base - 42, 34, 34); c.fillStyle = '#3a2a2a'; c.fillRect(x + 50, base - 42, 20, 42);
-  }
-  // the clock
-  const cx = ox + 40;
-  c.fillStyle = '#7b7f86'; c.fillRect(cx - 6, base - 150, 12, 150); c.fillStyle = '#f5f0e0'; c.beginPath(); c.arc(cx, base - 160, 20, 0, 7); c.fill(); c.strokeStyle = '#3a3a3a'; c.lineWidth = 3; c.stroke();
-  const hr = view.name === 'day' ? 9 + dayFrac() * 8 : view.name === 'evening' ? 17.5 : 8.5;
-  c.lineWidth = 2.5; c.beginPath(); c.moveTo(cx, base - 160); c.lineTo(cx + Math.sin(hr / 12 * Math.PI * 2) * 10, base - 160 - Math.cos(hr / 12 * Math.PI * 2) * 10); c.stroke();
-  c.beginPath(); c.moveTo(cx, base - 160); c.lineTo(cx + Math.sin(hr * Math.PI * 2) * 15, base - 160 - Math.cos(hr * Math.PI * 2) * 15); c.stroke();
-  // pavement
-  c.fillStyle = '#b8b4ac'; c.fillRect(0, base, W, H - base);
-  c.strokeStyle = 'rgba(0,0,0,.08)'; c.lineWidth = 1; for (let x = -40; x < W; x += 40) { c.beginPath(); c.moveTo(x + (ox % 40), base); c.lineTo(x + (ox % 40) - 20, H); c.stroke(); }
-  for (let y = base + 30; y < H; y += 30) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
-  if (S.forecast === 'snow') { c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(0, base, W, 6); }
-  if (lookWeather().wet && S.forecast === 'rain') { c.fillStyle = 'rgba(120,140,170,.25)'; for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse(ox + 30 + i * 70, base + 40 + (i % 3) * 50, 26, 5, 0, 0, 7); c.fill(); } }
-}
-function drawMarket(c) {
-  const base = gy - 30;
-  // the market hall
-  c.fillStyle = '#c9b48a'; c.fillRect(0, base - 230, W, 230);
-  c.fillStyle = '#8f7a55'; for (let x = ox - 200; x < W + 40; x += 60) c.fillRect(x, base - 230, 10, 230);
-  c.fillStyle = '#6b5a3f'; c.beginPath(); c.moveTo(-10, base - 230); c.lineTo(W / 2, base - 290); c.lineTo(W + 10, base - 230); c.closePath(); c.fill();
-  c.fillStyle = '#efe6d2'; c.font = 'bold 18px Georgia,serif'; c.textAlign = 'center'; c.fillText('KETTLEWICK MARKET', W / 2, base - 246);
-  // other stalls in the back
-  const aw = ['#c0392b', '#2e86c1', '#27ae60', '#8e44ad', '#d35400'];
-  for (let i = -1; i < 7; i++) {
-    const x = ox + i * 75 - 10;
-    c.fillStyle = '#7a5a3a'; c.fillRect(x + 4, base - 90, 4, 70); c.fillRect(x + 58, base - 90, 4, 70);
-    c.fillStyle = aw[(i + 5) % 5]; c.fillRect(x, base - 100, 66, 16); c.fillStyle = '#fff'; for (let j = 0; j < 66; j += 16) c.fillRect(x + j, base - 100, 8, 16);
-    c.fillStyle = '#9a7a52'; c.fillRect(x, base - 40, 66, 20);
-    c.fillStyle = ['#e74c3c', '#f1c40f', '#2ecc71', '#e67e22'][(i + 4) % 4]; for (let j = 0; j < 4; j++) { c.beginPath(); c.arc(x + 12 + j * 14, base - 44, 6, 0, 7); c.fill(); }
-  }
-  c.fillStyle = '#a59f94'; c.fillRect(0, base, W, H - base);
-  c.strokeStyle = 'rgba(0,0,0,.08)'; for (let y = base + 26; y < H; y += 26) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
-}
-function drawShopInside(c) {
-  const base = gy - 30;
-  c.fillStyle = '#f3e6cf'; c.fillRect(0, 0, W, base);
-  // tiles
-  c.fillStyle = '#e6d3b0'; for (let x = 0; x < W; x += 24) for (let y = base - 144; y < base; y += 24) if (((x + y) / 24) % 2 < 1) c.fillRect(x, y, 24, 24);
-  c.fillStyle = '#7a4a2a'; c.fillRect(0, base - 150, W, 6);
-  const bt = Math.max(64, base - 320);
-  // menu board
-  c.fillStyle = '#2f3a2f'; c.fillRect(ox + 60, bt, 280, 110); c.strokeStyle = '#8f6a3f'; c.lineWidth = 8; c.strokeRect(ox + 60, bt, 280, 110);
-  c.fillStyle = '#f6f2e0'; c.font = 'bold 16px Georgia,serif'; c.textAlign = 'center'; c.fillText(shopName(), ox + 200, bt + 26);
-  c.font = '11px system-ui,sans-serif'; c.textAlign = 'left';
-  S.pies.slice(0, 8).forEach((id, i) => { const x = ox + 76 + (i % 2) * 136, y = bt + 48 + Math.floor(i / 2) * 15; c.fillText(B.PIES[id].name, x, y); c.textAlign = 'right'; c.fillText(money(B.priceOf(S, id)), x + 118, y); c.textAlign = 'left'; });
-  // shelves and ovens
-  c.fillStyle = '#9a7a52'; c.fillRect(ox + 10, base - 110, 40, 6); c.fillRect(ox + 350, base - 110, 40, 6);
-  if (S.ups.ovens) { c.fillStyle = '#5a5a60'; c.fillRect(ox - 60, base - 120, 60, 90); c.fillStyle = '#ff9a3a'; c.fillRect(ox - 50, base - 90, 40, 26); }
-  if (S.ups.cafe) { c.fillStyle = '#b8835a'; c.fillRect(ox + 400, base - 60, 50, 6); c.fillRect(ox + 420, base - 60, 6, 40); }
-  c.fillStyle = '#c9b08a'; c.fillRect(0, base, W, H - base);
-  c.strokeStyle = 'rgba(0,0,0,.06)'; for (let x = 0; x < W; x += 30) { c.beginPath(); c.moveTo(x, base); c.lineTo(x, H); c.stroke(); }
-  if (S.ups.window) { c.fillStyle = 'rgba(200,230,250,.5)'; c.fillRect(W - 50, base - 200, 50, 200); }
-}
-// the barrow / stall / counter, with the people behind it
-function slotXs() {
-  const n = 1 + Math.min(S.staff.length, B.STAGES[S.stage].staff);
-  if (S.stage === 0) return [ox + 200];
-  if (S.stage === 1) return [ox + 150, ox + 250].slice(0, Math.max(1, n));
-  return [ox + 90, ox + 165, ox + 240, ox + 315].slice(0, Math.max(1, n));
-}
-function drawCounter(c) {
-  const xs = slotXs();
-  // servers behind
-  const servers = [{ L: LOOKS.lad, x: xs[0], me: 1 }];
-  S.staff.slice(0, xs.length - 1).forEach((w, i) => servers.push({ L: w.look || (w.look = randomLook()), x: xs[i + 1], w }));
-  if (S.stage === 0) {
-    const x0 = ox + 130, x1 = ox + 270;
-    if (S.ups.umbrella) { c.fillStyle = '#c0392b'; c.beginPath(); c.moveTo(x0 + 70, gy - 140); c.lineTo(x0 - 10, gy - 95); c.lineTo(x1 + 10, gy - 95); c.closePath(); c.fill(); c.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(x0 + 70, gy - 140); c.lineTo(x0 + 10 + i * 50, gy - 95); c.lineTo(x0 + 30 + i * 50, gy - 95); c.closePath(); c.fill(); } c.fillStyle = '#5a4a3a'; c.fillRect(x0 + 68, gy - 140, 4, 140); }
-    for (const sv of servers) drawServer(c, sv);
-    // the cart
-    c.fillStyle = '#8a5a32'; c.fillRect(x0, gy, x1 - x0, 50); c.strokeStyle = '#3b2416'; c.lineWidth = 2; c.strokeRect(x0, gy, x1 - x0, 50);
-    c.fillStyle = '#a06a3c'; for (let y = gy + 10; y < gy + 50; y += 12) c.fillRect(x0 + 2, y, x1 - x0 - 4, 3);
-    c.fillStyle = '#6b4424'; c.fillRect(x0 - 6, gy - 4, x1 - x0 + 12, 8);
-    // wheel and handles
-    c.fillStyle = '#3b2416'; c.beginPath(); c.arc(x1 - 30, gy + 62, 18, 0, 7); c.fill(); c.fillStyle = '#9a7a52'; c.beginPath(); c.arc(x1 - 30, gy + 62, 6, 0, 7); c.fill();
-    c.strokeStyle = '#6b4424'; c.lineWidth = 5; c.beginPath(); c.moveTo(x0, gy + 20); c.lineTo(x0 - 40, gy + 34); c.stroke();
-    // sign
-    c.fillStyle = '#5a3a22'; c.fillRect(x0 + 2, gy - 96, 5, 96);
-    c.fillStyle = '#f2e6c8'; c.fillRect(ox + 56, gy - 104, 112, 26); c.strokeStyle = '#3b2416'; c.lineWidth = 2; c.strokeRect(ox + 56, gy - 104, 112, 26);
-    c.fillStyle = '#7a2a1a'; c.font = 'bold 13px Georgia,serif'; c.textAlign = 'center'; c.fillText(shopName(), ox + 112, gy - 86);
-    drawStockOnTop(c, x0 + 8, x1 - 8);
-    if (S.ups.board) drawBoard(c, x0 - 40, gy + 40);
-    if (S.ups.bell) { c.fillStyle = '#e3c13a'; c.beginPath(); c.arc(x1 - 6, gy - 14, 6, Math.PI, 0); c.fill(); }
-  } else if (S.stage === 1) {
-    const x0 = ox + 70, x1 = ox + 330;
-    c.fillStyle = '#6b4a2a'; c.fillRect(x0, gy - 150, 6, 150); c.fillRect(x1 - 6, gy - 150, 6, 150);
-    const aw = S.ups.awning;
-    c.fillStyle = aw ? '#2e7d5a' : '#7f8a95'; c.fillRect(x0 - 10, gy - 160, x1 - x0 + 20, 26);
-    if (aw) { c.fillStyle = '#f5efe2'; for (let x = x0 - 10; x < x1 + 10; x += 24) c.fillRect(x, gy - 160, 12, 26); }
-    c.fillStyle = '#f2e6c8'; c.fillRect(x0 + 40, gy - 134, x1 - x0 - 80, 22); c.fillStyle = '#7a2a1a'; c.font = 'bold 15px Georgia,serif'; c.textAlign = 'center'; c.fillText(shopName(), (x0 + x1) / 2, gy - 118);
-    if (S.ups.sign) { c.fillStyle = '#c0392b'; c.fillRect(x1 + 6, gy - 120, 50, 40); c.fillStyle = '#fff'; c.font = 'bold 11px system-ui'; c.fillText('HOT', x1 + 31, gy - 102); c.fillText('PIES', x1 + 31, gy - 88); }
-    for (const sv of servers) drawServer(c, sv);
-    c.fillStyle = '#9a7a52'; c.fillRect(x0, gy, x1 - x0, 60); c.strokeStyle = '#3b2416'; c.lineWidth = 2; c.strokeRect(x0, gy, x1 - x0, 60);
-    c.fillStyle = '#e9dcc0'; c.fillRect(x0, gy - 4, x1 - x0, 8);
-    drawStockOnTop(c, x0 + 10, x1 - 10);
-    if (S.ups.warmer) { c.fillStyle = 'rgba(220,240,255,.5)'; c.fillRect(x0 + 10, gy - 30, x1 - x0 - 20, 26); c.strokeStyle = '#8f9aa5'; c.strokeRect(x0 + 10, gy - 30, x1 - x0 - 20, 26); }
-    if (S.ups.radio) { c.fillStyle = '#c0392b'; c.fillRect(x1 - 30, gy - 16, 22, 14); }
-    if (S.ups.board) drawBoard(c, x0 - 30, gy + 40);
-  } else {
-    const x0 = ox + 40, x1 = ox + 360;
-    for (const sv of servers) drawServer(c, sv);
-    c.fillStyle = '#7a4a2a'; c.fillRect(x0, gy, x1 - x0, 64); c.strokeStyle = '#3b2416'; c.lineWidth = 2; c.strokeRect(x0, gy, x1 - x0, 64);
-    c.fillStyle = 'rgba(220,240,255,.5)'; c.fillRect(x0 + 10, gy - 34, x1 - x0 - 20, 30); c.strokeStyle = '#8f9aa5'; c.strokeRect(x0 + 10, gy - 34, x1 - x0 - 20, 30);
-    c.fillStyle = '#e9dcc0'; c.fillRect(x0, gy - 4, x1 - x0, 8);
-    drawStockOnTop(c, x0 + 16, x1 - 16, gy - 10);
-    if (S.ups.shelf) { const sx = Math.min(ox + 366, W - 36); c.fillStyle = '#9a7a52'; c.fillRect(sx, gy - 60, 34, 110); c.fillStyle = '#e9dcc0'; for (let i = 0; i < 3; i++) c.fillRect(sx + 2, gy - 54 + i * 34, 30, 4); }
-  }
-}
-function drawServer(c, sv) {
-  const busy = sv.me ? day && day.busy > 0 : sv.w && sv.w.busyT > 0;
-  drawPerson(c, sv.x, gy + 26, sv.L, { front: 1, mood: sv.w && sv.w.sick ? 'cross' : 'happy', reach: busy && Math.sin(scene.t * 20) > 0 });
-  if (sv.w && sv.w.sick) { c.font = '16px system-ui'; c.textAlign = 'center'; c.fillText('\ud83e\udd27', sv.x + 18, gy - 50); }
-}
-function drawStockOnTop(c, x0, x1, y) {
-  y = y || gy - 4;
-  const ids = S.pies.filter(id => (S.stock[id] || 0) > 0);
-  let n = 0; const max = Math.floor((x1 - x0) / 13);
-  for (const id of ids) { const m = Math.min(S.stock[id], Math.max(1, Math.floor(max / ids.length))); for (let i = 0; i < m && n < max; i++, n++) drawPie(c, id, x0 + 7 + n * 13, y - 3 - (i % 2) * 3, 7); }
-}
-function drawBoard(c, x, y) {
-  c.fillStyle = '#2f3a2f'; c.fillRect(x, y - 40, 34, 40); c.strokeStyle = '#8f6a3f'; c.lineWidth = 3; c.strokeRect(x, y - 40, 34, 40);
-  c.fillStyle = '#fff'; c.font = '8px system-ui'; c.textAlign = 'center'; c.fillText('HOT', x + 17, y - 26); c.fillText('PIES', x + 17, y - 16);
-}
-function drawWeatherFx(c, dt) {
-  const w = S.forecast;
-  if (w !== 'rain' && w !== 'snow') { scene.drops.length = 0; return; }
-  if (S.stage === 2) return;
-  while (scene.drops.length < (w === 'rain' ? 90 : 60)) scene.drops.push({ x: rnd() * W, y: rnd() * H, v: w === 'rain' ? 420 + rnd() * 200 : 40 + rnd() * 30, s: rnd() });
-  c.strokeStyle = 'rgba(200,215,235,.55)'; c.fillStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.2;
-  for (const d of scene.drops) {
-    d.y += d.v * dt; if (w === 'snow') d.x += Math.sin(scene.t + d.s * 6) * 12 * dt;
-    if (d.y > H) { d.y = -10; d.x = rnd() * W; }
-    if (w === 'rain') { c.beginPath(); c.moveTo(d.x, d.y); c.lineTo(d.x - 2, d.y + 9); c.stroke(); } else { c.beginPath(); c.arc(d.x, d.y, 1.6 + d.s, 0, 7); c.fill(); }
-  }
-}
-// passers-by between the counter and the queue
-function stepWalkers(dt) {
-  if (scene.walkers.length < 4 && rnd() < dt * 0.5) {
-    const dir = rnd() < 0.5 ? 1 : -1;
-    scene.walkers.push({ x: dir > 0 ? -30 : W + 30, dir, L: randomLook(), sp: 30 + rnd() * 20, ph: rnd() * 6, y: fy - 52 - rnd() * 6 });
-  }
-  for (const w of scene.walkers) { w.x += w.dir * w.sp * dt; w.ph += dt * 8; }
-  scene.walkers = scene.walkers.filter(w => w.x > -60 && w.x < W + 60);
-}
-function brolly() { return S.stage < 2 && lookWeather().wet ? pick(['#2e86c1', '#c0392b', '#2a2a2a', '#8e44ad']) : null; }
-
-// ---------- the trading day ----------
-let day = null;
-const dayFrac = () => day ? Math.min(1, day.t / day.P.len) : 0;
-function openUp() {
-  const r = B.startDay(S);
-  if (!r.ok) { sfx.no(); toast(r.why === 'money' ? 'Not enough money for all those pies. Bake fewer.' : 'That\u2019s more than the oven holds.'); return; }
-  S.lastBake = Object.assign({}, S.bake);
-  const P = B.params(S);
-  day = { P, t: 0, q: [], busy: 0, closing: false, combo: 0, shelfT: 0 };
-  S.staff.forEach(w => { w.busyT = 0; });
-  save(); sfx.bell(); go('day');
-}
-function custBubbleY(c) { return c.y - (c.L.h || 68) - 12; }
-function stepDay(dt) {
-  const d = day, P = d.P;
-  d.t += dt;
-  // new customers, while open
-  if (d.t < P.len && rnd() < P.foot * dt && d.q.length < P.queue) {
-    const c = B.customer(S, P, rnd);
-    c.L = randomLook(c.kind); c.x = W + 30; c.y = fy - 30; c.wait = c.pat; c.slot = -1; c.state = 'walk'; c.ph = 0; c.br = brolly();
-    d.q.push(c);
-  }
-  if (d.t >= P.len && !d.closing) { d.closing = true; toast('Five o\u2019clock. Serve who\u2019s waiting, then that\u2019s your lot.'); }
-  const xs = slotXs();
-  // fill free slots from the front of the line
-  for (let i = 0; i < xs.length; i++) {
-    if (i > 0) { const w = S.staff[i - 1]; if (!w || w.sick) continue; }
-    if (d.q.some(c => c.slot === i)) continue;
-    const next = d.q.find(c => c.slot < 0 && c.state !== 'leave');
-    if (next) next.slot = i;
-  }
-  // line positions for those not at a slot
-  let li = 0;
-  for (const c of d.q) {
-    if (c.state === 'leave') { c.x += 80 * dt; c.ph += dt * 9; if (c.sayT) c.sayT -= dt; continue; }
-    let tx, ty;
-    if (c.slot >= 0) { tx = xs[c.slot]; ty = fy; } else { tx = Math.min(ox + 385, W - 24) - li * 30; ty = fy - 26; li++; }
-    const dx = tx - c.x, dy = ty - c.y, dist = Math.hypot(dx, dy);
-    if (dist > 2) { const sp = Math.min(dist, 95 * dt); c.x += dx / dist * sp; c.y += dy / dist * sp; c.ph += dt * 9; c.state = 'walk'; }
-    else { c.state = c.slot >= 0 ? 'at' : 'line'; c.ph = 0; }
-    if (c.state === 'at' || c.state === 'line') c.wait -= dt;
-    // ran out of patience
-    if (c.wait <= 0) { leave(c, false, pick(['Forget it', 'Too slow!', 'I\u2019ll go to Crustco', 'Tut'])); B.miss(S, 'wait'); buzz(25); continue; }
-    // sold out of what they want
-    if (c.state === 'at' && c.slot === 0 && !(S.stock[c.want] > 0) && !c.outT) c.outT = 1.3;
-    if (c.outT) { c.outT -= dt; if (c.outT <= 0 && c.state !== 'leave') { leave(c, false, 'Sold out?!'); B.miss(S, 'out'); } }
-    if (c.sayT) c.sayT -= dt;
-  }
-  // helpers serve their customers
-  S.staff.forEach((w, i) => {
-    if (w.sick) return;
-    const c = d.q.find(q => q.slot === i + 1 && q.state === 'at');
-    if (!c) { w.busyT = 0; return; }
-    if (!w.busyT) w.busyT = B.serveTimeOf(w);
-    w.busyT -= dt;
-    if (w.busyT <= 0) {
-      w.busyT = 0;
-      if (!(S.stock[c.want] > 0)) { leave(c, false, 'Sold out?!'); B.miss(S, 'out'); return; }
-      if (w.traits.includes('clumsy') && rnd() < 0.08) { S.stock[c.want]--; float('Dropped one!', xs[i + 1], gy - 70, '#ff8a7a'); return; }
-      const take = B.sell(S, c, false, w);
-      float('+' + money(take), xs[i + 1], gy - 70, '#ffe08a'); leave(c, true);
-    }
-  });
-  // the grab-and-go shelf
-  if (S.ups.shelf) {
-    d.shelfT -= dt;
-    const c = d.q.find(q => q.state === 'line' && q.wait < q.pat * 0.7 && S.stock[q.want] > 0);
-    if (c && d.shelfT <= 0) { d.shelfT = 3.5; const t0 = c.tip; c.tip = 0; const take = B.sell(S, c, false); c.tip = t0; float('+' + money(take), c.x, c.y - 90, '#ffe08a'); leave(c, true, 'Grabbed one'); }
-  }
-  d.busy = Math.max(0, d.busy - dt);
-  d.q = d.q.filter(c => !(c.state === 'leave' && c.x > W + 40));
-  // closing: everyone left in the line goes home without a fuss
-  if (d.closing) {
-    d.q.forEach(c => { if (c.slot === -1 && c.state !== 'leave') leave(c, true); });
-    if (!d.q.some(c => c.state !== 'leave') || d.t > d.P.len + 15) endOfDay();
-  }
-  // floating bits
-  for (const f of scene.fly) { f.t += dt; }
-  scene.fly = scene.fly.filter(f => f.t < f.d);
-  if (Math.floor(d.t * 2) !== Math.floor((d.t - dt) * 2)) { save(); refreshTray(); }
-}
-function leave(c, happy, say) { c.state = 'leave'; c.happy = happy; c.slot = -2; if (say) { c.say = say; c.sayT = 1.4; } }
-function float(t, x, y, col) { scene.floats.push({ t, x, y, col, a: 0 }); }
-// you tap a pie in the tray
-function serve(id) {
-  if (!day || view.name !== 'day') return;
-  const c = day.q.find(q => q.slot === 0 && q.state === 'at');
-  if (day.busy > 0) return;
-  if (!c) { sfx.tap(); return; }
-  if (!(S.stock[id] > 0)) { sfx.no(); return; }
-  if (c.want !== id) { B.wrong(S); sfx.no(); buzz(40); c.say = pick(['Not that one!', 'I said ' + B.PIES[c.want].name.toLowerCase() + '!', 'Eh?']); c.sayT = 1.2; day.busy = 0.5; day.combo = 0; refreshTray(); return; }
-  const quick = c.wait > c.pat * 0.6;
-  const take = B.sell(S, c, quick);
-  day.busy = day.P.serve; day.combo = quick ? day.combo + 1 : 0;
-  scene.fly.push({ id, x0: slotXs()[0], y0: gy - 10, x1: c.x, y1: c.y - 40, t: 0, d: 0.35 });
-  float('+' + money(take) + (quick ? ' \u2605' : ''), c.x, c.y - 100, quick ? '#ffd84d' : '#ffe08a');
-  if (day.combo >= 3 && day.combo % 3 === 0) float(day.combo + ' quick in a row!', ox + 200, gy - 120, '#9fe3b0');
-  leave(c, true, c.kind === 'order' ? pick(['Lads\u2019ll love these', 'Cheers, chief']) : quick ? pick(['Ta!', 'Lovely', 'Cheers love', 'Smashing']) : null);
-  sfx.coin(); buzz(10); refreshTray();
-}
-function drawDayPeople(c) {
-  const d = day; if (!d) return;
-  const sorted = d.q.slice().sort((a, b) => a.y - b.y);
-  for (const q of sorted) {
-    drawPerson(c, q.x, q.y, q.L, { walk: q.ph, sc: q.slot < 0 && q.state !== 'leave' ? 0.92 : 1, front: q.state === 'leave', mood: q.happy ? 'happy' : 'cross', brolly: q.slot === -1 || q.state === 'leave' ? q.br : null });
-    if (q.state === 'leave') { if (q.sayT > 0 && q.say) speech(c, q.x, custBubbleY(q) - 6, q.say); continue; }
-    // what they want
-    const big = q.slot === 0, r = big ? 22 : 15, by = q.slot >= 0 && q.state === 'at' ? gy - 78 : custBubbleY(q) - 4;
-    c.fillStyle = '#fff'; c.strokeStyle = '#2a1f2d'; c.lineWidth = 2; c.beginPath(); c.arc(q.x, by, r, 0, 7); c.fill(); c.stroke();
-    c.beginPath(); c.moveTo(q.x - 5, by + r - 1); c.lineTo(q.x, by + r + 7); c.lineTo(q.x + 5, by + r - 1); c.fill();
-    drawPie(c, q.want, q.x, by + 2, r * 0.62);
-    if (q.n > 1) { c.fillStyle = '#c0392b'; c.beginPath(); c.arc(q.x + r * 0.8, by - r * 0.7, 10, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 11px system-ui'; c.textAlign = 'center'; c.fillText('\u00d7' + q.n, q.x + r * 0.8, by - r * 0.7 + 4); }
-    // patience ring
-    const f = Math.max(0, q.wait / q.pat);
-    c.strokeStyle = f > 0.6 ? '#3fbf6a' : f > 0.3 ? '#f2b630' : '#e5533d'; c.lineWidth = big ? 4 : 3;
-    c.beginPath(); c.arc(q.x, by, r + 3, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); c.stroke();
-    if (q.kind === 'rush' && big) { c.font = '13px system-ui'; c.fillText('\u23f1', q.x - r - 8, by - r + 4); }
-    if (q.sayT > 0 && q.say) speech(c, q.x, by - r - 16, q.say);
-  }
-}
-function speech(c, x, y, t) {
-  c.font = 'bold 12px system-ui,sans-serif'; const w = c.measureText(t).width + 14;
-  x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, x));
-  c.fillStyle = '#fff'; c.strokeStyle = '#2a1f2d'; c.lineWidth = 1.5;
-  c.beginPath(); c.roundRect ? c.roundRect(x - w / 2, y - 12, w, 22, 9) : c.rect(x - w / 2, y - 12, w, 22); c.fill(); c.stroke();
-  c.fillStyle = '#2a1f2d'; c.textAlign = 'center'; c.fillText(t, x, y + 3);
-}
-
-// ---------- the frame ----------
-let lastT = performance.now(), paused = false;
-function frame(now) {
-  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-  if (S && view.name !== 'title') {
-    if (!paused) { scene.t += dt; if (view.name === 'day' && day) stepDay(dt); stepWalkers(dt); }
-    render(dt);
-  } else drawTitleBg(dt);
-  requestAnimationFrame(frame);
-}
-function render(dt) {
-  g.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
-  drawSky(g);
-  if (S.stage === 0) drawStreet(g); else if (S.stage === 1) drawMarket(g); else drawShopInside(g);
-  for (const w of scene.walkers) if (S.stage < 2) drawPerson(g, w.x, w.y, w.L, { walk: w.ph, sc: 0.8, brolly: lookWeather().wet ? '#555' : null });
-  drawCounter(g);
-  if (view.name === 'day') drawDayPeople(g);
-  // pies flying to customers
-  for (const f of scene.fly) { const t = f.t / f.d; drawPie(g, f.id, f.x0 + (f.x1 - f.x0) * t, f.y0 + (f.y1 - f.y0) * t - Math.sin(t * Math.PI) * 30, 9); }
-  for (const f of scene.floats) { f.a += dt; g.globalAlpha = Math.max(0, 1 - f.a / 1.2); g.fillStyle = f.col; g.strokeStyle = '#2a1f2d'; g.lineWidth = 3; g.font = 'bold 16px system-ui,sans-serif'; g.textAlign = 'center'; g.strokeText(f.t, f.x, f.y - f.a * 30); g.fillText(f.t, f.x, f.y - f.a * 30); g.globalAlpha = 1; }
-  scene.floats = scene.floats.filter(f => f.a < 1.2);
-  drawWeatherFx(g, paused ? 0 : dt);
-  if (view.name === 'evening') { g.fillStyle = 'rgba(30,20,50,.25)'; g.fillRect(0, 0, W, H); }
-  if (view.name === 'day' && day) updateHud();
-}
-function drawTitleBg(dt) {
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const grd = g.createLinearGradient(0, 0, 0, ch); grd.addColorStop(0, '#3b2a4a'); grd.addColorStop(1, '#c9763a'); g.fillStyle = grd; g.fillRect(0, 0, cw, ch);
-  scene.t += dt;
-  for (let i = 0; i < 14; i++) { const x = (i * 97 + scene.t * 20) % (cw + 80) - 40, y = (i * 173) % ch; drawPie(g, B.PIE_IDS[i % 8], x, y, 18); }
-}
-
-// ---------- screens ----------
-let view = { name: 'title' };
-function go(name, extra) {
-  if (name !== 'day') document.querySelectorAll('.toast').forEach(t => t.remove());
-  view = Object.assign({ name }, extra || {});
-  resize();
-  if (name !== 'day') day = name === 'evening' ? day : null;
-  ui.innerHTML = '';
-  ({ title: titleScreen, morning: morningScreen, day: dayScreen, evening: eveningScreen })[name]();
-}
 function toast(t) {
   const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el);
   setTimeout(() => el.classList.add('out'), 2600); setTimeout(() => el.remove(), 3100);
@@ -555,26 +131,487 @@ function sheet(html, cls) {
 }
 function closeSheet() { document.querySelectorAll('.sheet-wrap').forEach(e => e.remove()); }
 
-// story cards: a run of lines, each with a speaker
+// ---------- save ----------
+function load() {
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+  if (!S || S.v !== 2) S = null;
+  if (S) S = B.fix(Object.assign(B.newSave(), S));
+}
+function save() { if (!S) return; S.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+const shopName = () => S.name ? S.name + '\u2019s Pies' : 'Hot Pies';
+function diary(t, good) { S.diary.unshift({ d: S.day, t, good }); S.diary = S.diary.slice(0, 50); }
+
+// ---------- canvas and camera ----------
+const cv = $('#cv'), g = cv.getContext('2d'), ui = $('#ui');
+let cw = 0, ch = 0, dpr = 1, k = 1;
+const cam = [210, 1200];
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1); cw = innerWidth; ch = innerHeight;
+  cv.width = cw * dpr; cv.height = ch * dpr; cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+  k = Math.min(cw / 380, ch / 560);
+}
+const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+
+// ---------- art: goods ----------
+const PIE_COL = { steak: ['#c97a3a', '#8a4a22'], cheese: ['#e6b060', '#f6d870'], chicken: ['#e0a050', '#f0d0a0'], apple: ['#e3b26a', '#8bc04a'], potato: ['#b0703a', '#6a3a1a'] };
+function item(k, x, y, z) {
+  g.save(); g.translate(x, y); if (z) g.scale(z, z);
+  if (B.PIES[k]) {
+    const [crust, mark] = PIE_COL[k];
+    g.fillStyle = '#9a9ea8'; g.beginPath(); g.ellipse(0, 2, 8.5, 3.8, 0, 0, 7); g.fill();
+    g.fillStyle = crust; g.beginPath(); g.ellipse(0, 0, 7.5, 3.6, 0, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(60,30,10,.55)'; g.lineWidth = 0.8; g.beginPath(); g.ellipse(0, 0, 7.5, 3.6, 0, 0, 7); g.stroke();
+    g.fillStyle = mark;
+    if (k === 'apple') { g.fillRect(-4, -1.5, 8, 3); g.strokeStyle = crust; g.lineWidth = 1.2; for (const a of [-3, 0, 3]) { g.beginPath(); g.moveTo(a, -2); g.lineTo(a, 2); g.stroke(); } }
+    else if (k === 'cheese') { g.beginPath(); g.ellipse(-3, 1, 1.6, 1.2, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(3, -0.5, 1.2, 1, 0, 0, 7); g.fill(); }
+    else { g.strokeStyle = mark; g.lineWidth = 1; for (const a of [-3, 0, 3]) { g.beginPath(); g.moveTo(a - 1, -1.5); g.lineTo(a + 1, 1.5); g.stroke(); } }
+    if (k === 'potato') { g.strokeStyle = mark; g.beginPath(); g.moveTo(-2, 0); g.lineTo(2, 0); g.stroke(); }
+    g.restore(); return;
+  }
+  switch (k) {
+    case 'flour': g.fillStyle = '#efe4cc'; rr(-6, -7, 12, 14, 4); g.fill(); g.strokeStyle = '#b89a6a'; g.lineWidth = 1; g.stroke(); g.fillStyle = '#c8a86a'; g.fillRect(-4, -8.5, 8, 2.5); g.fillStyle = '#a07a3a'; g.font = 'bold 7px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('F', 0, 1.5); break;
+    case 'meat': g.fillStyle = '#c0444a'; g.beginPath(); g.ellipse(0, 0, 7, 5, -0.3, 0, 7); g.fill(); g.fillStyle = '#f2d8d0'; g.beginPath(); g.ellipse(-2.5, -1, 2.2, 1.6, 0, 0, 7); g.fill(); g.strokeStyle = '#f2d8d0'; g.lineWidth = 1.2; g.beginPath(); g.arc(1, 1, 3.5, 0.2, 2.2); g.stroke(); break;
+    case 'cheese': g.fillStyle = '#f2c84a'; g.beginPath(); g.moveTo(-7, 4); g.lineTo(7, 4); g.lineTo(7, -2); g.lineTo(-7, -5); g.closePath(); g.fill(); g.fillStyle = '#d8a830'; for (const [a, b] of [[-3, 0], [2, 1.5], [4, -1]]) { g.beginPath(); g.arc(a, b, 1.2, 0, 7); g.fill(); } break;
+    case 'chicken': g.fillStyle = '#e8b070'; g.beginPath(); g.ellipse(-1, 0, 6, 4.5, 0.4, 0, 7); g.fill(); g.fillStyle = '#f4ece0'; g.fillRect(3, -1, 5, 2); g.beginPath(); g.arc(8, -1.5, 1.6, 0, 7); g.arc(8, 1.5, 1.6, 0, 7); g.fill(); break;
+    case 'apple': g.fillStyle = '#d8342a'; g.beginPath(); g.arc(-2, 1, 4.6, 0, 7); g.arc(2, 1, 4.6, 0, 7); g.fill(); g.fillStyle = '#5aa83a'; g.beginPath(); g.ellipse(2.5, -5, 2.6, 1.3, -0.4, 0, 7); g.fill(); g.fillStyle = '#5a3418'; g.fillRect(-0.7, -6, 1.4, 3.5); break;
+    case 'potato': g.fillStyle = '#c8a060'; g.beginPath(); g.ellipse(0, 0, 7, 4.8, 0.2, 0, 7); g.fill(); g.fillStyle = '#8a6a3a'; for (const [a, b] of [[-3, -1], [2, 1], [3, -2]]) { g.beginPath(); g.arc(a, b, 0.9, 0, 7); g.fill(); } break;
+    case 'coin': g.fillStyle = '#b8860b'; g.beginPath(); g.ellipse(0, 1.5, 7, 3.5, 0, 0, 7); g.fill(); g.fillStyle = '#ffd34a'; g.beginPath(); g.ellipse(0, 0, 7, 3.5, 0, 0, 7); g.fill(); break;
+    case 'note': g.fillStyle = '#5aa06a'; g.save(); g.rotate(-0.2); g.fillRect(-8, -4, 16, 8); g.fillStyle = '#8ad09a'; g.fillRect(-5, -2, 10, 4); g.restore(); break;
+  }
+  g.restore();
+}
+// pad icons, drawn small
+function icon(kind, x, y, s) {
+  g.save(); g.translate(x, y); g.scale(s, s); g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round';
+  switch (kind) {
+    case 'tray': g.strokeRect(-8, -2, 16, 6); item('steak', -3, -4, 0.6); item('cheese', 4, -5, 0.6); break;
+    case 'board': g.strokeRect(-6, -8, 12, 10); g.beginPath(); g.moveTo(-4, 2); g.lineTo(-6, 8); g.moveTo(4, 2); g.lineTo(6, 8); g.stroke(); break;
+    case 'bell': g.beginPath(); g.moveTo(-6, 4); g.quadraticCurveTo(-6, -8, 0, -8); g.quadraticCurveTo(6, -8, 6, 4); g.closePath(); g.fill(); g.beginPath(); g.arc(0, 6, 2, 0, 7); g.fill(); break;
+    case 'umbrella': g.beginPath(); g.arc(0, 0, 8, Math.PI, 0); g.fill(); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 8); g.arc(-2, 8, 2, 0, Math.PI); g.stroke(); break;
+    case 'oven': g.strokeRect(-8, -7, 16, 14); g.fillStyle = '#ff9a3a'; g.fillRect(-5, -2, 10, 6); break;
+    case 'meat': item('meat', 0, 0, 1.2); break;
+    case 'chicken': item('chicken', 0, 0, 1.2); break;
+    case 'apple': item('apple', 0, 0, 1.2); break;
+    case 'potato': item('potato', 0, 0, 1.2); break;
+    case 'crate': g.strokeRect(-7, -6, 14, 12); g.beginPath(); g.moveTo(-7, -6); g.lineTo(7, 6); g.stroke(); break;
+    case 'hand': g.beginPath(); g.arc(0, -4, 4, 0, 7); g.fill(); g.beginPath(); g.moveTo(-7, 8); g.quadraticCurveTo(0, -2, 7, 8); g.fill(); break;
+    case 'stall': g.fillRect(-9, -8, 18, 4); g.strokeRect(-8, -4, 16, 12); g.beginPath(); g.moveTo(-8, 2); g.lineTo(8, 2); g.stroke(); break;
+    case 'shop': g.beginPath(); g.moveTo(-9, -2); g.lineTo(0, -9); g.lineTo(9, -2); g.stroke(); g.strokeRect(-7, -2, 14, 10); g.fillRect(-2, 2, 4, 6); break;
+    case 'civic': g.beginPath(); g.arc(0, 0, 7, 0, 7); g.stroke(); g.font = 'bold 10px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('\u2605', 0, 1); break;
+    case 'cup': g.strokeRect(-6, -4, 10, 9); g.beginPath(); g.arc(5, 0, 3, -1.5, 1.5); g.stroke(); break;
+    case 'coin': item('coin', 0, 0, 1.3); break;
+    case 'van': g.fillRect(-9, -5, 13, 9); g.fillRect(4, -2, 5, 6); g.fillStyle = '#333'; g.beginPath(); g.arc(-5, 5, 2.5, 0, 7); g.arc(5, 5, 2.5, 0, 7); g.fill(); break;
+  }
+  g.restore();
+}
+// a top-down person: feet at x,y, stack on their back
+const L_SKIN = ['#f6d3b3', '#eebf95', '#d79a6b', '#a8693f', '#7a4a2a'], L_HAIR = ['#2b1d14', '#5a3a1e', '#8a5a2b', '#c98a3a', '#e3c27a', '#9b9b9b', '#d4d4d4'], L_COAT = ['#3f5f8f', '#8f3f3f', '#3f7f5f', '#6f4f8f', '#8f7f3f', '#2f2f3f', '#b05a2a', '#5a7f9f', '#9f5f7f'];
+const lookOf = n => ({ skin: L_SKIN[n % 5], hair: L_HAIR[(n >> 3) % 7], coat: L_COAT[(n >> 6) % 9], hat: (n >> 10) % 5 === 0 ? '#c0392b' : (n >> 10) % 5 === 1 ? '#5a4a3a' : null, h: 1 + ((n >> 13) % 5) * 0.04 });
+const LAD = { skin: '#f0c8a0', hair: '#6a3f1e', coat: '#3f6f4f', apron: 1, hat: '#5a4a3a', flat: 1, h: 1.05 };
+function person(x, y, L, face, walk, t, stack, o) {
+  o = o || {};
+  const bob = walk ? Math.abs(Math.sin(t * 12)) * 1.5 : 0, lg = walk ? Math.sin(t * 12) * 3 : 0, s = L.h || 1;
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(0, 0, 8, 3, 0, 0, 7); g.fill();
+  g.strokeStyle = '#2f2a38'; g.lineWidth = 3.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(-2.5, -9); g.lineTo(-2.5 + lg, -1); g.moveTo(2.5, -9); g.lineTo(2.5 - lg, -1); g.stroke();
+  g.translate(0, -bob);
+  g.fillStyle = L.vest ? '#d8f23a' : L.coat; rr(-6.5, -22, 13, 14, 4); g.fill();
+  if (L.apron) { g.fillStyle = '#f5efe2'; rr(-4.5, -19, 9, 11, 2); g.fill(); }
+  if (L.chain) { g.strokeStyle = '#e3c13a'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, -21, 4.5, 0.3, Math.PI - 0.3); g.stroke(); }
+  g.fillStyle = L.skin; g.beginPath(); g.arc(0, -28, 6, 0, 7); g.fill();
+  g.fillStyle = L.hair; g.beginPath(); g.arc(0, -30, 6.2, Math.PI * 1.05, Math.PI * 1.95); g.fill(); g.fillRect(face < 0 ? 2 : -6, -31, 4, 5);
+  g.fillStyle = '#2a1a10'; g.fillRect(face < 0 ? -3.5 : 1.5, -29, 1.6, 1.6);
+  if (o.mood === 'cross') { g.strokeStyle = '#2a1a10'; g.lineWidth = 1; g.beginPath(); g.moveTo(-3, -25); g.lineTo(1, -25.5); g.stroke(); }
+  if (L.hat) { g.fillStyle = L.hat; if (L.flat) { g.beginPath(); g.ellipse(0, -33, 7.5, 3, 0, Math.PI, 0); g.fill(); g.fillRect(face < 0 ? -9 : 1, -33.5, 8, 2); } else { g.beginPath(); g.arc(0, -31, 6.4, Math.PI, 0); g.fill(); } }
+  if (o.sick) { g.font = '10px system-ui'; g.textAlign = 'center'; g.fillText('\ud83e\udd27', 9, -34); }
+  if (stack && stack.length) {
+    const n = stack.length, step = n > 12 ? 5.5 : 7.5;
+    for (let i = 0; i < n; i++) item(stack[i], Math.sin(t * 6 + i * 0.6) * (walk ? 0.7 : 0.15) * i * 0.18, -40 - i * step, 0.85);
+  }
+  g.restore();
+}
+
+// ---------- the town ----------
+const TREES = [[20, 960], [400, 960], [20, 490], [400, 500]];
+function drawGround(t) {
+  const Z = B.ZONES;
+  // Clock Square: cobbles
+  g.fillStyle = '#b9b2a6'; g.fillRect(0, Z[0].y0, B.WW, Z[0].y1 - Z[0].y0);
+  g.strokeStyle = 'rgba(0,0,0,.06)'; g.lineWidth = 1;
+  for (let y = Z[0].y0; y < Z[0].y1; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(B.WW, y); g.stroke(); for (let x = (y / 16 % 2) * 12; x < B.WW; x += 24) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 16); g.stroke(); } }
+  // the market: flagstones under a hall roof edge
+  g.fillStyle = '#c8bca4'; g.fillRect(0, Z[1].y0, B.WW, Z[1].y1 - Z[1].y0);
+  g.strokeStyle = 'rgba(0,0,0,.07)'; for (let y = Z[1].y0; y < Z[1].y1; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(B.WW, y); g.stroke(); } for (let x = 0; x < B.WW; x += 40) { g.beginPath(); g.moveTo(x, Z[1].y0); g.lineTo(x, Z[1].y1); g.stroke(); }
+  // high street: shop floor tiles in front, pavement and road at the top
+  g.fillStyle = '#e8dcc0'; g.fillRect(0, 60, B.WW, Z[2].y1 - 60);
+  g.fillStyle = '#d8c8a4'; for (let y = 60; y < Z[2].y1; y += 30) for (let x = ((y - 60) / 30 % 2) * 30; x < B.WW; x += 60) g.fillRect(x, y, 30, 30);
+  g.fillStyle = '#5a5a60'; g.fillRect(0, 0, B.WW, 60); g.fillStyle = '#e8e2d0'; for (let x = 10; x < B.WW; x += 50) g.fillRect(x, 28, 26, 4);
+  // walls between zones
+  g.fillStyle = '#7a4a2a'; g.fillRect(0, Z[0].y0 - 6, B.WW, 10); g.fillRect(0, Z[1].y0 - 6, B.WW, 10);
+  g.fillStyle = '#c8bca4'; g.fillRect(170, Z[0].y0 - 6, 80, 10); g.fillStyle = '#e8dcc0'; g.fillRect(170, Z[1].y0 - 6, 80, 10);
+}
+function drawDecor(t) {
+  // Clock Square: the clock, Crustco, Nan's front door
+  const cx = 360, cy = 1000;
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(cx, cy + 8, 26, 8, 0, 0, 7); g.fill();
+  g.fillStyle = '#8a4a32'; g.fillRect(cx - 14, cy - 60, 28, 66); g.fillStyle = '#6a3424'; g.beginPath(); g.moveTo(cx - 18, cy - 60); g.lineTo(cx, cy - 82); g.lineTo(cx + 18, cy - 60); g.fill();
+  g.fillStyle = '#f5f0e0'; g.beginPath(); g.arc(cx, cy - 42, 10, 0, 7); g.fill(); g.strokeStyle = '#333'; g.lineWidth = 1.5; g.stroke();
+  const h = B.hour(S); g.beginPath(); g.moveTo(cx, cy - 42); g.lineTo(cx + Math.sin(h / 12 * 6.283) * 5, cy - 42 - Math.cos(h / 12 * 6.283) * 5); g.moveTo(cx, cy - 42); g.lineTo(cx + Math.sin(h * 6.283) * 8, cy - 42 - Math.cos(h * 6.283) * 8); g.stroke();
+  // Crustco across the square
+  g.fillStyle = '#5b2a86'; g.fillRect(4, 1380, 44, 56); g.fillStyle = '#ffd84d'; g.fillRect(4, 1380, 44, 10); g.fillStyle = '#5b2a86'; g.font = 'bold 7px system-ui'; g.textAlign = 'center'; g.fillText('CRUSTCO', 26, 1388);
+  // Nan's door by the oven
+  g.fillStyle = '#9a5a3a'; g.fillRect(390, 1200, 30, 40); g.fillStyle = '#2e5c4a'; g.fillRect(398, 1214, 14, 26);
+  // market hall pillars and other stalls
+  for (const [x, y, c] of [[40, 520, '#c0392b'], [380, 520, '#2e86c1'], [40, 950 - 60, null]]) if (c) { g.fillStyle = '#7a5a3a'; g.fillRect(x - 24, y - 2, 4, 30); g.fillRect(x + 20, y - 2, 4, 30); g.fillStyle = c; g.fillRect(x - 28, y - 10, 56, 12); g.fillStyle = '#fff'; for (let i = 0; i < 56; i += 14) g.fillRect(x - 28 + i, y - 10, 7, 12); g.fillStyle = '#9a7a52'; g.fillRect(x - 26, y + 18, 52, 10); }
+  if (S.stage < 1) hoarding(B.ZONES[1], 'Kettlewick Market', 'Take a market pitch to open it');
+  if (S.stage < 2) hoarding(B.ZONES[2], 'The old cobbler\u2019s', 'Lease it to open the shop');
+  // high street: Crustco's flagship opposite
+  g.fillStyle = '#5b2a86'; g.fillRect(300, 0, 110, 20); g.fillStyle = '#ffd84d'; g.font = 'bold 9px system-ui'; g.textAlign = 'center'; g.fillText('CRUSTCO', 355, 14);
+}
+function hoarding(Z, title, sub) {
+  g.fillStyle = 'rgba(70,50,40,.88)'; g.fillRect(0, Z.y0, B.WW, Z.y1 - Z.y0);
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 6; for (let x = -Z.y1; x < B.WW; x += 40) { g.beginPath(); g.moveTo(x, Z.y1); g.lineTo(x + (Z.y1 - Z.y0), Z.y0); g.stroke(); }
+  g.fillStyle = '#f2e6c8'; g.font = 'bold 22px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, B.WW / 2, Z.y1 - 70);
+  g.font = '13px system-ui,sans-serif'; g.fillStyle = 'rgba(242,230,200,.8)'; g.fillText(sub, B.WW / 2, Z.y1 - 46); g.textBaseline = 'alphabetic';
+}
+function drawCounter(t) {
+  const C = B.COUNTERS[S.stage], x0 = C.x - C.w / 2;
+  // old sites: the barrow parked up, the stall shuttered unless someone's on it
+  if (S.stage >= 1) { const c0 = B.COUNTERS[0]; drawBarrow(c0.x - c0.w / 2, c0.y, c0.w, S.built.barrowlad, t); if (S.built.barrowlad) person(c0.x, c0.y - 6, lookOf(4242), 1, false, t); }
+  if (S.stage >= 2) { const c1 = B.COUNTERS[1]; drawStall(c1.x - c1.w / 2, c1.y, c1.w, S.built.stalllad); if (S.built.stalllad) person(c1.x, c1.y - 6, lookOf(9191), 1, false, t); }
+  if (S.stage === 0) drawBarrow(x0, C.y, C.w, true, t);
+  else if (S.stage === 1) drawStall(x0, C.y, C.w, true);
+  else { g.fillStyle = 'rgba(0,0,0,.2)'; rr(x0 + 3, C.y - C.h / 2 + 6, C.w, C.h, 6); g.fill(); g.fillStyle = '#7a4a2a'; rr(x0, C.y - C.h / 2, C.w, C.h, 6); g.fill(); g.fillStyle = 'rgba(220,240,255,.6)'; rr(x0 + 6, C.y - C.h / 2 + 4, C.w - 12, 12, 3); g.fill();
+    g.fillStyle = '#7a2a1a'; rr(C.x - 70, C.y + C.h / 2 - 6, 140, 18, 4); g.fill(); g.fillStyle = '#f2e6c8'; g.font = 'bold 12px Georgia,serif'; g.textAlign = 'center'; g.fillText(shopName(), C.x, C.y + C.h / 2 + 7);
+    if (S.built.cafe) for (const [x, y] of [[60, 120], [360, 120]]) { g.fillStyle = '#9a6a3a'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); } }
+  // shelves: one slot per pie kind, n/cap
+  const kinds = B.piesOpen(S), cap = B.shelfCap(S), sw = Math.min(30, (C.w - 10) / kinds.length);
+  kinds.forEach((kk, i) => {
+    const sx = C.x - (kinds.length - 1) * sw / 2 + i * sw, n = S.shelf[kk] || 0;
+    for (let j = 0; j < Math.min(n, 4); j++) item(kk, sx, C.y - 4 - j * 3, 0.75);
+    g.font = 'bold 8px system-ui'; g.textAlign = 'center'; g.fillStyle = n ? '#fff' : '#ffb0a0'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2.5; g.strokeText(n + '/' + cap, sx, C.y - 20); g.fillText(n + '/' + cap, sx, C.y - 20);
+  });
+  // drop zone and the cash pile
+  ring(C.drop[0], C.drop[1], C.drop[2], 'rgba(255,255,255,.35)');
+  const pile = S.pile;
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(C.cash[0], C.cash[1] + 4, 20, 7, 0, 0, 7); g.fill();
+  const notes = Math.min(14, Math.ceil(pile / 4));
+  for (let i = 0; i < notes; i++) item(i % 3 === 2 ? 'coin' : 'note', C.cash[0] - 8 + (i * 7) % 18, C.cash[1] - Math.floor(i / 3) * 3, 0.9);
+  if (pile > 0) label(money(pile), C.cash[0], C.cash[1] - 20, '#ffe08a');
+  else ring(C.cash[0], C.cash[1], 16, 'rgba(255,224,138,.35)');
+}
+function drawBarrow(x0, y, w, open, t) {
+  if (S.built.umbrella && S.stage === 0) { g.fillStyle = 'rgba(0,0,0,.15)'; g.beginPath(); g.ellipse(x0 + w / 2 + 6, y + 10, w * 0.6, 18, 0, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(0,0,0,.2)'; rr(x0 + 4, y - 10, w, 30, 5); g.fill();
+  g.fillStyle = '#2e6b4a'; rr(x0, y - 16, w, 30, 5); g.fill(); g.fillStyle = '#3f8a60'; rr(x0, y - 16, w, 8, 4); g.fill();
+  g.fillStyle = '#3b2416'; g.beginPath(); g.arc(x0 + 10, y + 16, 8, 0, 7); g.arc(x0 + w - 10, y + 16, 8, 0, 7); g.fill(); g.fillStyle = '#9a7a52'; g.beginPath(); g.arc(x0 + 10, y + 16, 3, 0, 7); g.arc(x0 + w - 10, y + 16, 3, 0, 7); g.fill();
+  g.strokeStyle = '#6b4424'; g.lineWidth = 4; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 - 18, y + 8); g.stroke();
+  if (S.built.umbrella && S.stage === 0) { g.fillStyle = '#c0392b'; g.beginPath(); g.ellipse(x0 + w / 2, y - 30, w * 0.62, 16, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; for (let i = -2; i <= 2; i += 2) { g.beginPath(); g.moveTo(x0 + w / 2, y - 30); g.lineTo(x0 + w / 2 + i * 14 - 5, y - 18); g.lineTo(x0 + w / 2 + i * 14 + 5, y - 18); g.fill(); } }
+  g.fillStyle = '#f2e6c8'; rr(x0 + w / 2 - 40, y + 4, 80, 13, 3); g.fill(); g.fillStyle = '#7a2a1a'; g.font = 'bold 9px Georgia,serif'; g.textAlign = 'center'; g.fillText(S.stage === 0 ? shopName() : 'Nan\u2019s barrow', x0 + w / 2, y + 14);
+  if (S.built.board && S.stage === 0) { g.fillStyle = '#2f3a2f'; g.fillRect(x0 + w + 8, y - 20, 18, 22); g.fillStyle = '#fff'; g.font = '5px system-ui'; g.fillText('HOT', x0 + w + 17, y - 11); g.fillText('PIES', x0 + w + 17, y - 4); }
+}
+function drawStall(x0, y, w, open) {
+  g.fillStyle = 'rgba(0,0,0,.2)'; rr(x0 + 4, y - 10, w, 30, 4); g.fill();
+  g.fillStyle = '#9a7a52'; rr(x0, y - 16, w, 30, 4); g.fill(); g.fillStyle = '#e9dcc0'; g.fillRect(x0, y - 16, w, 6);
+  const aw = S.built.awning;
+  g.fillStyle = aw ? '#2e7d5a' : '#7f8a95'; g.fillRect(x0 - 6, y - 52, w + 12, 16);
+  if (aw) { g.fillStyle = '#f5efe2'; for (let x = x0 - 6; x < x0 + w + 6; x += 20) g.fillRect(x, y - 52, 10, 16); }
+  g.fillStyle = '#6b4a2a'; g.fillRect(x0, y - 36, 4, 22); g.fillRect(x0 + w - 4, y - 36, 4, 22);
+  g.fillStyle = '#f2e6c8'; rr(x0 + w / 2 - 50, y + 2, 100, 13, 3); g.fill(); g.fillStyle = '#7a2a1a'; g.font = 'bold 9px Georgia,serif'; g.textAlign = 'center'; g.fillText(S.stage === 1 ? shopName() : 'The market stall', x0 + w / 2, y + 12);
+  if (!open) { g.fillStyle = 'rgba(80,80,90,.6)'; g.fillRect(x0, y - 16, w, 30); }
+  if (S.built.sign && S.stage === 1) { g.fillStyle = '#c0392b'; g.fillRect(x0 + w + 6, y - 40, 30, 24); g.fillStyle = '#fff'; g.font = 'bold 7px system-ui'; g.fillText('HOT', x0 + w + 21, y - 30); g.fillText('PIES', x0 + w + 21, y - 21); }
+}
+function ring(x, y, r, col) { g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([5, 5]); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.setLineDash([]); }
+function label(t, x, y, col, size) { g.font = `bold ${size || 9}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineWidth = 3; g.strokeText(t, x, y); g.fillStyle = col || '#fff'; g.fillText(t, x, y); g.textBaseline = 'alphabetic'; }
+function drawCrates(t) {
+  for (const c of B.CRATES) {
+    if (!B.crateOpen(S, c)) continue;
+    const [x, y] = c.at, n = S.crates[c.id];
+    g.fillStyle = 'rgba(0,0,0,.2)'; rr(x - 15, y - 8, 32, 22, 3); g.fill();
+    g.fillStyle = '#a8743a'; rr(x - 17, y - 12, 34, 22, 3); g.fill(); g.fillStyle = '#7a4a22'; rr(x - 14, y - 9, 28, 16, 2); g.fill();
+    for (let i = 0; i < Math.min(n, 6); i++) item(c.item, x - 9 + (i % 3) * 9, y - 1 - Math.floor(i / 3) * 5, 0.7);
+    label(c.name, x, y - 22, '#fff', 8);
+    label(money(Math.round(B.costOf(S, c.item) * 100) / 100), x, y + 18, '#ffe08a', 8);
+    if (!n) label('empty', x, y, '#ffb0a0', 8);
+  }
+}
+function drawOvens(t) {
+  for (const o of B.OVENS) {
+    if (!B.ovenOpen(S, o)) continue;
+    const st = S.ovens[o.id], [x, y] = o.at;
+    g.fillStyle = 'rgba(0,0,0,.2)'; rr(x - 30, y - 18, 64, 42, 10); g.fill();
+    g.fillStyle = '#b0563a'; rr(x - 32, y - 24, 64, 40, 12); g.fill(); g.fillStyle = '#8a3e28'; for (let i = 0; i < 4; i++) g.fillRect(x - 30, y - 16 + i * 9, 60, 1.5);
+    const on = st.t > 0; g.fillStyle = on ? `rgba(255,${150 + 50 * Math.sin(t * 8)},60,.95)` : '#3a2a22'; rr(x - 14, y - 6, 28, 16, 6); g.fill();
+    if (on) { const f = st.t / B.bakeTime(S, o); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x - 20, y + 18, 40, 4); g.fillStyle = '#ffd34a'; g.fillRect(x - 20, y + 18, 40 * f, 4); g.fillStyle = 'rgba(220,220,220,.4)'; g.beginPath(); g.arc(x + 8, y - 30 - (t * 20 % 14), 4, 0, 7); g.fill(); }
+    label(o.name, x, y - 32, '#fff', 8);
+    // in tray: flour and fillings waiting
+    const [ix, iy] = o.in; g.fillStyle = '#5a3414'; rr(ix - 18, iy - 9, 36, 18, 3); g.fill();
+    for (let i = 0; i < Math.min(st.flour, 4); i++) item('flour', ix - 11 + i * 4, iy, 0.55);
+    for (let i = 0; i < Math.min(st.fill.length, 4); i++) item(st.fill[i], ix + 3 + i * 4, iy, 0.6);
+    label('in ' + st.flour + '+' + st.fill.length, ix, iy + 16, st.flour && st.fill.length ? '#cfe' : '#ffcf9a', 7);
+    const [ox2, oy2] = o.out; g.fillStyle = '#7a4a22'; rr(ox2 - 18, oy2 - 9, 36, 18, 3); g.fill();
+    for (let i = 0; i < Math.min(st.out.length, 8); i++) item(st.out[i], ox2 - 11 + (i % 4) * 7, oy2 + 2 - Math.floor(i / 4) * 5, 0.6);
+    label(st.out.length ? st.out.length + ' pies' : 'out', ox2, oy2 + 16, st.out.length ? '#ffe08a' : 'rgba(255,255,255,.6)', 7);
+  }
+  for (let i = 0; i <= S.stage; i++) { const [x, y] = B.BINS[i]; g.fillStyle = '#4a5a4a'; rr(x - 9, y - 10, 18, 20, 3); g.fill(); g.fillStyle = '#6a7a6a'; g.fillRect(x - 11, y - 12, 22, 4); label('bin', x, y + 16, 'rgba(255,255,255,.7)', 7); }
+}
+function drawPads(t) {
+  for (const p of B.PADS) {
+    if (!B.padShown(S, p)) continue;
+    const [x, y] = p.at, lock = B.padLock(S, p), paid = S.paid[p.id] || 0, left = p.cost - paid, can = !lock && S.bank >= left;
+    const big = p.kind === 'move' || p.kind === 'end';
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 4, 26, 11, 0, 0, 7); g.fill();
+    g.fillStyle = lock ? '#5a5a60' : can ? (big ? '#2e9a5a' : '#2e7d5a') : '#46524a'; g.beginPath(); g.ellipse(x, y, 25, 11, 0, 0, 7); g.fill();
+    if (can) { g.strokeStyle = `rgba(140,255,170,${0.5 + 0.4 * Math.sin(t * 5)})`; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, y, 28, 13, 0, 0, 7); g.stroke(); }
+    if (paid > 0) { g.strokeStyle = '#ffd34a'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 25, 11, 0, -Math.PI / 2, -Math.PI / 2 + paid / p.cost * Math.PI * 2); g.stroke(); }
+    icon(p.icon, x, y - 18, 0.9);
+    label(lock ? '\ud83d\udd12 ' + lock : money(left), x, y + 1, lock ? '#ddd' : '#ffe08a', 9);
+    label(p.name, x, y + 19, '#fff', 8);
+  }
+}
+// ---------- the frame ----------
+const fx = { floats: [], flies: [], drops: [] };
+function float(t, x, y, col, size) { fx.floats.push({ t, x, y, col, a: 0, size: size || 13 }); }
+let mv = [0, 0], joy = null, paused = false, lastT = performance.now(), saveT = 0, wkPending = null;
+function render(dt, t) {
+  // camera: follow the lad, keep inside the open part of town
+  const vw = cw / k, vh = ch / k, P = S.pos;
+  cam[0] += (P[0] - cam[0]) * Math.min(1, dt * 5); cam[1] += (P[1] - 40 - cam[1]) * Math.min(1, dt * 5);
+  const top = Math.max(0, B.ZONE_TOP[S.stage] - 150);
+  const cx = vw >= B.WW ? B.WW / 2 : Math.max(vw / 2, Math.min(B.WW - vw / 2, cam[0]));
+  const cy = Math.max(top + vh / 2 - 60, Math.min(B.WH - vh / 2 + 110, cam[1]));
+  const ox = cw / 2 - cx * k, oy = ch / 2 - cy * k;
+  view.ox = ox; view.oy = oy;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#2b2a33'; g.fillRect(0, 0, cw, ch);
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
+  drawGround(t); drawDecor(t); drawCrates(t); drawOvens(t); drawPads(t); drawCounter(t);
+  // people, back to front
+  const ppl = [];
+  for (const c of S.cust) ppl.push([c.y, () => { person(c.x, c.y, lookOf(c.look), c.face || -1, c.walk, t, null, { mood: c.out === 'cross' ? 'cross' : '' }); if (!c.out) want(c, t); }]);
+  for (const w of S.staff) ppl.push([w.y, () => { person(w.x, w.y, w.look || (w.look = lookOf(Math.floor(rnd() * 1e6))), w.face || 1, w.walk, t, w.stack, { sick: w.sick > 0 }); label(w.name, w.x, w.y + 8, '#cfe', 7); }]);
+  ppl.push([P[1], () => person(P[0], P[1], LAD, S.face, !!(mv[0] || mv[1]), t, S.stack)]);
+  ppl.sort((a, b) => a[0] - b[0]).forEach(p => p[1]());
+  if (S.stack.length) label(S.stack.length + '/' + B.carry(S), P[0] + 16, P[1] - 8, S.stack.length >= B.carry(S) ? '#ffb0a0' : '#fff', 8);
+  // money flying to the pile, coins to pads
+  for (const f of fx.flies) { f.t += dt * 2.2; const q = Math.min(1, f.t); item(f.k || 'coin', f.x0 + (f.x1 - f.x0) * q, f.y0 + (f.y1 - f.y0) * q - Math.sin(q * Math.PI) * 30, 0.8); }
+  fx.flies = fx.flies.filter(f => f.t < 1);
+  for (const f of fx.floats) { f.a += dt; g.globalAlpha = Math.max(0, 1 - f.a / 1.3); label(f.t, f.x, f.y - f.a * 26, f.col, f.size); g.globalAlpha = 1; }
+  fx.floats = fx.floats.filter(f => f.a < 1.3);
+  guide(t);
+  // weather, over everything in the square and the market
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  weather(dt);
+  if (B.hour(S) > 16.5) { g.fillStyle = `rgba(40,30,80,${(B.hour(S) - 16.5) / 1.5 * 0.22})`; g.fillRect(0, 0, cw, ch); }
+  drawJoy();
+}
+function want(c, t) {
+  const x = c.x, y = c.y - 50, f = Math.max(0, 1 - c.wait / c.pat);
+  g.fillStyle = c.order ? '#fff3c4' : '#fff'; rr(x - 15, y - 11, 30, 18, 7); g.fill();
+  g.beginPath(); g.moveTo(x - 3, y + 7); g.lineTo(x, y + 11); g.lineTo(x + 3, y + 7); g.fill();
+  item(c.k, x - 6, y - 2, 0.9); g.font = 'bold 9px system-ui'; g.textAlign = 'center'; g.fillStyle = '#2a1a10'; g.fillText('\u00d7' + c.n, x + 8, y + 1);
+  g.strokeStyle = f > 0.5 ? '#3fbf6a' : f > 0.25 ? '#f2b630' : '#e5533d'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x - 13, y + 9); g.lineTo(x - 13 + 26 * f, y + 9); g.stroke();
+}
+// the arrow: the tutorial, then the next thing worth doing
+function guideTarget() {
+  const C = B.COUNTERS[S.stage];
+  if (S.intro < 6) return [[B.CRATES[0].at, B.CRATES[1].at][S.intro === 0 ? 0 : 1], null, B.OVENS[0].in, B.OVENS[0].out, C.drop, C.cash][S.intro] || null;
+  const mvp = B.PADS.find(p => p.kind === 'move' && B.padShown(S, p) && !B.padLock(S, p) && S.bank >= p.cost - (S.paid[p.id] || 0));
+  if (mvp) return mvp.at;
+  const p = B.PADS.filter(p => B.padShown(S, p) && !B.padLock(S, p) && p.kind !== 'move' && S.bank >= p.cost - (S.paid[p.id] || 0)).sort((a, b) => a.cost - b.cost)[0];
+  return p && !S.stack.length ? p.at : null;
+}
+function guide(t) {
+  let tg = guideTarget();
+  if (S.intro === 1) tg = S.stack.includes('flour') ? B.CRATES[0].at : B.CRATES[1].at;
+  if (!tg) return;
+  const [x, y] = tg, b = Math.abs(Math.sin(t * 4)) * 8;
+  g.fillStyle = '#ffd34a'; g.strokeStyle = '#7a4a10'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(x, y - 30 - b); g.lineTo(x - 9, y - 46 - b); g.lineTo(x - 4, y - 46 - b); g.lineTo(x - 4, y - 58 - b); g.lineTo(x + 4, y - 58 - b); g.lineTo(x + 4, y - 46 - b); g.lineTo(x + 9, y - 46 - b); g.closePath(); g.fill(); g.stroke();
+  // off screen: point from the lad
+  const P = S.pos, dx = x - P[0], dy = y - P[1], d = Math.hypot(dx, dy);
+  if (d > 220) { const ax = P[0] + dx / d * 40, ay = P[1] - 20 + dy / d * 40, a = Math.atan2(dy, dx); g.save(); g.translate(ax, ay); g.rotate(a); g.fillStyle = 'rgba(255,211,74,.9)'; g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -7); g.lineTo(-6, 7); g.closePath(); g.fill(); g.restore(); }
+}
+function weather(dt) {
+  const w = S.forecast; if ((w !== 'rain' && w !== 'snow') || S.pos[1] < B.ZONES[1].y1 && S.stage >= 1 && S.pos[1] < 940) { fx.drops.length = 0; return; }
+  while (fx.drops.length < (w === 'rain' ? 80 : 50)) fx.drops.push({ x: rnd() * cw, y: rnd() * ch, v: w === 'rain' ? 500 + rnd() * 200 : 40 + rnd() * 30, s: rnd() });
+  g.strokeStyle = 'rgba(200,215,235,.5)'; g.fillStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.2;
+  for (const d of fx.drops) { d.y += d.v * dt; if (d.y > ch) { d.y = -10; d.x = rnd() * cw; } if (w === 'rain') { g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - 2, d.y + 10); g.stroke(); } else { g.beginPath(); g.arc(d.x, d.y, 1.6 + d.s, 0, 7); g.fill(); } }
+}
+function drawJoy() {
+  if (!joy) return;
+  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(joy.x, joy.y, 46, 0, 7); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(joy.kx, joy.ky, 22, 0, 7); g.fill();
+}
+
+// ---------- HUD ----------
+const view = { name: 'title' };
+function hud() {
+  if (view.name !== 'play') return;
+  const st = B.STAGES[S.stage], due = B.daysToBills(S), bill = B.billOf(S) * (S.grace ? 0 : 1) + B.wages(S), short = S.bank + S.pile < bill;
+  const h = B.hour(S), hh = Math.floor(h), mm = Math.floor((h - hh) * 4) * 15;
+  const set = (sel, html) => { const el = ui.querySelector(sel); if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } };
+  set('.h-bank', money(S.bank));
+  set('.h-carry', `\ud83e\udd67 ${S.stack.length}/${B.carry(S)}`);
+  set('.h-place', `<b>${esc(st.name)}</b><span class="${short && due <= 3 ? 'bad' : ''}">${S.grace ? 'First week free' : esc(st.billName)}${S.staff.length || S.built.barrowlad ? ' + wages' : ''}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''}</span>`);
+  set('.h-lv', `<b>Lv ${S.level}</b> ${esc(st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
+  set('.h-chain', `\ud83c\udfc5 Mayor\u2019s chain ${B.chain(S)}%`);
+  set('.h-day', `${B.dayName(S.day).slice(0, 3)} ${(hh > 12 ? hh - 12 : hh)}:${String(mm).padStart(2, '0')}${hh >= 12 ? 'pm' : 'am'} \u00b7 ${esc(B.WEATHER[S.forecast].name)} \u00b7 \u2764\ufe0f ${Math.round(S.rep)}`);
+  const sk = ui.querySelector('[data-a=skills] .dot'); if (sk) sk.hidden = !S.sp;
+}
+function playScreen() {
+  view.name = 'play';
+  ui.innerHTML = `
+    <div class="hud">
+      <div class="row1"><div class="pill money h-bank"></div><div class="pill h-lv"></div><div class="pill h-carry"></div></div>
+      <div class="h-place"></div>
+      <div class="row2"><div class="h-day"></div><div class="pill gold h-chain"></div></div>
+    </div>
+    <div class="nan" hidden></div>
+    <div class="bar-bottom">
+      <button data-a="skills">\ud83c\udf93<span>Skills</span><i class="dot" hidden>!</i></button>
+      <button data-a="staff">\ud83e\uddd1\u200d\ud83c\udf73<span>Staff</span></button>
+      <button data-a="diary">\ud83d\udcd6<span>Diary</span></button>
+      <button data-a="settings">\u2699\ufe0f<span>Settings</span></button>
+    </div>`;
+  hud(); nanTip();
+}
+// Nan's tips along the bottom during the tutorial and at moments that matter
+const TUT = [
+  'Grab some steak from the butcher\u2019s crate. Just walk over it. It comes out of your money.',
+  'Now a bag of flour. One flour and one filling make two pies.',
+  'Take them to my oven and drop them in the tray on the left.',
+  'They\u2019re baking. Stand by the tray on the right and pick them up when they\u2019re done.',
+  'Now get them on the barrow. Stand by it and they\u2019ll go on the shelf.',
+  'Somebody\u2019s paid! Scoop the money up off the pile.',
+];
+let nanMsg = '', nanT = 0;
+function nanSay(t, secs) { nanMsg = t; nanT = secs || 6; nanTip(); }
+function nanTip() {
+  const el = ui.querySelector('.nan'); if (!el) return;
+  const t = S.intro < 6 ? TUT[S.intro] : nanT > 0 ? nanMsg : '';
+  el.hidden = !t; if (t && el.__t !== t) { el.__t = t; el.innerHTML = `<span class="por"></span><p>${esc(t)}</p>`; el.querySelector('.por').appendChild(portrait('nan', 'happy')); }
+}
+
+// ---------- events from the rules ----------
+let upN = 0, crossT = 0, brokeT = 0, fullT = 0, lockT = 0;
+function handle(ev) {
+  for (const e of ev) {
+    if (e.t === 'sale') { float('+' + money(e.n), e.x, e.y - 60, e.order ? '#ffd84d' : '#ffe08a', e.order ? 15 : 12); fx.flies.push({ k: 'note', x0: e.x, y0: e.y - 30, x1: B.COUNTERS[S.stage].cash[0], y1: B.COUNTERS[S.stage].cash[1], t: 0 }); sfx.coin(); if (e.order) nanSay('A big order! Builders off the site. They tip well, them.', 4); }
+    else if (e.t === 'coins') { if (++upN % 3 === 0) { tone(1100 + rnd() * 300, 0.05, 'square', 0.04); buzz(5); } if (e.till) float('+' + money(e.n), B.COUNTERS[S.stage].cash[0], B.COUNTERS[S.stage].cash[1] - 20, '#9fe3b0'); }
+    else if (e.t === 'buy') { tone(520, 0.04, 'triangle', 0.05); if (++upN % 2 === 0) buzz(4); float('\u2212' + money(Math.round(e.n * 100) / 100), e.x, e.y - 30, '#ffb0a0', 9); }
+    else if (e.t === 'up' || e.t === 'down') { tone(e.t === 'up' ? 700 : 600, 0.04, 'triangle', 0.05); if (++upN % 2 === 0) buzz(4); }
+    else if (e.t === 'pay') { fx.flies.push({ k: 'coin', x0: S.pos[0], y0: S.pos[1] - 30, x1: e.x, y1: e.y, t: 0 }); if (++upN % 2 === 0) { tone(900, 0.03, 'square', 0.03); buzz(3); } }
+    else if (e.t === 'built') built(e);
+    else if (e.t === 'cross') { float('Tut!', e.x, e.y - 60, '#ffb0a0'); sfx.no(); if (crossT <= 0) { nanSay(pick(['They gave up waiting. Keep that shelf full, love.', 'Lost one. They\u2019ll be off to Crustco now.', 'Empty shelf, empty pockets. Your grandad used to say that.']), 4); crossT = 25; } }
+    else if (e.t === 'swap') float('Go on then', e.x, e.y - 60, '#fff');
+    else if (e.t === 'broke' && brokeT <= 0) { brokeT = 6; float('Not enough money', e.x, e.y - 30, '#ffb0a0', 11); sfx.no(); }
+    else if (e.t === 'full' && fullT <= 0) { fullT = 4; float('Hands full', S.pos[0], S.pos[1] - 60, '#ffb0a0', 11); }
+    else if (e.t === 'locked' && lockT <= 0) { lockT = 4; const p = B.PAD[e.id]; float('Needs ' + B.padLock(S, p).toLowerCase(), p.at[0], p.at[1] - 40, '#ffcf9a', 11); }
+    else if (e.t === 'empty' && fullT <= 0) { fullT = 3; float('Empty. A delivery\u2019s coming', e.x, e.y - 30, '#ffcf9a', 10); }
+    else if (e.t === 'drop') float(e.who + ' dropped one!', e.x, e.y - 50, '#ffb0a0', 10);
+    else if (e.t === 'level') { sfx.up(); float('LEVEL ' + e.lv + '!', S.pos[0], S.pos[1] - 80, '#ffd84d', 16); diary('Reached level ' + e.lv + '.', true); toast('Level ' + e.lv + '. A skill point to spend.'); }
+    else if (e.t === 'nan') { nanSay('Here, ten quid for ingredients. Don\u2019t tell your mother.', 6); diary('Nan lent you \u00a310.', false); }
+    else if (e.t === 'bin') tone(220, 0.05, 'sawtooth', 0.04);
+    else if (e.t === 'site' && rnd() < 0.25) { const c = S.stage >= 2 && S.built.stalllad && rnd() < 0.7 ? B.COUNTERS[1] : B.COUNTERS[0]; float('+' + money(e.n), c.x, c.y - 40, '#9fe3b0', 10); }
+    else if (e.t === 'day') endDay(e);
+  }
+}
+async function built(e) {
+  const W = cw / 2, P = B.PAD[e.id];
+  sfx.up(); buzz([30, 30, 80]); float(e.name.toUpperCase() + '!', e.x, e.y - 50, '#ffd84d', 15);
+  diary('Built: ' + e.name + '.', true); save();
+  if (S.intro === 6 && !S.story.firstPad) { S.story.firstPad = 1; nanSay('Look at you, spending money like a proper business.', 5); }
+  if (e.kind === 'hire') { paused = true; await hireSheet(); paused = false; }
+  else if (e.kind === 'move') { paused = true; S.pos = [B.COUNTERS[S.stage].drop[0], B.COUNTERS[S.stage].drop[1] + 40]; await story(S.stage === 1 ? 'stall' : 'shop'); paused = false; toast('Your first week\u2019s ' + B.STAGES[S.stage].billName.toLowerCase() + ' is free.'); }
+  else if (e.kind === 'end') { paused = true; await story('van'); paused = false; }
+  else if (P.civic) { nanSay(e.id === 'band' ? 'The mayor came to hear the band. He shook your hand, and he wiped it after.' : 'The council\u2019s noticed you. That\u2019s the chain getting closer.', 6); }
+  save();
+}
+async function endDay(e) {
+  diary(`${B.dayName(e.day)}: sold ${e.sold}, took ${money(Math.round(e.take))}${e.lost ? ', ' + e.lost + ' walked off' : ''}.`, true);
+  if (!e.week) { toast(`${B.dayName(e.day)} done: sold ${e.sold}, took ${money(Math.round(e.take))}. ${B.dayName(S.day)} tomorrow, ${B.WEATHER[S.forecast].name.toLowerCase()}.`); if (B.daysToBills(S) <= 2) { const bill = B.billOf(S) * (S.grace ? 0 : 1) + B.wages(S); if (S.bank + S.pile < bill) nanSay(`${B.STAGES[S.stage].billName} is due in ${B.daysToBills(S)} day${B.daysToBills(S) > 1 ? 's' : ''} and you\u2019re short. Don\u2019t go spending.`, 7); } save(); return; }
+  const w = e.week; paused = true; save();
+  if (w.lost) diary('Lost ' + w.lost.toLowerCase() + '. Couldn\u2019t pay two weeks running.', false);
+  if (w.rival) diary('Crustco: ' + w.rival.t + ' ' + w.rival.fx, false);
+  const r2 = v => money(Math.round(v));
+  const p = sheet(`<h2>End of the week</h2>
+    <table class="sums"><tr><td>Taken this week</td><td>${r2(w.take)}</td></tr><tr><td>Spent on ingredients</td><td>\u2212${r2(w.spent)}</td></tr>
+    ${w.grace ? `<tr><td>${esc(B.STAGES[w.stage].billName)}</td><td>free this week</td></tr>` : w.bill ? `<tr><td>${esc(B.STAGES[w.stage].billName)}</td><td>\u2212${r2(w.bill)}</td></tr>` : ''}
+    ${w.wages ? `<tr><td>Wages</td><td>\u2212${r2(w.wages)}</td></tr>` : ''}${w.skim ? `<tr><td>The till came up short</td><td>\u2212${r2(w.skim)}</td></tr>` : ''}
+    <tr class="tot"><td>In the bank</td><td>${r2(S.bank)}</td></tr></table>
+    ${w.lost ? `<p class="bad">You couldn\u2019t pay two weeks running. You\u2019ve lost ${esc(w.lost.toLowerCase())}.${w.left && w.left.length ? ' ' + esc(w.left.join(' and ')) + ' had to go.' : ''}</p>` : w.short ? `<p class="bad">You were ${money(w.short)} short. Miss again next week and you lose ${esc(B.STAGES[S.stage].name.toLowerCase())}.</p>` : ''}
+    ${w.nan ? '<p>Nan slipped you \u00a320 for flour.</p>' : ''}
+    ${w.rival ? `<div class="rival"><span class="por"></span><p><b>${esc(w.rival.t)}</b> ${esc(w.rival.fx)}</p></div>` : ''}
+    <p class="small">${esc(B.dayName(S.day))} tomorrow, ${esc(B.WEATHER[S.forecast].name.toLowerCase())}.</p>
+    <button class="big" data-m="ok">Back to work</button>`, 'eve');
+  const por = document.querySelector('.eve .rival .por'); if (por) por.appendChild(portrait('crane', 'smug'));
+  await p;
+  if (w.rival && !S.story.rival) await story('rival');
+  if (w.lost) await story('lost');
+  paused = false; lastT = performance.now(); save();
+}
+
+// ---------- menus ----------
+function traitChips(w) { return w.traits.map(t => `<span class="tr ${B.TRAITS[t].good ? 'g' : 'b'}" title="${esc(B.TRAITS[t].desc)}">${esc(B.TRAITS[t].name)}</span>`).join(''); }
+async function hireSheet() {
+  if (!S.hire) S.hire = B.candidates(S, rnd);
+  const r = await sheet(`<h2>Who do you take on?</h2><p class="small">They fetch ingredients, feed the ovens and fill the shelves. Wages come out every Sunday.</p>
+    <div class="list">${S.hire.map(w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small>${w.traits.map(t => esc(B.TRAITS[t].desc)).join(', ')} \u00b7 ${money(w.wage)} a week</small></div><button data-m="hire" data-v="${w.id}">Hire</button></div>`).join('')}</div>`);
+  const w = S.hire.find(x => x.id === r.v) || S.hire[0];
+  B.hire(S, w); S.hire = null; diary('Took on ' + w.name + '.', true); toast(w.name + ' starts now.'); save();
+}
+function skillsMenu() {
+  paused = true;
+  sheet(`<h2>Skills</h2><p class="small">${S.sp ? `${S.sp} point${S.sp > 1 ? 's' : ''} to spend. You get one every level.` : 'You get a point every level.'}</p>
+    <div class="list">${Object.entries(B.SKILLS).map(([id, s]) => `<div class="it"><div><b>${esc(s.name)} <span class="pips">${'\u25cf'.repeat(S.skills[id])}${'\u25cb'.repeat(B.SKILL_MAX - S.skills[id])}</span></b><small>${esc(s.desc)}</small></div>${S.sp && S.skills[id] < B.SKILL_MAX ? `<button data-m="train" data-v="${id}" data-keep="1">+1</button>` : ''}</div>`).join('')}</div>
+    <p class="small">Luck now: ${Math.round(B.goodChance(S) * 100)}% of what happens while you\u2019re away is good.</p>
+    <button class="big" data-m="close">Done</button>`).then(r => { if (r.a === 'train') { B.train(S, r.v); sfx.up(); save(); return skillsMenu(); } resume(); });
+}
+function staffMenu() {
+  paused = true;
+  const cap = B.STAGES[S.stage].staff;
+  sheet(`<h2>Staff</h2><p class="small">Room for ${cap} here. Hire more from the pads. Wages come out every Sunday. While you\u2019re away they keep trading for up to two days.</p>
+    <div class="list">${S.staff.length ? S.staff.map(w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small>${money(w.wage)} a week${w.sick ? ' \u00b7 off sick' : ''}</small></div><button class="ghost" data-m="fire" data-v="${w.id}" data-keep="1">Let go</button></div>`).join('') : '<p class="small">Nobody yet. It\u2019s just you.</p>'}</div>
+    ${S.built.barrowlad && S.stage >= 1 ? '<p class="small">A lad runs Nan\u2019s barrow: \u00a360 a week.</p>' : ''}${S.built.stalllad && S.stage >= 2 ? '<p class="small">Someone keeps the stall going: \u00a3140 a week.</p>' : ''}
+    <button class="big" data-m="close">Done</button>`).then(async r => {
+    if (r.a === 'fire') { const w = S.staff.find(x => x.id === r.v); const q = await sheet(`<h2>Let ${esc(w.name)} go?</h2><p>No pay-off, but the pad to hire again stays built: you won\u2019t get another without paying for it.</p><button class="wide" data-m="no">Keep them</button><button class="wide ghost" data-m="yes">Let them go</button>`); if (q.a === 'yes') { S.staff = S.staff.filter(x => x !== w); diary('Let ' + w.name + ' go.', false); save(); } return staffMenu(); }
+    resume();
+  });
+}
+function diaryMenu() {
+  paused = true;
+  sheet(`<h2>Diary</h2><div class="diary">${S.diary.map(e => `<p class="${e.good ? 'g' : 'b'}"><i>Day ${e.d}</i> ${esc(e.t)}</p>`).join('') || '<p>Nothing yet.</p>'}</div>
+    <p class="small">All time: ${S.sold} pies, ${money(Math.round(S.total))} taken.${S.nanLoans ? ' Nan has bailed you out ' + S.nanLoans + ' time' + (S.nanLoans > 1 ? 's' : '') + '.' : ''}</p><button class="big" data-m="close">Close</button>`).then(resume);
+}
+function settingsMenu() {
+  paused = true;
+  sheet(`<h2>Settings</h2><button class="wide" data-m="sound">${S.sound ? '\ud83d\udd0a Sound on' : '\ud83d\udd07 Sound off'}</button><button class="wide" data-m="name">Change your name</button><button class="wide" data-m="help">How to play</button><button class="wide ghost" data-m="reset">Start again</button><button class="big" data-m="close">Done</button>`).then(async r => {
+    if (r.a === 'sound') { S.sound = !S.sound; save(); return settingsMenu(); }
+    if (r.a === 'name') { const q = await sheet(`<h2>Your name</h2><input class="field" maxlength="16" value="${esc(S.name)}"><button class="big" data-m="ok">Save</button>`); if (q.text.trim()) S.name = q.text.trim(); save(); }
+    if (r.a === 'help') await sheet(`<h2>How to play</h2><p>Put your thumb down anywhere and drag to walk.</p><p>Walk over a crate to buy what\u2019s in it. One flour and one filling in an oven make two pies. Pick them up from the oven\u2019s right tray, stand by the counter to put them out, and scoop the money off the pile.</p><p>Stand on a green pad to pour money into it. When it\u2019s paid, it\u2019s built.</p><p>Bills come out every Sunday. Can\u2019t pay two weeks running and you lose the place.</p><p>Got a stack you can\u2019t use? Stand on the bin.</p><button class="big" data-m="ok">Got it</button>`);
+    if (r.a === 'reset') { const q = await sheet(`<h2>Start again?</h2><p>Everything goes: the money, the shop, the skills.</p><button class="wide" data-m="no">Keep going</button><button class="wide ghost" data-m="yes">Wipe it and start again</button>`); if (q.a === 'yes') { localStorage.removeItem(KEY); S = null; return titleScreen(); } }
+    resume();
+  });
+}
+function resume() { paused = false; lastT = performance.now(); hud(); }
+
+// ---------- story ----------
 const STORY = {
   intro: [
     ['nan', 'Your grandad pushed this barrow round Kettlewick for forty years. Best pies in the county.'],
     ['nan', 'Then Crustco came. Forty shops across the north, all the same, all frozen. The market went quiet.'],
     ['mayor', 'The council is selling the market hall to Crustco. Nobody buys pies off a cart any more. That\u2019s progress.'],
-    ['nan', 'Is it now. Two recipes, eighteen pies and the corner by the clock. Go on, love. Prove him wrong.'],
+    ['nan', 'Is it now. Thirty quid, my oven and the corner by the clock. Go on, love. Prove him wrong.'],
   ],
-  first: [['nan', 'Not bad for a first go. Keep your prices fair and your pastry short, and they\u2019ll come back.']],
   rival: [['crane', 'Giles Crane. Crustco, regional. Cute barrow.'], ['crane', 'I give it a month. Nothing personal. It\u2019s just numbers.']],
-  stall: [['mo', 'Mo, market inspector. Pitch fee\u2019s due every Sunday. Miss two and it goes to someone who\u2019ll pay.'], ['crane', 'A market stall. How quaint. We\u2019re opening a drive-through on the ring road.'], ['nan', 'Ignore him. Hire some help, love. You can\u2019t do it all with two hands.']],
-  shop: [['nan', 'The old cobbler\u2019s. Your grandad had his boots mended here.'], ['crane', 'I was about to buy this unit. You do know rent comes every week, whether people want pies or not?'], ['mayor', 'Mr... Pie, is it? People are talking about you at the council. Keep it up and we may need a word.']],
-  van: [['mayor', 'The high street\u2019s up for sale, unit by unit. Crustco want all of it.'], ['nan', 'Then you\u2019d best get there first. You\u2019ve got the van. The street\u2019s next.'], ['lad', 'The next part of the story is coming soon. Keep trading in the meantime.']],
+  stall: [['mo', 'Mo, market inspector. Pitch fee\u2019s due every Sunday. First week\u2019s on me. Miss two after that and it goes to someone who\u2019ll pay.'], ['crane', 'A market stall. How quaint. We\u2019re opening a drive-through on the ring road.'], ['nan', 'Ignore him. Get some help on, love. You can\u2019t carry the whole market on two arms.']],
+  shop: [['nan', 'The old cobbler\u2019s. Your grandad had his boots mended here.'], ['crane', 'I was about to buy this unit. You do know rent comes every week, whether people want pies or not?'], ['mayor', 'People are talking about you at the council. Keep it up and we may need a word.']],
+  van: [['mayor', 'The high street\u2019s going up for sale, unit by unit. Crustco want all of it.'], ['nan', 'Then you\u2019d best get there first. You\u2019ve got the van. The street\u2019s next.'], ['lad', 'The next part of the story is still being built. Keep trading in the meantime.']],
   lost: [['crane', 'Told you. Nothing personal.'], ['nan', 'Chin up. Your grandad lost the lot twice and built it back both times.']],
-  nanLoan: [['nan', 'Here\u2019s twenty quid for flour. Don\u2019t tell your mother.']],
 };
 const WHO = { nan: 'Nan', crane: 'Giles Crane', mayor: 'Mayor Pryce', mo: 'Mo', lad: () => S.name || 'You' };
 async function story(key) {
-  const lines = STORY[key];
-  for (const [who, t] of lines) {
+  for (const [who, t] of STORY[key]) {
     const p = sheet(`<div class="story"><div class="por"></div><div><b>${esc(typeof WHO[who] === 'function' ? WHO[who]() : WHO[who])}</b><p>${esc(t)}</p></div></div><button class="big" data-m="next">Next</button>`, 'storyw');
     const por = document.querySelector('.storyw .por'); if (por) por.appendChild(portrait(who, who === 'crane' ? 'smug' : 'happy'));
     await p;
@@ -582,243 +619,92 @@ async function story(key) {
   S.story[key] = 1; save();
 }
 
-// title
+// ---------- title and start ----------
 function titleScreen() {
-  const has = !!S;
+  view.name = 'title';
   ui.innerHTML = `<div class="title"><h1>Barrow<small>to</small>Mayor</h1><p>From a pie barrow on a wet corner to the mayor\u2019s chain.</p>
-    <button class="big" data-a="${has ? 'continue' : 'new'}">${has ? 'Carry on' : 'Start'}</button></div>`;
+    <button class="big" data-a="${S ? 'continue' : 'new'}">${S ? 'Carry on' : 'Start'}</button></div>`;
 }
 async function newGame() {
-  S = B.newSave(); S.forecast = 'cloud';
-  view = { name: 'morning' }; ui.innerHTML = ''; resize();
+  S = B.fix(B.newSave()); S.forecast = 'cloud'; view.name = 'story'; ui.innerHTML = '';
   await story('intro');
-  const r = await sheet(`<h2>What do they call you?</h2><p>The name on the barrow.</p><input class="field" maxlength="16" placeholder="Your name" value=""><button class="big" data-m="ok">That\u2019s me</button>`);
+  const r = await sheet(`<h2>What do they call you?</h2><p>The name on the barrow.</p><input class="field" maxlength="16" placeholder="Your name"><button class="big" data-m="ok">That\u2019s me</button>`);
   S.name = (r.text || '').trim() || 'Danny';
   diary('Took Nan\u2019s barrow out for the first time.', true);
-  save(); go('morning');
+  save(); playScreen(); lastT = performance.now();
 }
-
-// morning: plan the day
-function morningScreen() {
-  const P = B.params(S), w = B.WEATHER[S.forecast], oven = B.oven(S), planned = B.planCount(S), cost = B.planCost(S);
-  const dn = B.dayName(S.day), mods = S.mods.map(m => `<span class="chip">${esc(m.label)} \u00b7 ${m.days}d</span>`).join('');
-  const nx = B.canMove(S);
-  const need = nx ? [['money', money(nx.money), S.money >= nx.money], ['rep', 'name ' + nx.rep, S.rep >= nx.rep], ['level', 'level ' + nx.level, S.level >= nx.level]] : [];
-  const xpN = B.levelXP(S.level);
-  ui.innerHTML = `
-    <header class="top"><div class="pill money">${money(S.money)}</div><div class="pill">\u2b50 Lv ${S.level}<i class="bar"><b style="width:${Math.round(S.xp / xpN * 100)}%"></b></i></div><div class="pill">\u2764\ufe0f ${Math.round(S.rep)}</div><button class="ib" data-a="settings">\u2699\ufe0f</button></header>
-    <div class="plan">
-      <div class="dayline"><b>Day ${S.day} \u00b7 ${dn}${dn === 'Saturday' ? ' (market day)' : ''}</b><span>${w.name}${w.meat > 1.1 ? ', meat pies will fly' : w.sweet > 1.1 ? ', sweet pies sell' : ''}</span></div>
-      ${mods ? `<div class="chips">${mods}</div>` : ''}
-      ${S.strikes ? `<div class="warn">\u26a0\ufe0f You couldn\u2019t pay last week. Miss again and you lose ${esc(B.STAGES[S.stage].name.toLowerCase())}.</div>` : ''}
-      <div class="bakes">${S.pies.map(id => `<div class="bk"><span class="pc" data-pie="${id}"></span><div class="nm"><b>${esc(B.PIES[id].name)}</b><small>sells ${money(B.priceOf(S, id))} \u00b7 costs ${money(Math.round(B.costOf(S, id) * 100) / 100)}${S.stock[id] ? ' \u00b7 ' + S.stock[id] + ' kept' : ''}</small></div><button class="st" data-a="bk" data-v="${id}" data-d="-1">\u2212</button><b class="n">${S.bake[id] || 0}</b><button class="st" data-a="bk" data-v="${id}" data-d="1">+</button></div>`).join('')}</div>
-      <div class="ovenline ${planned > oven ? 'bad' : ''}">\ud83d\udd25 ${planned}/${oven} in the oven \u00b7 ingredients ${money(Math.round(cost * 100) / 100)}${cost > S.money ? ' (too dear)' : ''}<span><button class="mini" data-a="fill">Fill it</button><button class="mini" data-a="same">Same as last time</button></span></div>
-      <div class="prices">${B.PRICES.map((p, i) => `<button class="pr ${S.price === i ? 'on' : ''}" data-a="price" data-v="${i}">${p.name}</button>`).join('')}</div>
-      ${nx ? `<div class="next ${nx.ok ? 'ok' : ''}"><b>Next: ${esc(nx.text)}</b><span>${need.map(([, t, ok]) => `<i class="${ok ? 'y' : ''}">${ok ? '\u2714' : '\u2716'} ${t}</i>`).join('')}</span>${nx.ok ? `<button data-a="move">Do it</button>` : ''}</div>` : ''}
-      <div class="row">
-        <button data-a="shop">\ud83d\uded2 Buy</button>
-        <button data-a="skills">\ud83c\udf93 Skills${S.sp ? `<i class="dot">${S.sp}</i>` : ''}</button>
-        ${S.stage > 0 ? `<button data-a="staff">\ud83e\uddd1\u200d\ud83c\udf73 Staff</button>` : ''}
-        <button data-a="diary">\ud83d\udcd6 Diary</button>
-      </div>
-      <button class="big go" data-a="open">Open up \ud83d\udd14</button>
-    </div>`;
-  ui.querySelectorAll('[data-pie]').forEach(el => el.appendChild(pieCanvas(el.dataset.pie, 40)));
-  const pl = ui.querySelector('.plan'); if (pl) { const keep = pl.offsetHeight; resizeTo(keep); }
-}
-
-// the day's controls
-function dayScreen() {
-  ui.innerHTML = `
-    <header class="top day"><div class="pill money">${money(S.money)}</div><div class="clock"><i><b></b></i><span></span></div><button class="ib" data-a="pause">\u23f8</button></header>
-    <div class="tray">${S.pies.map(id => `<button class="tp" data-a="serve" data-v="${id}"><span class="pc" data-pie="${id}"></span><b>${esc(B.PIES[id].name)}</b><i class="cnt"></i></button>`).join('')}<div class="busy"><b></b></div></div>`;
-  ui.querySelectorAll('[data-pie]').forEach(el => el.appendChild(pieCanvas(el.dataset.pie, 38)));
-  resize(); refreshTray();
-}
-function refreshTray() {
-  if (view.name !== 'day') return;
-  ui.querySelectorAll('.tp').forEach(b => { const n = S.stock[b.dataset.v] || 0; b.querySelector('.cnt').textContent = n; b.classList.toggle('out', !n); });
-  const m = ui.querySelector('.money'); if (m) m.textContent = money(S.money);
-}
-function updateHud() {
-  const f = dayFrac(), cl = ui.querySelector('.clock b'), sp = ui.querySelector('.clock span');
-  if (cl) cl.style.width = (f * 100) + '%';
-  if (sp) { const h = 9 + f * 8, hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 15) * 15; sp.textContent = (hh > 12 ? hh - 12 : hh) + ':' + String(mm).padStart(2, '0') + (hh >= 12 ? 'pm' : 'am'); }
-  const bz = ui.querySelector('.busy b'); if (bz) bz.style.width = day.busy > 0 ? (day.busy / day.P.serve * 100) + '%' : '0';
-  ui.querySelector('.tray') && ui.querySelector('.tray').classList.toggle('wait', day.busy > 0);
-}
-
-// evening: how it went
-let lastOut = null;
-async function endOfDay() {
-  if (!day || view.name !== 'day') return;
-  const d = S.inDay;
-  const out = B.endDay(S, rnd);
-  lastOut = out;
-  if (out.level) { sfx.up(); diary('Reached level ' + S.level + '.', true); }
-  if (out.week) {
-    const w = out.week;
-    if (w.lost) diary('Lost ' + w.lost.toLowerCase() + '. Couldn\u2019t pay the bills.', false);
-    if (w.rival) diary(w.rival.t + ' ' + w.rival.fx, false);
-  }
-  diary(`Sold ${d.sold}, made ${money(Math.round(out.profit * 100) / 100)} after ingredients.`, out.profit >= 0);
-  save();
-  go('evening');
-}
-async function eveningScreen() {
-  const o = lastOut, d = o.d, w = o.week;
-  const r2 = v => money(Math.round(v * 100) / 100);
-  ui.innerHTML = '';
-  if (!S.story.first) await story('first');
-  if (w && w.rival && !S.story.rival) await story('rival');
-  if (w && w.lost) await story('lost');
-  if (w && w.nan && !S.story.nanLoan) await story('nanLoan');
-  const html = `<h2>Day ${o.day} done</h2>
-    <div class="stats"><div><b>${d.sold}</b><span>pies sold</span></div><div><b>${d.missed}</b><span>walked off</span></div><div><b>${d.orders}</b><span>big orders</span></div></div>
-    <table class="sums">
-      <tr><td>Pies</td><td>${r2(d.takings)}</td></tr>
-      <tr><td>Tips</td><td>${r2(d.tips)}</td></tr>
-      ${d.teas ? `<tr><td>Teas</td><td>${r2(d.teas)}</td></tr>` : ''}
-      <tr><td>Ingredients</td><td>\u2212${r2(d.spent)}</td></tr>
-      <tr class="tot"><td>Made today</td><td class="${o.profit < 0 ? 'neg' : ''}">${r2(o.profit)}</td></tr>
-    </table>
-    ${o.lines.map(l => `<p class="small">${esc(l)}</p>`).join('')}
-    ${o.level ? `<p class="lvl">\u2b50 Level ${S.level}! +${o.level} skill point${o.level > 1 ? 's' : ''}</p>` : ''}
-    ${w ? `<div class="week"><b>End of the week</b>
-      ${w.bill ? `<p>${esc(B.STAGES[S.stage + (w.lost ? 1 : 0)].billName)}: \u2212${money(w.bill)}</p>` : ''}${w.wages ? `<p>Wages: \u2212${money(w.wages)}</p>` : ''}
-      ${w.lost ? `<p class="bad">You couldn\u2019t pay two weeks running. You\u2019ve lost ${esc(w.lost.toLowerCase())}.${w.left && w.left.length ? ' ' + esc(w.left.join(' and ')) + ' had to go.' : ''}</p>` : w.warned ? `<p class="bad">You\u2019re short. Pay next week or lose ${esc(B.STAGES[S.stage].name.toLowerCase())}.</p>` : ''}
-      ${w.nan ? `<p>Nan slipped you \u00a320 for flour.</p>` : ''}
-      ${w.rival ? `<div class="rival"><span class="por"></span><p><b>${esc(w.rival.t)}</b> ${esc(w.rival.fx)}</p></div>` : ''}</div>` : ''}
-    <p class="small">Tomorrow: ${esc(B.dayName(S.day))}, ${esc(B.WEATHER[S.forecast].name.toLowerCase())}.</p>
-    <button class="big" data-m="next">Next morning</button>`;
-  const p = sheet(html, 'eve');
-  const por = document.querySelector('.eve .rival .por'); if (por) por.appendChild(portrait('crane', 'smug'));
-  await p;
-  go('morning');
-}
-
-// ---------- menus ----------
-function shopMenu(tab) {
-  tab = tab || 'ups';
-  const ups = Object.entries(B.UPGRADES).map(([id, u]) => {
-    const own = S.ups[id], lock = u.stage > S.stage;
-    return `<div class="it ${own ? 'own' : ''} ${lock ? 'lock' : ''}"><div><b>${esc(u.name)}</b><small>${esc(u.desc)}</small></div>${own ? '<i>\u2714</i>' : lock ? `<i>at the ${esc(B.STAGES[u.stage].id)}</i>` : `<button data-m="buyup" data-v="${id}" data-keep="1" ${S.money < u.cost ? 'disabled' : ''}>${money(u.cost)}</button>`}</div>`;
-  }).join('');
-  const pies = B.PIE_IDS.map(id => {
-    const p = B.PIES[id], own = S.pies.includes(id), lock = p.stage > S.stage;
-    return `<div class="it ${own ? 'own' : ''} ${lock ? 'lock' : ''}"><span class="pc" data-pie="${id}"></span><div><b>${esc(p.name)}</b><small>sells ${money(p.price)}${p.meat ? '' : p.sweet ? ', sweet' : ', no meat'}</small></div>${own ? '<i>\u2714</i>' : lock ? `<i>at the ${esc(B.STAGES[p.stage].id)}</i>` : `<button data-m="buypie" data-v="${id}" data-keep="1" ${S.money < p.buy ? 'disabled' : ''}>${money(p.buy)}</button>`}</div>`;
-  }).join('');
-  sheet(`<h2>Buy</h2><div class="pill money c">${money(S.money)}</div><div class="tabs"><button class="${tab === 'ups' ? 'on' : ''}" data-m="tab" data-v="ups" data-keep="1">Kit</button><button class="${tab === 'pies' ? 'on' : ''}" data-m="tab" data-v="pies" data-keep="1">Nan\u2019s recipes</button></div>
-    <div class="list">${tab === 'ups' ? ups : pies}</div><button class="big" data-m="close">Done</button>`).then(r => {
-    if (r.a === 'tab') return shopMenu(r.v);
-    if (r.a === 'buyup') { if (B.buyUp(S, r.v)) { sfx.coin(); diary('Bought ' + B.UPGRADES[r.v].name.toLowerCase() + '.', true); save(); if (r.v === 'van') { closeSheet(); return story('van').then(() => go('morning')); } } return shopMenu('ups'); }
-    if (r.a === 'buypie') { if (B.buyPie(S, r.v)) { sfx.coin(); diary('Nan taught you her ' + B.PIES[r.v].name.toLowerCase() + ' recipe.', true); save(); } return shopMenu('pies'); }
-    go('morning');
-  });
-  document.querySelectorAll('.sheet [data-pie]').forEach(el => el.appendChild(pieCanvas(el.dataset.pie, 34)));
-}
-function skillsMenu() {
-  sheet(`<h2>Skills</h2><p class="small">${S.sp ? `${S.sp} point${S.sp > 1 ? 's' : ''} to spend. You get one every level.` : 'You get a point every level.'}</p>
-    <div class="list">${Object.entries(B.SKILLS).map(([id, s]) => `<div class="it"><div><b>${esc(s.name)} <span class="pips">${'\u25cf'.repeat(S.skills[id])}${'\u25cb'.repeat(B.SKILL_MAX - S.skills[id])}</span></b><small>${esc(s.desc)}</small></div>${S.sp && S.skills[id] < B.SKILL_MAX ? `<button data-m="train" data-v="${id}" data-keep="1">+1</button>` : ''}</div>`).join('')}</div>
-    <p class="small">Luck now: ${Math.round(B.goodChance(S) * 100)}% of what happens while you\u2019re away is good.</p>
-    <button class="big" data-m="close">Done</button>`).then(r => { if (r.a === 'train') { B.train(S, r.v); sfx.up(); save(); return skillsMenu(); } go('morning'); });
-}
-function staffMenu() {
-  const cap = B.STAGES[S.stage].staff;
-  if (!S.hire) S.hire = B.candidates(S, rnd);
-  const tr = w => w.traits.map(t => `<span class="tr ${['clumsy', 'sticky', 'sickly', 'lazy'].includes(t) ? 'b' : 'g'}">${esc(B.TRAITS[t].name)}</span>`).join('');
-  sheet(`<h2>Staff</h2><p class="small">Room for ${cap}. Wages come out every Sunday. Staff keep selling while you\u2019re away, up to four hours.</p>
-    <div class="list">${S.staff.length ? S.staff.map(w => `<div class="it"><div><b>${esc(w.name)}</b> ${tr(w)}<small>${money(w.wage)} a week${w.sick ? ' \u00b7 off sick' : ''}</small></div><button class="ghost" data-m="fire" data-v="${w.id}" data-keep="1">Let go</button></div>`).join('') : '<p class="small">Nobody yet.</p>'}</div>
-    <h3>Looking for work</h3>
-    <div class="list">${S.hire.map(w => `<div class="it"><div><b>${esc(w.name)}</b> ${tr(w)}<small>${money(w.wage)} a week</small></div>${S.staff.length < cap ? `<button data-m="hire" data-v="${w.id}" data-keep="1">Hire</button>` : ''}</div>`).join('')}</div>
-    <p class="small">More people come looking each day. Nous finds better ones.</p>
-    <button class="big" data-m="close">Done</button>`).then(r => {
-    if (r.a === 'hire') { const w = S.hire.find(x => x.id === r.v); S.staff.push(w); S.hire = S.hire.filter(x => x !== w); diary('Took on ' + w.name + '.', true); save(); sfx.coin(); return staffMenu(); }
-    if (r.a === 'fire') { const w = S.staff.find(x => x.id === r.v); S.staff = S.staff.filter(x => x !== w); diary('Let ' + w.name + ' go.', false); save(); return staffMenu(); }
-    go('morning');
-  });
-}
-function diaryMenu() {
-  sheet(`<h2>Diary</h2><div class="diary">${S.diary.map(e => `<p class="${e.good ? 'g' : 'b'}"><i>Day ${e.d}</i> ${esc(e.t)}</p>`).join('') || '<p>Nothing yet.</p>'}</div>
-    <p class="small">All time: ${S.sold} pies, ${money(Math.round(S.total))} taken. Best day ${money(Math.round(S.best))}.</p><button class="big" data-m="close">Close</button>`).then(() => go('morning'));
-}
-function settingsMenu() {
-  sheet(`<h2>Settings</h2><button class="wide" data-m="sound">${S.sound ? '\ud83d\udd0a Sound on' : '\ud83d\udd07 Sound off'}</button><button class="wide" data-m="name">Change your name</button><button class="wide ghost" data-m="reset">Start again</button><button class="big" data-m="close">Done</button>`).then(async r => {
-    if (r.a === 'sound') { S.sound = !S.sound; save(); return settingsMenu(); }
-    if (r.a === 'name') { const q = await sheet(`<h2>Your name</h2><input class="field" maxlength="16" value="${esc(S.name)}"><button class="big" data-m="ok">Save</button>`); if (q.text.trim()) S.name = q.text.trim(); save(); return go('morning'); }
-    if (r.a === 'reset') { const q = await sheet(`<h2>Start again?</h2><p>Everything goes: the money, the shop, the skills.</p><button class="wide" data-m="no">Keep going</button><button class="wide ghost" data-m="yes">Wipe it and start again</button>`); if (q.a === 'yes') { localStorage.removeItem(KEY); S = null; return go('title'); } }
-    go('morning');
-  });
-}
-async function moveUp() {
-  if (!B.moveUp(S)) return;
-  sfx.up(); diary('Moved up: ' + B.STAGES[S.stage].name.toLowerCase() + '.', true); save();
-  closeSheet(); resize();
-  await story(S.stage === 1 ? 'stall' : 'shop');
-  go('morning');
-}
-
-// while you were away
 async function awayCheck() {
-  if (!S || S.inDay) return;
+  if (!S) return;
   const hours = (Date.now() - (S.lastSeen || Date.now())) / 3600000;
-  if (hours < 1) return;
+  if (hours < 1) { S.lastSeen = Date.now(); return; }
+  paused = true;
   const o = B.away(S, Math.min(48, hours), rnd);
   S.lastSeen = Date.now();
-  if (!o.events.length && !o.sold) { save(); return; }
-  o.events.forEach(e => diary(e.t, e.good));
-  if (o.sold) diary('Staff sold ' + o.sold + ' pies while you were out.', true);
+  o.events.forEach(e => diary(e.t, e.good)); if (o.sold) diary('Staff sold ' + o.sold + ' pies while you were out.', true);
   save();
-  const h = Math.round(hours);
-  await sheet(`<h2>While you were away</h2><p class="small">${h > 47 ? 'Two days and more' : h + ' hour' + (h === 1 ? '' : 's')}. Luck: ${Math.round(B.goodChance(S) * 100)}% good.</p>
-    ${o.sold ? `<p class="g">\ud83e\uddd1\u200d\ud83c\udf73 Your staff kept going and sold ${o.sold} pies: +${money(Math.round(o.took * 100) / 100)}</p>` : ''}
-    <div class="diary">${o.events.map(e => `<p class="${e.good ? 'g' : 'b'}">${e.good ? '\ud83c\udf40' : '\u26c8\ufe0f'} ${esc(e.t)}</p>`).join('')}</div>
-    <button class="big" data-m="ok">Right then</button>`);
-  if (view.name === 'morning') go('morning');
+  if (o.events.length || o.sold) {
+    const h = Math.round(hours);
+    await sheet(`<h2>While you were away</h2><p class="small">${h > 47 ? 'Two days and more' : h + ' hour' + (h === 1 ? '' : 's')}. Luck: ${Math.round(B.goodChance(S) * 100)}% good.</p>
+      ${o.sold ? `<p class="g">\ud83e\uddd1\u200d\ud83c\udf73 Your staff kept going and sold ${o.sold} pies: +${money(Math.round(o.take))}</p>` : S.staff.length ? '' : '<p class="small">Nobody was minding the place. Staff keep it going while you\u2019re away.</p>'}
+      <div class="diary">${o.events.map(e => `<p class="${e.good ? 'g' : 'b'}">${e.good ? '\ud83c\udf40' : '\u26c8\ufe0f'} ${esc(e.t)}</p>`).join('')}</div>
+      <button class="big" data-m="ok">Right then</button>`);
+  }
+  resume();
 }
 
-// ---------- taps ----------
+// ---------- input ----------
 ui.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
-  const a = b.dataset.a;
+  const a = b.dataset.a; sfx.tap();
   if (a === 'new') return newGame();
-  if (a === 'continue') { go(S.inDay ? 'morning' : 'morning'); return awayCheck(); }
-  if (a === 'serve') return serve(b.dataset.v);
-  sfx.tap();
-  if (a === 'bk') { const id = b.dataset.v; S.bake[id] = Math.max(0, (S.bake[id] || 0) + +b.dataset.d); save(); return go('morning'); }
-  if (a === 'fill') { fillOven(); save(); return go('morning'); }
-  if (a === 'same') { if (S.lastBake) for (const id of S.pies) S.bake[id] = S.lastBake[id] || 0; save(); return go('morning'); }
-  if (a === 'price') { S.price = +b.dataset.v; save(); return go('morning'); }
-  if (a === 'open') return openUp();
-  if (a === 'shop') return shopMenu();
+  if (a === 'continue') { playScreen(); return awayCheck(); }
   if (a === 'skills') return skillsMenu();
   if (a === 'staff') return staffMenu();
   if (a === 'diary') return diaryMenu();
   if (a === 'settings') return settingsMenu();
-  if (a === 'move') return moveUp();
-  if (a === 'pause') { paused = true; sheet(`<h2>Paused</h2><button class="big" data-m="go">Back to it</button><button class="wide ghost" data-m="shut">Shut up shop early</button>`).then(r => { paused = false; lastT = performance.now(); if (r.a === 'shut' && day) { day.t = day.P.len; day.q.forEach(c => { if (c.state !== 'leave') leave(c, true); }); } }); }
 });
-// fill the oven, split by what the weather favours, within what you can afford
-function fillOven() {
-  const P = B.params(S), cap = B.oven(S), ws = S.pies.reduce((a, id) => a + P.wants[id], 0);
-  for (const id of S.pies) S.bake[id] = Math.max(0, Math.round(cap * P.wants[id] / ws) - (S.stock[id] || 0));
-  let guard = 200;
-  while (B.planCount(S) > cap && guard--) { const id = S.pies.reduce((a, b) => (S.bake[b] || 0) > (S.bake[a] || 0) ? b : a); S.bake[id]--; }
-  while (B.planCost(S) > S.money && B.planCount(S) > 0 && guard--) { const id = S.pies.reduce((a, b) => (S.bake[b] || 0) > (S.bake[a] || 0) ? b : a); S.bake[id]--; }
-}
+// floating joystick: thumb down anywhere that isn't a button
+cv.addEventListener('pointerdown', e => { if (view.name !== 'play' || paused) return; joy = { x: e.clientX, y: e.clientY, kx: e.clientX, ky: e.clientY, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
+cv.addEventListener('pointermove', e => {
+  if (!joy || e.pointerId !== joy.id) return;
+  let dx = e.clientX - joy.x, dy = e.clientY - joy.y; const d = Math.hypot(dx, dy), m = 46;
+  if (d > m) { joy.x += dx - dx / d * m; joy.y += dy - dy / d * m; dx = e.clientX - joy.x; dy = e.clientY - joy.y; }
+  joy.kx = e.clientX; joy.ky = e.clientY;
+  const dd = Math.max(1, Math.hypot(dx, dy)), kk = Math.min(1, dd / m); mv = dd > 5 ? [dx / dd * kk, dy / dd * kk] : [0, 0];
+});
+const up = e => { if (joy && (!e || e.pointerId === joy.id)) { joy = null; mv = [0, 0]; } };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+// keyboard, for testing on a computer
+const keys = {};
+addEventListener('keydown', e => { keys[e.key] = 1; }); addEventListener('keyup', e => { keys[e.key] = 0; });
 
-// ---------- start ----------
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (view.name === 'day') paused = true; save(); }
-  else { lastT = performance.now(); if (view.name === 'day' && paused && !document.querySelector('.sheet-wrap')) { paused = false; } if (view.name === 'morning') awayCheck(); }
-});
-addEventListener('resize', () => { resize(); if (view.name === 'morning') go('morning'); });
-load();
-// a day that was cut off (the page closed mid-day) ends with what it had
-if (S && S.inDay) { const o = B.endDay(S, rnd); lastOut = o; save(); }
-resize();
-go('title');
-requestAnimationFrame(frame);
+// ---------- the loop ----------
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  const t = now / 1000;
+  if (S && view.name === 'play') {
+    if (!paused) {
+      const ev = [];
+      let m = mv; if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) m = [(keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)];
+      B.step(S, dt, ev, true);
+      B.player(S, dt, (m[0] || m[1]) ? m : null, ev);
+      handle(ev);
+      crossT -= dt; brokeT -= dt; fullT -= dt; lockT -= dt; if (nanT > 0) { nanT -= dt; if (nanT <= 0) nanTip(); }
+      nanTip();
+      saveT += dt; if (saveT > 5) { saveT = 0; save(); }
+    }
+    render(paused ? 0 : dt, t); hud();
+  } else drawTitleBg(dt, t);
+  requestAnimationFrame(frame);
+}
+function drawTitleBg(dt, t) {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const grd = g.createLinearGradient(0, 0, 0, ch); grd.addColorStop(0, '#3b2a4a'); grd.addColorStop(1, '#c9763a'); g.fillStyle = grd; g.fillRect(0, 0, cw, ch);
+  for (let i = 0; i < 14; i++) { const x = (i * 97 + t * 20) % (cw + 80) - 40, y = (i * 173) % ch; item(B.PIE_IDS[i % 5], x, y, 2.4); }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else { lastT = performance.now(); if (view.name === 'play' && !paused) awayCheck(); } });
+addEventListener('resize', resize);
+load(); resize(); titleScreen(); requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__bar = { get S() { return S; }, get day() { return day; }, get view() { return view; }, go, serve, endOfDay, awayCheck, save, B };
+window.__bar = { get S() { return S; }, set S(v) { S = v; }, B, save, playScreen, awayCheck, get view() { return view; }, setMove: v => { mv = v; } };
 })();

@@ -123,3 +123,26 @@ p.bad { color: #a02a1a; font-weight: 600; }
 .toast.out { opacity: 0; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes up { from { transform: translateY(40px); } }
+
+/* walk-about HUD */
+.hud { position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 6px) 8px 0; pointer-events: none; display: flex; flex-direction: column; gap: 5px; }
+.hud .row1, .hud .row2 { display: flex; gap: 5px; align-items: center; }
+.hud .pill { font-size: 13px; padding: 4px 9px; }
+.hud .pill.money { font-size: 17px; }
+.pill.gold { background: rgba(60,40,10,.85); color: #ffd84d; }
+.h-place { align-self: stretch; background: rgba(30,24,36,.82); color: #fff; border-radius: 12px; padding: 4px 10px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.h-place b { font-size: 12px; margin-right: 6px; }
+.hud .h-lv { flex: 1; min-width: 0; overflow: hidden; }
+.hud .h-day { text-align: left; }
+.h-place span { font-size: 11px; color: #ffe08a; }
+.h-place span.bad { color: #ff9a8a; font-weight: 700; }
+.h-day { flex: 1; text-align: center; font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; }
+.h-lv .bar { width: 34px; }
+.nan { position: absolute; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 66px); display: flex; gap: 8px; align-items: center; background: rgba(251,245,232,.95); border-radius: 14px; padding: 6px 10px 6px 6px; box-shadow: 0 4px 14px rgba(0,0,0,.3); pointer-events: none; }
+.nan .por canvas { width: 46px !important; height: 46px !important; display: block; }
+.nan p { margin: 0; font-size: 14px; line-height: 1.3; }
+.bar-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 8px; padding: 6px 8px calc(env(safe-area-inset-bottom) + 8px); }
+.bar-bottom button { position: relative; background: rgba(251,245,232,.92); border-radius: 14px; padding: 5px 12px; font-size: 18px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 2px 0 rgba(0,0,0,.25); min-width: 64px; }
+.bar-bottom button span { font-size: 11px; font-weight: 600; }
+.sheet-wrap.storyw { background: rgba(20,12,24,.25); }
+.nan[hidden] { display: none; }
