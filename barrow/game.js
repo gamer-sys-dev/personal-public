@@ -406,6 +406,7 @@ const fx = { floats: [], flies: [], drops: [] };
 function float(t, x, y, col, size) { fx.floats.push({ t, x, y, col, a: 0, size: size || 13 }); }
 let mv = [0, 0], joy = null, paused = false, lastT = performance.now(), saveT = 0, wkPending = null;
 function render(dt, t) {
+  if (S.where === 'hall' && S.town && S.town.hall) return renderHall(dt, t);
   if (S.where === 'street' && S.street) return renderStreet(dt, t);
   // camera: follow the lad, keep inside the open part of town
   const vw = cw / k, vh = ch / k, P = S.pos;
@@ -523,6 +524,7 @@ function drawStreetGround(t) {
   label('THE HIGH STREET', 210, B.BAND[1] + 14, '#ffe08a', 11);
   // the van home
   van(B.VAN_AT[0], B.VAN_AT[1]); label('Drive back to Cobbler\u2019s Lane', B.VAN_AT[0], B.VAN_AT[1] + 26, '#fff', 8);
+  drawMayorSquare(t);
 }
 function van(x, y) {
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 10, 34, 8, 0, 0, 7); g.fill();
@@ -565,8 +567,8 @@ function drawUnit(u, t) {
   if (U.owner === 'empty' && U.bid) { const a = 0.6 + 0.4 * Math.sin(t * 5); g.globalAlpha = a; label('CRUSTCO BID: ' + U.bid + ' DAY' + (U.bid > 1 ? 'S' : ''), sx, u.y - 26, '#ffd84d', 9); g.globalAlpha = 1; }
   if (U.owner === 'empty' && U.held) label('Held by Mr Okafor', sx, u.y - 26, '#cfe', 8);
 }
-function drawPadAt(p, lock, paid, t) {
-  const [x, y] = p.at, left = p.cost - paid, can = !lock && S.bank >= left, big = p.kind === 'buy' || p.kind === 'stand';
+function drawPadAt(p, lock, paid, t, purse) {
+  const [x, y] = p.at, left = p.cost - paid, can = !lock && (purse == null ? S.bank : purse) >= left, big = p.kind === 'buy' || p.kind === 'stand';
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 4, 26, 11, 0, 0, 7); g.fill();
   g.fillStyle = lock ? '#5a5a60' : can ? (big ? '#2e9a5a' : '#2e7d5a') : '#46524a'; g.beginPath(); g.ellipse(x, y, 25, 11, 0, 0, 7); g.fill();
   if (can) { g.strokeStyle = `rgba(140,255,170,${0.5 + 0.4 * Math.sin(t * 5)})`; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, y, 28, 13, 0, 0, 7); g.stroke(); }
@@ -659,17 +661,21 @@ async function jobCentre() {
 }
 async function drive(to) {
   paused = true; closeSheet();
-  if (to === 'street') { S.where = 'street'; S.street.pos = [B.VAN_AT[0], B.VAN_AT[1] - 60]; }
+  const from = S.where;
+  if (to === 'hall') { S.where = 'hall'; S.town.hall.pos = [B.HALL_EXIT[0], B.HALL_EXIT[1] - 60]; }
+  else if (to === 'street' && from === 'hall') { S.where = 'street'; S.street.pos = [B.HALL_DOOR[0] + 34, B.HALL_DOOR[1] - 5]; }
+  else if (to === 'street') { S.where = 'street'; S.street.pos = [B.VAN_AT[0], B.VAN_AT[1] - 60]; }
   else { S.where = 'town'; S.pos = [B.VAN_HOME[0], B.VAN_HOME[1] + 60]; }
-  cam[0] = to === 'street' ? S.street.pos[0] : S.pos[0]; cam[1] = to === 'street' ? S.street.pos[1] : S.pos[1];
-  playScreen(); toast(to === 'street' ? 'The High Street' : 'Back on Cobbler\u2019s Lane');
+  const P = to === 'hall' ? S.town.hall.pos : to === 'street' ? S.street.pos : S.pos; cam[0] = P[0]; cam[1] = P[1];
+  playScreen(); toast(to === 'hall' ? 'The Market Hall' : to === 'street' ? (from === 'hall' ? 'The Town Hall square' : 'The High Street') : 'Back on Cobbler\u2019s Lane');
+  if (to === 'hall') await enterHall();
   if (to === 'street' && !S.story.street) await story('street');
   save(); resume();
 }
 // story beats on the street, one at a time, when nothing else is open
 let beatT = 0, beating = false;
 async function beats(dt) {
-  if (beating || !S.street || S.where !== 'street' || document.querySelector('.sheet-wrap')) return;
+  if (beating || !S.street || S.where === 'town' || document.querySelector('.sheet-wrap')) return;
   beatT += dt; if (beatT < 1.5) return; beatT = 0;
   const n = B.mine(S).length, T = S.street, st = S.story;
   let key = null;
@@ -680,8 +686,185 @@ async function beats(dt) {
   else if (!st.scandal && (n >= 4 && B.chain(S) >= 50 || st.asked && n >= 3 && B.chain(S) >= 45)) key = 'scandal';
   else if (T.camp && T.camp.day >= 2 && !T.camp.hustings) { T.camp.hustings = 1; key = 'hustings'; }
   else if (T.camp && T.camp.day >= 4 && !T.camp.dirty) { T.camp.dirty = 1; key = 'dirty'; }
+  else if (S.town && T.mayor && !st.office && S.town.pending) key = 'office';
+  else if (S.town && T.mayor && !st.holt2 && S.town.weeks >= 2 && S.town.decided.market) key = 'holt2';
+  else if (S.town && T.mayor && st.holt2 && !st.pryce2 && S.town.weeks >= 4) key = 'pryce2';
+  else if (S.town && S.town.region && !S.crustSold && B.ahead(S) >= 4 && !st.board) key = 'board';
   if (!key) return;
   beating = true; paused = true; await story(key); beating = false; resume();
+}
+
+// ---------- the mayor: the Market Hall, the office, the region ----------
+const NANP = { skin: '#f3d0b5', hair: '#e2e2e2', coat: '#8f4f7f', hat: null, h: 0.95 };
+let hallPpl = [];
+function hallCam(dt) {
+  const vw = cw / k, vh = ch / k, P = S.town.hall.pos;
+  cam[0] += (P[0] - cam[0]) * Math.min(1, dt * 5); cam[1] += (P[1] - 40 - cam[1]) * Math.min(1, dt * 5);
+  const cx = vw >= B.HW ? B.HW / 2 : Math.max(vw / 2, Math.min(B.HW - vw / 2, cam[0]));
+  const cy = Math.max(vh / 2 - 60, Math.min(B.HH - vh / 2 + 110, cam[1]));
+  return [cw / 2 - cx * k, ch / 2 - cy * k];
+}
+function drawHallGround(t) {
+  const H = S.town.hall;
+  g.fillStyle = '#5a3a2a'; g.fillRect(0, 0, B.HW, B.HH);
+  g.fillStyle = '#8a5a3a'; for (let y = 0; y < 100; y += 12) for (let x = (y / 12 % 2) * 14; x < B.HW; x += 28) g.fillRect(x, y, 26, 10);
+  g.fillStyle = '#efe6d2'; g.font = 'bold 18px Georgia,serif'; g.textAlign = 'center'; g.fillText('KETTLEWICK MARKET HALL', 210, 62);
+  g.font = 'italic 10px Georgia,serif'; g.fillText('Est. 1887', 210, 80);
+  // the floor
+  if (H.built.floor) { for (let y = 100; y < B.HH - 30; y += 22) { g.fillStyle = (y / 22) % 2 ? '#c9a77a' : '#c19e70'; g.fillRect(14, y, B.HW - 28, 22); } }
+  else { g.fillStyle = '#9a958a'; g.fillRect(14, 100, B.HW - 28, B.HH - 130); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1.5; for (const [a, b, c, d] of [[60, 300, 120, 340], [300, 500, 260, 560], [150, 700, 220, 690], [330, 200, 370, 260]]) { g.beginPath(); g.moveTo(a, b); g.lineTo((a + c) / 2 + 8, (b + d) / 2); g.lineTo(c, d); g.stroke(); } }
+  // the roof: leaks until it's mended
+  if (!H.built.roof) {
+    g.fillStyle = 'rgba(90,130,170,.45)'; for (const [x, y, r] of [[120, 330, 30], [300, 610, 38], [200, 480, 22], [90, 760, 26], [330, 280, 20]]) { g.beginPath(); g.ellipse(x, y, r, r * 0.45, 0, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(160,200,240,.8)'; for (let i = 0; i < 14; i++) { const x = (i * 97) % 380 + 20, y = 110 + ((t * 260 + i * 131) % (B.HH - 160)); g.fillRect(x, y, 2, 8); }
+    label('Nobody will trade here till the roof\u2019s mended', 210, 140, '#ffe08a', 10);
+  }
+  if (H.built.hlights) for (const [x, y] of [[110, 120], [310, 120], [110, 520], [310, 520]]) { const gr = g.createRadialGradient(x, y, 4, x, y, 160); gr.addColorStop(0, 'rgba(255,220,140,.28)'); gr.addColorStop(1, 'rgba(255,220,140,0)'); g.fillStyle = gr; g.fillRect(x - 160, y - 160, 320, 320); }
+  if (H.built.tables) for (const y of [320, 480, 640]) { g.fillStyle = '#7a5232'; rr(170, y - 12, 80, 24, 4); g.fill(); g.fillStyle = '#5a3a22'; g.fillRect(166, y - 22, 88, 6); g.fillRect(166, y + 16, 88, 6); }
+  if (H.fest === S.day) { for (let x = 20; x < B.HW; x += 24) { g.fillStyle = ['#c0392b', '#e3c13a', '#2e86c1', '#27ae60'][(x / 24 | 0) % 4]; g.beginPath(); g.moveTo(x, 100); g.lineTo(x + 12, 100); g.lineTo(x + 6, 112); g.closePath(); g.fill(); } label('FOOD FESTIVAL TODAY', 210, 96, '#ffd84d', 12); }
+  // the pitches
+  B.PITCHES.forEach(([x, y], i) => {
+    const p = H.pitches[i];
+    if (p) {
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x - 46, y - 4, 96, 34);
+      g.fillStyle = '#8a6a4a'; g.fillRect(x - 46, y - 8, 92, 30);
+      for (let j = 0; j < 6; j++) { g.fillStyle = j % 2 ? '#f2ead8' : p.col; g.fillRect(x - 48 + j * 16, y - 34, 16, 18); }
+      label(p.name, x, y + 34, '#fff', 8); label(p.kind, x, y + 44, '#ffe08a', 7);
+      person(x + (x < 210 ? -24 : 24), y - 14, lookOf(p.name.length * 7919 + i), x < 210 ? 1 : -1, false, t);
+    } else {
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeRect(x - 46, y - 30, 92, 54); g.setLineDash([]);
+      if (H.built.roof && B.isMayor(S)) { g.fillStyle = `rgba(140,255,170,${0.15 + 0.1 * Math.sin(t * 4)})`; g.fillRect(x - 46, y - 30, 92, 54); label('Pitch to let', x, y - 6, '#fff', 9); label('Stand here', x, y + 8, '#ffe08a', 8); }
+    }
+  });
+  // Nan's old pitch
+  const [nx, ny] = B.NAN_PITCH;
+  if (H.nan) {
+    g.fillStyle = '#7a5232'; rr(nx - 40, ny - 10, 80, 26, 4); g.fill(); for (let j = 0; j < 5; j++) { g.fillStyle = j % 2 ? '#f2ead8' : '#2e6b4a'; g.fillRect(nx - 40 + j * 16, ny - 34, 16, 18); }
+    person(nx, ny - 16, NANP, 1, false, t); label('NAN\u2019S PIES', nx, ny + 26, '#ffd84d', 9);
+    if (H.pile > 0) { item('note', nx + 30, ny + 34, 0.7); label(money(Math.round(H.pile)), nx + 30, ny + 48, '#9fe3b0', 9); }
+  } else if (H.built.roof) label('Your grandad\u2019s old pitch', nx, ny, '#ffe08a', 9);
+  // the door out
+  g.fillStyle = '#2a1a10'; rr(180, B.HH - 30, 60, 30, 6); g.fill(); label('Out to the square', 210, B.HH - 40, '#fff', 8);
+}
+function renderHall(dt, t) {
+  const [ox, oy] = hallCam(dt); view.ox = ox; view.oy = oy; const H = S.town.hall;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#2b2a33'; g.fillRect(0, 0, cw, ch);
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
+  drawHallGround(t);
+  for (const p of B.HPADS) if (B.hPadShown(S, p)) drawPadAt(p, B.hPadLock(S, p), H.paid[p.id] || 0, t, p.town ? S.town.budget : S.bank);
+  drawDwell();
+  const want = H.built.roof ? 4 + B.hallLet(S) * 2 + (H.fest === S.day ? 12 : 0) : 0;
+  while (hallPpl.length < want) hallPpl.push({ x: 140 + rnd() * 140, y: 120 + rnd() * 760, v: (rnd() < 0.5 ? -1 : 1) * (20 + rnd() * 16), look: Math.floor(rnd() * 1e6) });
+  if (hallPpl.length > want) hallPpl.length = want;
+  const ppl = hallPpl.map(w => { w.y += w.v * dt; if (w.y < 120 || w.y > 900) w.v = -w.v; return [w.y, () => person(w.x, w.y, lookOf(w.look), w.v < 0 ? -1 : 1, true, t)]; });
+  ppl.push([H.pos[1], () => person(H.pos[0], H.pos[1], LAD, S.face, !!(mv[0] || mv[1]), t)]);
+  ppl.sort((a, b) => a[0] - b[0]).forEach(p => p[1]());
+  for (const f of fx.flies) { f.t += dt * 2.2; const q = Math.min(1, f.t); item(f.k || 'coin', f.x0 + (f.x1 - f.x0) * q, f.y0 + (f.y1 - f.y0) * q - Math.sin(q * Math.PI) * 30, 0.8); }
+  fx.flies = fx.flies.filter(f => f.t < 1);
+  for (const f of fx.floats) { f.a += dt; g.globalAlpha = Math.max(0, 1 - f.a / 1.3); label(f.t, f.x, f.y - f.a * 26, f.col, f.size); g.globalAlpha = 1; }
+  fx.floats = fx.floats.filter(f => f.a < 1.3);
+  // the arrow: the roof first, then Nan's pitch
+  const nxt = B.HPADS.find(p => B.hPadShown(S, p) && !B.hPadLock(S, p) && (p.town ? S.town.budget : S.bank) >= p.cost - (H.paid[p.id] || 0));
+  if (nxt) { const [x, y] = nxt.at, b = Math.abs(Math.sin(t * 4)) * 8; g.fillStyle = '#ffd34a'; g.strokeStyle = '#7a4a10'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 30 - b); g.lineTo(x - 9, y - 46 - b); g.lineTo(x - 4, y - 46 - b); g.lineTo(x - 4, y - 58 - b); g.lineTo(x + 4, y - 58 - b); g.lineTo(x + 4, y - 46 - b); g.lineTo(x + 9, y - 46 - b); g.closePath(); g.fill(); g.stroke(); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (B.hour(S) > 16.5) { g.fillStyle = `rgba(40,30,80,${(B.hour(S) - 16.5) / 1.5 * 0.18})`; g.fillRect(0, 0, cw, ch); }
+  drawJoy();
+}
+// bits of the square once you're mayor
+function drawMayorSquare(t) {
+  const T = S.town;
+  if (T && T.hall) {
+    g.fillStyle = '#8a4a32'; g.fillRect(0, 300, 58, 96); g.fillStyle = '#6a3622'; for (let y = 304; y < 396; y += 10) g.fillRect(0, y, 58, 2);
+    g.fillStyle = '#2a1a10'; g.beginPath(); g.moveTo(10, 396); g.lineTo(10, 360); g.arc(29, 360, 19, Math.PI, 0); g.lineTo(48, 396); g.closePath(); g.fill();
+    label('MARKET', 29, 284, '#ffe08a', 8); label('HALL', 29, 294, '#ffe08a', 8);
+  }
+  if (B.isMayor(S)) {
+    const [x, y] = B.OFFICE, due = T && T.pending;
+    g.fillStyle = due ? `rgba(255,211,74,${0.5 + 0.3 * Math.sin(t * 5)})` : 'rgba(255,255,255,.25)'; g.beginPath(); g.ellipse(x, y, 22, 9, 0, 0, 7); g.fill();
+    label(due ? 'Mayor\u2019s office: a decision waits' : 'Mayor\u2019s office', x, y + 16, due ? '#ffd84d' : '#fff', 8);
+  }
+  if (T && T.region) { const [x, y] = B.OFFICE_PAD.at; g.fillStyle = '#3a5a7a'; rr(x - 30, y - 18, 60, 30, 4); g.fill(); g.fillStyle = '#bfe0f0'; g.fillRect(x - 24, y - 12, 14, 10); g.fillRect(x + 10, y - 12, 14, 10); label('Regional office', x, y + 20, '#fff', 8); }
+  if (T && T.flags.statue) { g.fillStyle = '#8a6a3a'; g.fillRect(372, 392, 20, 8); g.fillStyle = '#b08a4a'; g.beginPath(); g.arc(382, 372, 6, 0, 7); g.fill(); g.fillRect(377, 378, 10, 14); }
+}
+async function enterHall() {
+  if (!S.story.hall) await story('hall');
+}
+// the office: this week's decision, the budget, what you've done
+async function officeSheet() {
+  paused = true; const T = S.town;
+  if (T.pending && B.CDEC[T.pending]) {
+    const c = B.CDEC[T.pending];
+    const r = await sheet(`<h2>${esc(c.t)}</h2><p class="small">Town budget ${money(Math.round(T.budget))} \u00b7 approval ${Math.round(T.approval)}%</p><p>${esc(c.q)}</p>
+      ${c.opts.map((o, i) => `<button class="wide" data-m="o" data-v="${i}">${esc(o.t)}</button>`).join('')}`);
+    const o = B.decide(S, c.id, +r.v || 0); T.pending = null; diary('Decided: ' + c.t.toLowerCase() + '. ' + o.t + '.', true);
+    if (o.say) await storyLines([o.say]);
+    if (c.id === 'market' && T.hall) { nanSay('The market hall door\u2019s on the left of the square. Mend the roof with the council\u2019s money.', 8); }
+    save(); resume(); return;
+  }
+  const left = Math.max(0, B.TERM - (T.weeks % B.TERM));
+  await sheet(`<h2>The mayor\u2019s office</h2><table class="sums"><tr><td>Town budget</td><td>${money(Math.round(T.budget))}</td></tr><tr><td>Approval</td><td>${Math.round(T.approval)}%</td></tr><tr><td>Next election</td><td>${left} week${left === 1 ? '' : 's'}</td></tr><tr><td>Terms won</td><td>${T.terms}</td></tr></table>
+    <p class="small">The budget comes from business rates and market hall rents, less ${money(B.UPKEEP)} a week to run the town. It pays for the hall and the town\u2019s choices, never your bills. Over 50% approval on election week keeps you in.</p>
+    ${T.hist.length ? `<h3>What you\u2019ve decided</h3><div class="list">${T.hist.slice(0, 8).map(h => `<div class="it"><div><small>${esc(B.dayName(h.d))} \u00b7 ${esc(h.t)}</small></div></div>`).join('')}</div>` : ''}
+    <button class="big" data-m="ok">Back to it</button>`);
+  resume();
+}
+async function pitchSheet(i) {
+  paused = true;
+  const offers = B.traderOffers(S, rnd);
+  const r = await sheet(`<h2>A pitch to let</h2><p class="small">Traders who\u2019d like it. Their rent goes to the town budget every week, and a full hall makes Kettlewick busier.</p>
+    <div class="list">${offers.map((o, j) => `<div class="it"><div><b>${esc(o.name)}</b> <small>${esc(o.kind)} \u00b7 ${money(o.rent)} a week</small><small>${esc(B.QUIRKS[o.quirk])}</small></div><button data-m="let" data-v="${j}">Let it</button></div>`).join('')}</div>
+    <button class="wide" data-m="no">Not yet</button>`);
+  if (r.a === 'let') { const o = offers[+r.v]; B.letPitch(S, i, o); diary(o.name + ' took a pitch in the market hall.', true); toast(o.name + ' moves in on Monday. Well, now.'); sfx.up();
+    if (B.hallLet(S) === B.PITCHES.length && !S.story.hallfull) { await story('hallfull'); } }
+  save(); resume();
+}
+// the region: six towns, Crustco in all of them
+function regionMap() {
+  const R = S.town.region;
+  const dots = B.TOWNS.map(t => { const b = R.towns[t.id], you = b.lv ? b.you : 0, col = !b.lv ? '#9a9a9a' : b.you > b.crust ? '#2e7d5a' : '#c9a227';
+    return `<line x1="${B.HOME.x}" y1="${B.HOME.y}" x2="${t.x}" y2="${t.y}" stroke="#c8bca4" stroke-width="3"/><circle cx="${t.x}" cy="${t.y}" r="${10 + t.size * 8}" fill="${col}" stroke="#fff" stroke-width="2"/><text x="${t.x}" y="${t.y + 26 + t.size * 6}" text-anchor="middle" font-size="12" font-weight="700" fill="#3a2a1a">${esc(t.name)}</text>${b.lv ? `<text x="${t.x}" y="${t.y + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${Math.round(you)}%</text>` : ''}`; }).join('');
+  return `<svg viewBox="0 0 360 380" width="100%" style="max-height:260px;background:#e6ecd8;border-radius:12px">${dots}<circle cx="${B.HOME.x}" cy="${B.HOME.y}" r="16" fill="#8f4f7f" stroke="#fff" stroke-width="2"/><text x="${B.HOME.x}" y="${B.HOME.y + 32}" text-anchor="middle" font-size="12" font-weight="700" fill="#3a2a1a">Kettlewick</text></svg>`;
+}
+async function regionSheet() {
+  paused = true; const R = S.town.region;
+  for (;;) {
+    const ahead = B.ahead(S), canBuy = ahead >= 4 && !S.crustSold;
+    const rows = B.TOWNS.map(t => { const b = R.towns[t.id];
+      const act = !b.lv ? `<button data-m="open" data-v="${t.id}" data-keep="1">${money(B.branchCost(t, 0))}</button>` : !b.mgr ? `<button data-m="mgr" data-v="${t.id}" data-keep="1">Manager</button>` : `<button data-m="town" data-v="${t.id}" data-keep="1">Manage</button>`;
+      return `<div class="it"><div><b>${esc(t.name)}</b> <small>${b.lv ? esc(['', 'Branch', 'Bigger shop', 'Flagship'][b.lv]) : 'No branch yet'}${b.mgr ? ' \u00b7 ' + esc(b.mgr.name) : b.lv ? ' \u00b7 <b class="bad">needs a manager</b>' : ''}</small><small>You ${Math.round(b.you)}% \u00b7 Crustco ${Math.round(b.crust)}%${b.take ? ' \u00b7 ' + money(b.take) + ' last week' : ''}</small></div>${act}</div>`; }).join('');
+    const r = await sheet(`<h2>The region</h2>${regionMap()}<p class="small">Open a branch, put a manager in, and win the town off Crustco. Green is yours. Ahead in ${ahead} of 6.${S.crustSold ? ' Crustco is yours.' : ' Lead in four and Crustco\u2019s board will talk.'}</p>
+      <div class="list">${rows}</div>${canBuy ? `<button class="wide" data-m="buy" data-keep="1">Buy Crustco: ${money(B.CRUSTCO_PRICE)}</button>` : ''}<button class="big" data-m="close">Done</button>`);
+    if (r.a === 'open') { const t = B.TOWN[r.v], c = B.branchCost(t, 0); if (S.bank < c) { toast('You need ' + money(c) + ' in the bank.'); continue; } S.bank -= c; R.towns[t.id].lv = 1; diary('Opened a branch in ' + t.name + '.', true); sfx.up(); if (!S.story.branch1) { S.story.ctx = t.name; closeSheet(); await story('branch1'); } await branchMgr(t); continue; }
+    if (r.a === 'mgr') { await branchMgr(B.TOWN[r.v]); continue; }
+    if (r.a === 'town') { await townSheet(B.TOWN[r.v]); continue; }
+    if (r.a === 'buy') { if (S.bank < B.CRUSTCO_PRICE) { toast('You need ' + money(B.CRUSTCO_PRICE) + ' in the bank.'); continue; } closeSheet(); B.buyCrustco(S); diary('Bought Crustco.', true); await story('bought'); save(); break; }
+    break;
+  }
+  save(); resume();
+}
+async function branchMgr(t) {
+  const b = S.town.region.towns[t.id], ready = mgrReady(), c = B.mgrCandidates(S, rnd), hireCost = B.SPAD.jobs.cost;
+  const wage = w => Math.round(w.base * B.REGION_GRADE * 1.5);
+  const r = await sheet(`<h2>Who runs ${esc(t.name)}?</h2>
+    ${ready.length ? `<h3>From Kettlewick</h3><div class="list">${ready.map(w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small>${w.mgr ? esc(B.MGR[w.mgr].name) + ' \u00b7 ' : ''}${money(wage(w))} a week</small></div><button data-m="send" data-v="${w.id}" data-keep="1">Send</button></div>`).join('')}</div>` : ''}
+    <h3>New, through an agency (${money(hireCost)})</h3><div class="list">${c.map(w => `<div class="it"><div><b>${esc(w.name)}</b> <span class="tr m">${esc(B.MGR[w.mgr].name)}</span> ${traitChips(w)}<small>${esc(B.MGR[w.mgr].desc)} \u00b7 ${money(wage(w))} a week</small></div><button data-m="h" data-v="${w.id}" data-keep="1">Hire</button></div>`).join('')}</div>
+    <button class="wide" data-m="later" data-keep="1">Later</button>`);
+  if (r.a === 'send') { const w = S.staff.find(x => x.id === r.v); if (w) { if (!w.mgr) w.mgr = 'sharp'; S.staff = S.staff.filter(x => x !== w); b.mgr = w; diary(w.name + ' now runs the ' + t.name + ' branch.', true); } }
+  else if (r.a === 'h') { if (S.bank < hireCost) { toast('You need ' + money(hireCost) + '.'); return; } S.bank -= hireCost; const w = c.find(x => x.id === r.v); b.mgr = w; diary('Hired ' + w.name + ' to run ' + t.name + '.', true); }
+  save();
+}
+async function townSheet(t) {
+  const b = S.town.region.towns[t.id], up = b.lv < 3 ? B.branchCost(t, b.lv) : 0;
+  const r = await sheet(`<h2>${esc(t.name)}</h2><p class="small">${esc(b.mgr.name)} runs it, ${esc(B.MGR[b.mgr.mgr].name)}. Rent ${money(B.branchRent(t, b.lv))} a week. Wages ${money(Math.round(b.mgr.base * B.REGION_GRADE * 1.5))}.</p>
+    <table class="sums"><tr><td>Your share</td><td>${Math.round(b.you)}%</td></tr><tr><td>Crustco</td><td>${Math.round(b.crust)}%</td></tr><tr><td>Where you\u2019re heading</td><td>${Math.round(B.shareTarget(S, t, b))}%</td></tr></table>
+    ${up ? `<button class="wide" data-m="up" data-keep="1">${esc(B.BRANCH[b.lv])}: ${money(up)}</button>` : ''}
+    <button class="wide" data-m="push" data-keep="1">A marketing push: ${money(B.PUSH_COST)} (fades over a few weeks)</button>
+    <button class="wide ghost" data-m="swap" data-keep="1">Change the manager</button>
+    <button class="big" data-m="back" data-keep="1">Back</button>`);
+  if (r.a === 'up') { if (S.bank < up) return toast('You need ' + money(up) + '.'); S.bank -= up; b.lv++; diary(t.name + ': ' + B.BRANCH[b.lv - 1].toLowerCase() + '.', true); sfx.up(); }
+  if (r.a === 'push') { if (S.bank < B.PUSH_COST) return toast('You need ' + money(B.PUSH_COST) + '.'); S.bank -= B.PUSH_COST; b.push += 10; diary('A marketing push in ' + t.name + '.', true); sfx.up(); }
+  if (r.a === 'swap') { b.mgr = null; await branchMgr(t); }
+  save();
 }
 
 // ---------- HUD ----------
@@ -693,9 +876,9 @@ function hud() {
   const set = (sel, html) => { const el = ui.querySelector(sel); if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } };
   set('.h-bank', money(S.bank));
   set('.h-carry', `\ud83e\udd67 ${S.stack.length}/${B.carry(S)}`);
-  set('.h-place', `<b>${esc(S.where === 'street' ? 'The High Street' : st.name)}</b><span class="${cover}">${S.grace && !bill ? 'First week free' : `${S.grace ? 'Wages' : esc(st.billName) + (S.staff.length ? ' + wages' : '')}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''} \u00b7 tin ${money(S.pot)}`}${S.strikes ? ' \u00b7 1 missed' : ''}</span>`);
-  set('.h-lv', `<b>Lv ${S.level}</b> ${esc(S.street && S.street.mayor ? 'Mayor' : S.street && B.mine(S).length ? 'High street trader' : st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
-  set('.h-chain', S.street && S.street.camp ? `\ud83d\uddf3\ufe0f Polls ${B.poll(S)}% \u00b7 day ${S.street.camp.day + 1} of ${B.CAMP_DAYS}` : S.street && S.street.mayor ? '\ud83c\udfc5 Mayor of Kettlewick' : `\ud83c\udfc5 Mayor\u2019s chain ${B.chain(S)}%`);
+  set('.h-place', `<b>${esc(S.where === 'hall' ? 'The Market Hall' : S.where === 'street' ? 'The High Street' : st.name)}</b><span class="${cover}">${S.grace && !bill ? 'First week free' : `${S.grace ? 'Wages' : esc(st.billName) + (S.staff.length ? ' + wages' : '')}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''} \u00b7 tin ${money(S.pot)}`}${S.strikes ? ' \u00b7 1 missed' : ''}</span>`);
+  set('.h-lv', `<b>Lv ${S.level}</b> ${esc(S.crustSold ? 'Owner of Crustco' : S.street && S.street.mayor ? 'Mayor' : S.street && B.mine(S).length ? 'High street trader' : st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
+  set('.h-chain', S.street && S.street.camp ? `\ud83d\uddf3\ufe0f Polls ${B.poll(S)}% \u00b7 day ${S.street.camp.day + 1} of ${B.CAMP_DAYS}` : S.street && S.street.mayor ? (S.town ? `\ud83c\udfc5 Approval ${Math.round(S.town.approval)}% \u00b7 town ${money(Math.round(S.town.budget))}` : '\ud83c\udfc5 Mayor of Kettlewick') : `\ud83c\udfc5 Mayor\u2019s chain ${B.chain(S)}%`);
   set('.h-day', `${B.dayName(S.day).slice(0, 3)} ${(hh > 12 ? hh - 12 : hh)}:${String(mm).padStart(2, '0')}${hh >= 12 ? 'pm' : 'am'} \u00b7 ${esc(B.WEATHER[S.forecast].name)} \u00b7 \u2764\ufe0f ${Math.round(S.rep)}`);
   const sk = ui.querySelector('[data-a=skills] .dot'); if (sk) sk.hidden = !S.sp;
 }
@@ -744,12 +927,12 @@ function handle(ev) {
     else if (e.t === 'up' || e.t === 'down') { tone(e.t === 'up' ? 700 : 600, 0.04, 'triangle', 0.05); if (++upN % 2 === 0) buzz(4); }
     else if (e.t === 'pay') { fx.flies.push({ k: 'coin', x0: ME()[0], y0: ME()[1] - 30, x1: e.x, y1: e.y, t: 0 }); if (++upN % 2 === 0) { tone(900, 0.03, 'square', 0.03); buzz(3); } }
     else if (e.t === 'built') built(e);
-    else if (e.t === 'cross') { float('Tut!', e.x, e.y - 60, '#ffb0a0'); sfx.no(); if (crossT <= 0) { nanSay(pick(['They gave up waiting. Keep that shelf full, love.', 'Lost one. They\u2019ll be off to Crustco now.', 'Empty shelf, empty pockets. Your grandad used to say that.']), 4); crossT = 25; } }
+    else if (e.t === 'cross') { float('Tut!', e.x, e.y - 60, '#ffb0a0'); if (S.where === 'town') sfx.no(); if (crossT <= 0 && S.where === 'town') { nanSay(pick(['They gave up waiting. Keep that shelf full, love.', 'Lost one. They\u2019ll be off to Crustco now.', 'Empty shelf, empty pockets. Your grandad used to say that.']), 4); crossT = 25; } }
     else if (e.t === 'swap') float('Go on then', e.x, e.y - 60, '#fff');
     else if (e.t === 'tin') { if (++upN % 3 === 0) tone(700 + rnd() * 200, 0.05, 'square', 0.04); if (rnd() < 0.3) fx.flies.push({ k: 'coin', x0: ME()[0], y0: ME()[1] - 30, x1: e.x, y1: e.y, t: 0 }); }
     else if (e.t === 'tinfull') { float('Sunday\u2019s covered', B.TINS[S.stage][0], B.TINS[S.stage][1] - 34, '#9fe3b0', 12); sfx.up(); }
     else if (e.t === 'shortwarn') { sfx.no(); buzz([40, 40, 40]); nanSay(`Hang on. Spend that and you\u2019re ${money(e.short)} short for Sunday\u2019s bills. Step off and on again if you\u2019re sure.`, 7); float('Bills due!', e.x, e.y - 40, '#ffb0a0', 12); }
-    else if (e.t === 'broke' && brokeT <= 0) { brokeT = 6; float('Not enough money', e.x, e.y - 30, '#ffb0a0', 11); sfx.no(); }
+    else if (e.t === 'broke' && brokeT <= 0) { brokeT = 6; float(e.town ? 'The town budget\u2019s empty' : 'Not enough money', e.x, e.y - 30, '#ffb0a0', 11); sfx.no(); }
     else if (e.t === 'full' && fullT <= 0) { fullT = 4; float('Hands full', ME()[0], ME()[1] - 60, '#ffb0a0', 11); }
     else if (e.t === 'locked' && lockT <= 0) { lockT = 4; const p = B.PAD[e.id]; float('Needs ' + B.padLock(S, p).toLowerCase(), p.at[0], p.at[1] - 40, '#ffcf9a', 11); }
     else if (e.t === 'empty' && fullT <= 0) { fullT = 3; float('Empty. A delivery\u2019s coming', e.x, e.y - 30, '#ffcf9a', 10); }
@@ -763,9 +946,14 @@ function handle(ev) {
     else if (e.t === 'sbuilt') { sfx.up(); buzz([30, 30, 80]); float(e.name.toUpperCase() + '!', e.x, e.y - 50, '#ffd84d', 14); diary('Paid for: ' + e.name + '.', true); if (e.civic) nanSay(pick(['The council\u2019s noticed that. So has the Gazette.', 'People stop me in the Co-op to say thanks for that.', 'That\u2019s the chain getting closer, love.']), 6); save(); }
     else if (e.t === 'fixed') { sfx.coin(); float('Sorted!', e.x, e.y - 40, '#9fe3b0', 13); diary('Sorted out ' + e.name.toLowerCase() + ' at ' + B.UNIT[e.u].name + ' (' + money(Math.round(e.cost)) + ').', true); }
     else if (e.t === 'drive') drive(e.to);
+    else if (e.t === 'office') officeSheet();
+    else if (e.t === 'region') regionSheet();
+    else if (e.t === 'pitch') pitchSheet(e.i);
+    else if (e.t === 'nansale') { if (S.where === 'hall' && rnd() < 0.4) float('+' + money(e.n), B.NAN_PITCH[0], B.NAN_PITCH[1] - 50, '#9fe3b0', 10); }
+    else if (e.t === 'hbuilt') { sfx.up(); buzz([30, 30, 80]); float(e.name.toUpperCase() + '!', e.x, e.y - 50, '#ffd84d', 14); diary(e.id === 'fest' ? 'Called a food festival for tomorrow.' : e.id === 'nanpitch' ? 'Nan\u2019s back on her old pitch in the market hall.' : 'Market hall: ' + e.name.toLowerCase() + '.', true); if (e.id === 'roof') nanSay('Dry at last. Stand on an empty pitch to let it to a trader.', 7); if (e.id === 'nanpitch') { paused = true; story('nanback').then(resume); } save(); }
     else if (e.t === 'mgrhire') jobCentre();
     else if (e.t === 'stand') { (async () => { paused = true; diary('Stood for mayor against Pryce.', true); await story('campaign'); resume(); })(); }
-    else if (e.t === 'slocked' && lockT <= 0) { lockT = 4; float('Needs mayor\u2019s chain ' + e.lock.replace('Chain ', ''), e.x, e.y - 40, '#ffcf9a', 11); }
+    else if (e.t === 'slocked' && lockT <= 0) { lockT = 4; float(e.lock === 'Mayor only' ? 'Only the mayor can' : 'Needs mayor\u2019s chain ' + e.lock.replace('Chain ', ''), e.x, e.y - 40, '#ffcf9a', 11); }
   }
 }
 async function built(e) {
@@ -814,6 +1002,8 @@ async function endDay(e) {
     <tr class="tot"><td>In the bank</td><td>${r2(S.bank)}</td></tr></table>
     ${w.lost ? `<p class="bad">You owed ${money(w.due)} and only had ${money(w.due - w.short)} between the tin and the bank. That\u2019s two weeks running, so you\u2019ve lost ${esc(w.lost.toLowerCase())}.${w.left && w.left.length ? ' ' + esc(w.left.join(' and ')) + ' had to go.' : ''}</p>` : w.short ? `<p class="bad">You owed ${money(w.due)} and had ${money(w.due - w.short)}: ${money(w.short)} short. ${S.stage ? `Miss again next week and you lose ${esc(B.STAGES[S.stage].name.toLowerCase())}.` : ''}</p>` : ''}
     ${w.quit ? `<p class="bad">${esc(w.quit.join(' and '))} walked out. Your Driver pushed too hard.</p>` : ''}
+    ${w.region ? `<table class="sums"><tr><td>Branches took</td><td>${r2(w.region.income)}</td></tr><tr><td>Branch rent</td><td>\u2212${r2(w.region.rent)}</td></tr></table>${w.region.towns.length ? `<p>You\u2019re ahead of Crustco in ${esc(w.region.towns.join(' and '))}!</p>` : ''}${w.region.fight ? `<p class="bad">Crustco fought back in ${esc(w.region.fight)}.</p>` : ''}` : ''}
+    ${w.town ? `<h3>The town</h3><table class="sums"><tr><td>Business rates</td><td>${r2(w.town.rates)}</td></tr>${w.town.hallRent ? `<tr><td>Market hall rents</td><td>${r2(w.town.hallRent)}</td></tr>` : ''}<tr><td>Running the town</td><td>\u2212${r2(w.town.upkeep)}</td></tr><tr class="tot"><td>Town budget</td><td>${r2(w.town.budget)}</td></tr><tr><td>Approval</td><td>${Math.round(S.town.approval)}%</td></tr></table>` : ''}
     ${w.nan ? '<p>Nan slipped you \u00a320 for flour.</p>' : ''}
     ${w.rival ? `<div class="rival"><span class="por"></span><p><b>${esc(w.rival.t)}</b> ${esc(w.rival.fx)}</p></div>` : ''}
     <p class="small">${esc(B.dayName(S.day))} tomorrow, ${esc(B.WEATHER[S.forecast].name.toLowerCase())}.</p>
@@ -824,6 +1014,10 @@ async function endDay(e) {
   if (w.rival && w.rival.bid && !S.story.crustbid) { S.story.ctx = B.UNIT[w.rival.bid].name; await story('crustbid'); }
   if (w.rival && w.rival.out && !S.story.crustout) { S.story.ctx = w.rival.t.replace(/^Crustco (have pulled out of|shut) /, '').replace(/\.$/, ''); await story('crustout'); }
   if (w.lost && !w.lostUnit) await story('lost');
+  if (w.council && S.town && !S.town.pending) { S.town.pending = w.council; nanSay('There\u2019s a decision waiting in your office on the Town Hall steps.', 7); }
+  if (w.reelect) { diary(w.reelect.won ? 'Re-elected mayor with ' + w.reelect.share + '% of the vote.' : 'Voted out: ' + w.reelect.share + '% of the vote.', w.reelect.won);
+    await sheet(`<h2>Election week</h2><p>Kettlewick voted on your time as mayor.</p><table class="sums"><tr><td>${esc(S.name || 'You')}</td><td>${w.reelect.share}%</td></tr><tr><td>Mayor Pryce</td><td>${100 - w.reelect.share}%</td></tr></table><button class="big" data-m="ok">${w.reelect.won ? 'Another term' : 'Right'}</button>`);
+    S.story.ctx = String(w.reelect.share); await storyLines(STORY[w.reelect.won ? 'reelected' : 'ousted']); }
   paused = false; lastT = performance.now(); save();
 }
 
@@ -1036,9 +1230,49 @@ const STORY = {
     ['nan', 'Your grandad pushed that barrow for forty years so you could do this. Look at you.'],
     ['crane', 'Head office are reviewing our position in Kettlewick. I may be reviewed with it.'],
     ['asha', 'Right then, Mayor {name}. First job: the market hall goes back to the traders.'],
-    ['lad', 'You\u2019re the Mayor of Kettlewick. Rent on your units is halved and Crustco are packing up, one unit at a time. Keep trading: the town\u2019s yours.'],
+    ['lad', 'You\u2019re the Mayor of Kettlewick. Rent on your units is halved and Crustco are packing up, one unit at a time.'],
+    ['fx', S => { if (S.town) S.town.pending = 'market'; }],
   ],
   lostvote: [['mayor', 'The people have spoken. Pies are not policy.'], ['asha', '{u}% of the vote. Close. We go again in two weeks.'], ['nan', 'Your grandad lost the lot twice and built it back both times. Chin up.']],
+  office: [
+    ['asha', 'Your office is the door at the top of the Town Hall steps. Every week there\u2019s a decision waiting.'],
+    ['asha', 'The town has its own budget: business rates and market rents in, the cost of running the place out. It isn\u2019t your money and it doesn\u2019t pay your bills.'],
+    ['asha', 'Keep people happy. Every six weeks they vote on you, and Pryce is sat at home sharpening his pencil.'],
+  ],
+  hall: [['nan', 'Look at the state of it. Pigeons, puddles and a smell I won\u2019t describe.'], ['nan', 'Your grandad had the pitch at the top, under the window. Mend the roof first. That\u2019s the council\u2019s money, not yours.']],
+  hallfull: [['nan', 'Every pitch let. I haven\u2019t seen it like this since 1979.'], ['frankie', 'Front page tomorrow: KETTLEWICK\u2019S MARKET IS BACK. I took a photo of your Nan. She made me take it again.']],
+  nanback: [['nan', 'Forty years I stood here with your grandad. I\u2019ll do mornings. You can do the shouting.'], ['nan', 'I\u2019ll keep a pile for you here. Pop in and scoop it.']],
+  holt2: [
+    ['holt', 'Mayor. Congratulations. We lost Kettlewick, but Crustco is in six towns round here and we\u2019re not going anywhere.'],
+    ['holt', 'Baxby, Mossgate, Lower Swale, Thornley, Hebburn Bridge and Castleton Moor. All of them ours.'],
+    ['nan', 'Is that a dare, love? It sounded like a dare.'],
+    ['asha', 'You\u2019d need a regional office. There\u2019s an empty one in the car park. Branches in each town, a manager in each one.'],
+    ['lad', 'Buy the regional office in the car park to open branches in the towns around. Lead Crustco in four of the six and their board will want to talk.'],
+  ],
+  pryce2: [
+    ['mayor', 'Enjoying the chain? I\u2019ve started a little group. \u201cKettlewick First\u201d. We meet in the Crustco caf\u00e9.'],
+    ['frankie', 'Pryce is running again at the next election. Keep your approval up and he\u2019s got nothing.'],
+  ],
+  branch1: [['asha', 'Your first branch outside Kettlewick: {u}. Put a manager in or it\u2019ll sit there.'], ['nan', 'Your grandad never went further than Baxby. Not on purpose, anyway.']],
+  board: [
+    ['holt', 'The board met this morning. We\u2019re behind you in four towns and the shareholders are not happy.'],
+    ['holt', 'They\u2019d sell. All of it. The name, the shops, the frozen pastry plant. Sixty thousand and it\u2019s yours.'],
+    ['crane', 'I\u2019d like it on record that I said this would happen. I didn\u2019t, but I\u2019d like it on record.'],
+    ['lad', 'Open the region map at the regional office. The \u201cBuy Crustco\u201d button is there once you have the money.'],
+  ],
+  bought: [
+    ['holt', 'Signed. Crustco is yours. Their units on the high street are empty and cheap, if you want them.'],
+    ['crane', 'So. Do I... still have a job?'],
+    ['choice', [
+      { t: 'Yes. Make proper pies this time', then: [['crane', 'Proper pies. Right. I\u2019ll need to learn what those are.']] },
+      { t: 'No. Nothing personal', then: [['crane', 'I suppose I earned that.']] },
+    ]],
+    ['nan', 'Thirty quid, my oven and a barrow. Look at you now.'],
+    ['nan', 'Your grandad would be proud. He\u2019d also be asking why you\u2019re not eating properly.'],
+    ['lad', 'You own Crustco. The game carries on: keep trading, keep the town happy and fill every pitch.'],
+  ],
+  reelected: [['asha', '{u}%. Another six weeks, Mayor.'], ['mayor', 'I\u2019ll be back.'], ['nan', 'He won\u2019t.']],
+  ousted: [['mayor', 'The people of Kettlewick have come to their senses. {u}% for my opponent. The chain, please.'], ['asha', 'Two weeks and you can stand again. The steps are where they always were.'], ['nan', 'Your grandad lost the lot twice. Off you go.']],
   lost: [['crane', 'Told you. Nothing personal.'], ['nan', 'Chin up. Your grandad lost the lot twice and built it back both times.']],
 };
 const WHO = { nan: 'Nan', crane: 'Giles Crane', mayor: 'Mayor Pryce', mo: 'Mo', lad: () => S.name || 'You', frankie: 'Frankie Doyle, the Gazette', asha: 'Councillor Asha Begum', okafor: 'Mr Okafor', holt: 'Vivienne Holt, Crustco' };
@@ -1131,7 +1365,8 @@ function frame(now) {
       const ev = [];
       let m = mv; if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) m = [(keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)];
       B.step(S, dt, ev, true);
-      if (S.where === 'street' && S.street) B.streetPlayer(S, dt, (m[0] || m[1]) ? m : null, ev); else B.player(S, dt, (m[0] || m[1]) ? m : null, ev);
+      if (S.where === 'hall' && S.town && S.town.hall) B.hallPlayer(S, dt, (m[0] || m[1]) ? m : null, ev);
+      else if (S.where === 'street' && S.street) B.streetPlayer(S, dt, (m[0] || m[1]) ? m : null, ev); else B.player(S, dt, (m[0] || m[1]) ? m : null, ev);
       handle(ev);
       crossT -= dt; brokeT -= dt; fullT -= dt; lockT -= dt; if (nanT > 0) { nanT -= dt; if (nanT <= 0) nanTip(); }
       nanTip();

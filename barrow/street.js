@@ -90,7 +90,7 @@ B.unitRate = (S, u) => {
   const crust = U.type === 'pies' ? 1 - 0.05 * B.crustUnits(S).length : 1;
   const boss = S.where === 'street' && near(S.street.pos, ...B.door(u), 70) ? 1.25 : 1;
   return ty.base * foot * (U.fit ? B.FIT[U.fit - 1].k : 1) * Math.pow(1.3, U.crew) * style * traits * crust * (U.prob ? 0.5 : 1) * boss
-    * (S.street.built.bikes ? 1.1 : 1) * (S.street.built.lights ? 1.05 : 1);
+    * (S.street.built.bikes ? 1.1 : 1) * (S.street.built.lights ? 1.05 : 1) * (B.townFoot ? B.townFoot(S) : 1);
 };
 B.costShare = S => S.street && S.street.built.bakehouse ? 0.24 : 0.35;
 
@@ -184,7 +184,7 @@ B.campDay = (S, r, out) => {
   if (C.day >= B.CAMP_DAYS) {
     const share = clamp(B.poll(S) + Math.round((r() - 0.5) * 8 + S.skills.luck * 0.4), 5, 95);
     out.camp.vote = { share, won: share > 50 };
-    if (share > 50) { S.street.mayor = true; S.street.camp = null; }
+    if (share > 50) { S.street.mayor = true; S.street.camp = null; if (B.newTown) { if (!S.town) S.town = B.newTown(); S.town.termStart = S.day; S.town.weeks = 0; S.town.approval = Math.max(S.town.approval, 55); } }
     else { S.street.camp = null; S.street.retry = S.day + 14; }
   }
 };
@@ -196,6 +196,7 @@ B.sPadShown = (S, p) => {
   if (p.after && !p.after.every(a => T.built[a])) return false;
   if (p.kind === 'mgr') return mine.some(u => !T.units[u.id].mgr);
   if (p.kind === 'stand') return !!S.story.scandal && !T.mayor && !T.camp && !(T.retry && S.day < T.retry);
+  if (p.kind === 'office') return !!S.story.holt2 && !(S.town && S.town.region);
   if (p.kind === 'camp') return !!T.camp && (p.id === 'leaflets' ? !T.leaf : !T.camp.rally);
   return !T.built[p.id];
 };
@@ -219,6 +220,7 @@ B.sBuild = (S, p, ev) => {
   if (p.kind === 'crew') { T.units[p.u].crew++; ev.push({ t: 'sbuilt', name: 'Crew taken on', x: p.at[0], y: p.at[1] }); return; }
   if (p.kind === 'mgr') { ev.push({ t: 'mgrhire' }); return; }
   if (p.kind === 'stand') { T.camp = { day: 0, boost: 0, rally: 0 }; ev.push({ t: 'stand' }); return; }
+  if (p.kind === 'office') { S.town.region = B.newRegion(); T.regLock = 1; ev.push({ t: 'sbuilt', name: p.name, x: p.at[0], y: p.at[1] }); ev.push({ t: 'region' }); return; }
   if (p.kind === 'camp') { T.camp.boost += p.poll; if (p.id === 'leaflets') T.leaf = 1; else T.camp.rally = 1; ev.push({ t: 'sbuilt', name: p.name, x: p.at[0], y: p.at[1] }); return; }
   T.built[p.id] = 1;
   if (p.civic) { T.civic += p.civic; S.rep = clamp(S.rep + p.civic, 0, 100); }
@@ -249,6 +251,10 @@ B.streetPlayer = (S, dt, mv, ev) => {
   S.tick = (S.tick || 0) + dt; if (S.tick < 0.09) return; const tk = S.tick; S.tick = 0;
   const prev = S.dwell; S.dwell = null;
   const wait = (id, need, x, y) => { const d = prev && prev.id === id ? prev : { id, t: 0, need, x, y }; d.t += tk; S.dwell = d; return d.t >= need; };
+  // the hall, the mayor's office, the regional office (mayor.js)
+  if (T.offLock && !near(P, ...(B.OFFICE || [0, 0]), 34)) T.offLock = 0;
+  if (T.regLock && !near(P, ...(B.OFFICE_PAD ? B.OFFICE_PAD.at : [0, 0]), 34)) T.regLock = 0;
+  if (B.hallDoor && (B.hallDoor(S, ev, wait) || B.officeDoor(S, ev, wait) || B.regionDoor(S, ev, wait))) return;
   // the van home
   if (near(P, ...B.VAN_AT, 26)) { if (!wait('van', 1, ...B.VAN_AT)) return; S.dwell = null; ev.push({ t: 'drive', to: 'town' }); return; }
   // at a door: sort the problem, then scoop the pile

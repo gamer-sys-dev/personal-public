@@ -186,7 +186,7 @@ B.hire = (S, w, z) => { if (z == null) z = S.stage; const c = B.COUNTERS[z]; S.s
 B.GRADE = [1, 1.4, 1.8];
 B.MGR_PAY = 1.5;
 B.wageOf = (S, w) => Math.round(w.base * B.GRADE[B.zoneOf(S, w)] * (w.mgr ? B.MGR_PAY : 1));
-B.wages = S => S.staff.reduce((a, w) => a + B.wageOf(S, w), 0) + (S.street && B.streetWages ? B.streetWages(S) : 0);
+B.wages = S => S.staff.reduce((a, w) => a + B.wageOf(S, w), 0) + (S.street && B.streetWages ? B.streetWages(S) : 0) + (S.town && B.regionCosts ? B.regionCosts(S) : 0);
 // a star for days worked; three stars and they can be made a manager
 B.STAR_DAYS = [2, 5, 9];
 B.stars = w => B.STAR_DAYS.filter(d => (w.days || 0) >= d).length;
@@ -290,7 +290,7 @@ B.fix = S => {
   if (S.shelf || S.pile) { const T = S.sites[S.stage]; T.shelf = S.shelf || T.shelf; T.pile = r2(T.pile + (S.pile || 0)); }
   delete S.shelf; delete S.cust; delete S.pile;
   if (S.pot == null) S.pot = 0; if (S.aside == null) S.aside = 0.25;
-  if (!S.where) S.where = 'town'; if (S.street && B.fixStreet) B.fixStreet(S);
+  if (!S.where) S.where = 'town'; if (S.street && B.fixStreet) B.fixStreet(S); if (B.fixTown) B.fixTown(S);
   for (const w of S.staff) { if (w.base == null) w.base = Math.round((w.wage || 70) / (1 + 0.6 * B.zoneOf(S, w))); if (w.days == null) w.days = 0; if (!w.role) w.role = 'all'; }
   // one manager a place (dropping back a stage can bring two together)
   for (let z = 0; z < 3; z++) B.atPlace(S, z).filter(w => w.mgr).slice(1).forEach(w => { delete w.mgr; });
@@ -536,6 +536,7 @@ B.step = (S, dt, ev, live, clock) => {
     const stock = Object.values(M.shelf).reduce((a, n) => a + n, 0) + B.OVENS.reduce((a, o) => a + S.ovens[o.id].out.length + Math.min(S.ovens[o.id].flour, S.ovens[o.id].fill.length), 0) + S.stack.filter(B.isPie).length;
     if (S.bank + M.pile < 2 && !stock) { S.bank += 10; S.nanLoans++; ev.push({ t: 'nan' }); } }
   if (S.street && B.stepStreet) B.stepStreet(S, dt, ev);
+  if (S.town && B.stepHall) B.stepHall(S, dt, ev);
   if (S.built.till && M.pile > 0) { S.tm.till = (S.tm.till || 0) + dt; if (S.tm.till > 1) { S.tm.till = 0; S.bank = r2(S.bank + M.pile); ev.push({ t: 'coins', n: M.pile, till: true }); M.pile = 0; } }
 };
 
@@ -666,7 +667,8 @@ B.endWeek = (S, r) => {
     const team = B.atPlace(S, z).filter(x => !x.mgr); if (!team.length) continue;
     const q = team[Math.floor(r() * team.length)]; S.staff = S.staff.filter(x => x !== q); (w.quit = w.quit || []).push(q.name);
   }
-  w.rival = S.street && B.streetRival ? B.streetRival(S, r) : B.rivalMove(S, r);
+  w.rival = S.crustSold ? null : S.street && B.streetRival ? B.streetRival(S, r) : B.rivalMove(S, r);
+  if (S.town && B.townWeek) B.townWeek(S, r, w);
   S.week = { take: 0, spent: 0, sold: 0, lost: 0 };
   return w;
 };
