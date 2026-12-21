@@ -272,3 +272,22 @@ body.placing .hwrap { box-shadow: inset 0 0 0 5px var(--pink); }
 .liftbar[hidden] { display: none; }
 .liftbar .btn { padding: 6px 10px; min-height: 40px; }
 .liftbar span { font-size: 22px; }
+
+/* inside places in 3D */
+.ps3 { display: flex; flex-direction: column; gap: 6px; height: calc(100dvh - 14px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.ps3 .hud { background: linear-gradient(90deg, var(--a), #fff0); border-radius: 22px; padding: 0 4px; }
+.hwrap.s3 { position: relative; flex: 1; min-height: 240px; border-radius: 22px; overflow: hidden; box-shadow: inset 0 0 0 3px #3a2442; background: #fff7fb; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.s3 canvas.w3d { position: absolute; inset: 0; display: block; }
+.s3 .tags { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+.ptag { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.ptag b { position: absolute; left: 0; bottom: 4px; transform: translateX(-50%); background: #ff4f8b; color: #fff; font-size: 12px; border-radius: 99px; padding: 1px 8px; white-space: nowrap; opacity: .9; }
+.ptag i { position: absolute; left: 0; bottom: 26px; transform: translateX(-50%); font-style: normal; font-size: 30px; animation: sayin 1.6s forwards; }
+.ctx { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: calc(100% - 220px); }
+.ctx[hidden] { display: none; }
+.ctx .btn { white-space: normal; text-align: center; box-shadow: 0 4px 0 rgba(58,36,66,.35); }
+.ctx .btn small { display: block; font-size: .7rem; }
+.ctxt { background: rgba(255,255,255,.92); border-radius: 14px; padding: 6px 10px; font-weight: 800; font-size: .9rem; text-align: center; }
+.basketwrap:empty { display: none; }
+.basketwrap .basket { position: static; box-shadow: none; }
+.prow { justify-content: center; flex-wrap: wrap; gap: 6px; flex: none; }
+@media (max-width: 600px) { .ctx { max-width: calc(100% - 20px); bottom: 110px; } }

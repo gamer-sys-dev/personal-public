@@ -18,6 +18,7 @@ Version 2 (December 2026) was rebuilt from her feedback: move around, look after
 - app.js holds state, the house screen (people DOM layer, movement queues, lift rides, carrying babies, actions), menus, the editor, the town (canvas, drive with a finger or tap a place) and places, shops and the two jobs (burger builder, supermarket till).
 - house3d.js (window.House3D) draws the house in 3D as a doll's house with the front off (1 house unit = 0.02 m, a storey is 3.2 m, rooms 7 m deep). It only draws and reads thumbs: app.js still runs the people through rt (floor f, x) plus rt.z for how far forward they stand. Name tags, need icons, speech and effects are the same .pp elements, moved to each head's screen position (House3D.screen).
 - world.js (window.Walk) is the 3D Walk about mode, built on three.min.js (Three.js r149, MIT, copied in so nothing loads from outside). Both load only when Walk opens. `window.Walk` has state, setStick, jump, look, teleport and coinAt for tests.
+- shop3d.js (window.Shop3D) draws every place in 3D: shops with shelves, baskets, trolleys and a till, the clothes shop with mannequins and a mirror, the food places with a counter and menu board, the park, pool, school and hospital. She walks round with the left thumb and the buttons for whatever she's standing by show at the bottom (stations: door, carrier, till, item, menu, work, fun, mirror, baby). app.js place3D() runs the screen and still does all the buying, so the money and basket rules are the same as the flat version. Jobs stay flat. The Settings flat toggle switches places back to the old screens too.
 - sw.js caches the files for offline use. Bump VERSION when files change.
 
 ## How it works
@@ -40,4 +41,4 @@ Version 2 (December 2026) was rebuilt from her feedback: move around, look after
 ## Ideas for later
 
 - Pets, a dad or partner, holidays, more jobs.
-- 3D next steps: walk round inside the shops in 3D (pick things off shelves), drive the car in the 3D town, more things to climb and do in the park, swimming. Walk about stage 1 (the town outside) was built 21 December 2026.
+- 3D next steps: drive the car in the 3D town, more things to climb and do in the park, swimming. Walk about stage 1 (the town outside) was built 21 December 2026, the 3D house and 3D shops the same day.

@@ -173,6 +173,7 @@ function render() {
   stopTown();
   stopWalk();
   stopH3();
+  stopS3();
   if (!mum() && view.name !== 'editor') return welcome();
   if (view.name === 'editor') return editorScreen();
   if (view.name === 'town') return townScreen();
@@ -1113,6 +1114,7 @@ function placeScreen() {
   if (!view.carrier && cart && cart.id === id) { view.carrier = cart.carrier; view.basket = cart.basket; }
   view.basket = view.basket || [];
   cart = view.carrier ? { id, carrier: view.carrier, basket: view.basket } : null;
+  if (use3D()) return place3D(id, q, info);
   const here = S.people.filter(p => p.at === id);
   let body = '';
   const per = Math.max(1, here.length);
@@ -1136,6 +1138,85 @@ function placeScreen() {
     ${RETAIL.includes(id) && view.carrier ? basketBar() : ''}
   </div>`;
 }
+// ---------- inside a place in 3D (shop3d.js draws it, the buying is the code below) ----------
+let s3on = false, s3near = null;
+const AISLES = { toys: ['Cuddlies', 'Play time', 'Fun stuff'], super: ['Food', 'Baby and bath', 'Treats'], homeshop: ['Comfy', 'Pretty', 'Clever'], bargain: ['Squishies', 'Slime', 'Bargains'] };
+const STAFF = [{ stage: 'adult', skin: '#f6cba9', hair: '#4e3226', hairStyle: 'bun', top: '#d93025', topStyle: 'tee', bottom: '#3b3640', bottomStyle: 'trousers', shoes: '#3b3640' }, { stage: 'teen', skin: '#94603a', hair: '#2b2024', hairStyle: 'short', top: '#d93025', topStyle: 'tee', bottom: '#3b3640', bottomStyle: 'trousers', shoes: '#3b3640' }];
+function stopS3() { if (s3on && window.Shop3D) { const p = window.Shop3D.stop(); s3on = false; if (p && view.name === 'place') view.pos3 = { id: view.id, ...p }; } s3near = null; }
+function place3D(id, q, info) {
+  const here = S.people.filter(p => p.at === id);
+  const retail = RETAIL.includes(id), food = !retail && D.SHOPS[id];
+  app.innerHTML = `<div class="ps3" style="--a:${info.bg[0]};--b:${info.bg[1]}">
+    <header class="hud"><div class="money">${money(S.money)}</div><h1 class="pname">${q.icon} ${esc(signName(id))}</h1><button class="btn round" data-act="sign" data-v="${id}" aria-label="Rename">\u270f\ufe0f</button></header>
+    <div class="hwrap s3">
+      <div class="tags"></div>
+      <div class="stick"><div class="knob"></div></div>
+      <div class="ctx"></div>
+      <button class="btn round wjump" data-act="s3jump" aria-label="Jump">\u2b06\ufe0f</button>
+      <div class="wload">Going in\u2026</div>
+    </div>
+    <div class="basketwrap">${retail && view.carrier ? basketBar() : ''}</div>
+    <div class="row prow">${id === 'burger' || id === 'super' ? `<button class="btn pink" data-act="work" data-v="${id}">\ud83d\udcbc Work a shift</button>` : ''}<button class="btn" data-act="leave">\ud83d\ude97 Back to the car</button><button class="btn" data-act="leave" data-v="walk">\ud83d\udeb6 Walk outside</button></div>
+  </div>`;
+  const wrap = app.querySelector('.hwrap');
+  const lead = here.find(p => p.mum) || here.find(grown) || here[0];
+  const ordered = lead ? [lead].concat(here.filter(p => p !== lead)) : [];
+  const m = here.find(p => !isBaby(p)) || mum();
+  const items = retail ? (id === 'clothes' ? D.CLOTHES : D.SHOPS[id]).map(it => ({ v: it.id, name: it.name, price: it.price, designer: it.designer, svg: id === 'clothes' ? draw(lookFor(it, m), 'happy') : `<svg viewBox="0 0 100 100">${D.ART[it.art]()}</svg>` }))
+    : food ? food.map(it => ({ v: it.id, name: it.name, price: it.price, svg: `<svg viewBox="0 0 100 100">${D.ART[it.art]()}</svg>` })) : [];
+  const start = () => {
+    if (view.name !== 'place' || view.id !== id || !app.contains(wrap)) return;
+    const l = wrap.querySelector('.wload'); if (l) l.remove();
+    try {
+      window.Shop3D.start({
+        el: wrap, id, info, icon: q.icon, name: signName(id), brand: signName('brand'), night: night(),
+        kind: retail ? 'retail' : food ? 'food' : 'fun', items, aisles: AISLES[id], staff: STAFF, work: id === 'burger',
+        people: ordered.map(p => ({ id: p.id, name: p.name, look: look(p) })),
+        pos: view.pos3 && view.pos3.id === id ? view.pos3 : null,
+        carrier: view.carrier, count: view.basket.length,
+        sound: k => sfx[k] && sfx[k](),
+        near: n => { s3near = n; ctxBar(); },
+        tapItem: (v, far) => { if (!retail) return; if (far) { toast('Walk up to it to pick it up'); return; } addToBasket(v); },
+      });
+      s3on = true;
+    } catch (e) { gl = false; render(); }
+  };
+  if (window.Shop3D && window.Walk && window.THREE) start();
+  else loadScripts(['three.min.js', 'world.js', 'shop3d.js']).then(start, () => { gl = false; render(); });
+}
+// the buttons for whatever she's standing by
+function ctxBar() {
+  const el = app.querySelector('.ctx'); if (!el) return;
+  const n = s3near, id = view.id, here = S.people.filter(p => p.at === id), per = Math.max(1, here.length);
+  let h = '';
+  const carriers = `<button class="btn big" data-act="carrier" data-v="basket">\ud83e\uddfa Basket <small>holds ${CAP.basket}</small></button><button class="btn pink big" data-act="carrier" data-v="trolley">\ud83d\uded2 Trolley <small>holds ${CAP.trolley}</small></button>`;
+  if (!n) h = '';
+  else if (n.type === 'door') h = '';
+  else if (n.type === 'carrier') h = view.carrier ? `<span class="ctxt">You've got a ${view.carrier}. Swap?</span>${carriers}` : `<span class="ctxt">Grab something to carry your shopping</span>${carriers}`;
+  else if (n.type === 'item') {
+    const it = shopItem(id, n.v), own = id === 'clothes' && S.owned.includes(n.v), inB = view.basket.filter(x => x === n.v).length;
+    if (own) h = `<span class="ctxt">${esc(it.name)}: already in the wardrobe \u2714</span>`;
+    else if (!view.carrier) h = `<span class="ctxt">${esc(it.name)} ${money(it.price)}. Grab a basket or trolley by the door first</span>`;
+    else h = `<button class="btn pink big" data-act="add" data-v="${n.v}">\u270b Pick up ${esc(it.name)} ${money(it.price)}${inB ? ` <small>(${inB} in)</small>` : ''}</button>${it.desc ? `<span class="ctxt">${esc(it.desc)}</span>` : ''}`;
+  }
+  else if (n.type === 'till') { const tot = view.basket.reduce((a, v) => a + shopItem(id, v).price, 0); h = view.basket.length ? `<button class="btn pink big" data-act="pay">\ud83d\udcb3 Pay ${money(tot)}</button>` : `<span class="ctxt">Pick some things up, then pay here</span>`; if (id === 'super') h += `<button class="btn big" data-act="work" data-v="super">\ud83d\udcbc Work on the till</button>`; }
+  else if (n.type === 'menu') h = D.SHOPS[id].map(it => `<button class="btn big" data-act="buy" data-v="${it.id}">${esc(it.name)} ${money(it.price * per)}</button>`).join('');
+  else if (n.type === 'work') h = `<button class="btn pink big" data-act="work" data-v="${id}">\ud83d\udcbc Work a shift</button>`;
+  else if (n.type === 'fun') { const L = { swings: '\ud83c\udfa0 Swings', slide: '\ud83d\udedd Slide', ducks: '\ud83e\udd86 Feed the ducks', picnic: '\ud83e\uddfa Picnic', swim: '\ud83c\udfca Swim', splash: '\ud83d\udca6 Water slide', learn: '\ud83d\udcda Learn something' }; h = `<button class="btn pink big" data-act="fun" data-v="${n.v}">${L[n.v]}</button>`; }
+  else if (n.type === 'mirror') h = here.map(p => `<button class="btn big" data-act="tryon" data-v="${p.id}">\ud83d\udc57 Dress ${esc(p.name)}</button>`).join('');
+  else if (n.type === 'baby') h = here.some(p => p.mum) ? `<button class="btn pink big" data-act="havebaby">\ud83d\udc76 Have a baby</button>` : `<span class="ctxt">Mum needs to be here to have a baby.</span>`;
+  el.innerHTML = h; el.hidden = !h;
+}
+// after picking up or paying, change just the bits that need it
+function refreshPlace() {
+  if (!s3on) { keepScroll(render); return; }
+  cart = view.carrier ? { id: view.id, carrier: view.carrier, basket: view.basket } : null;
+  const bw = app.querySelector('.basketwrap'); if (bw) bw.innerHTML = RETAIL.includes(view.id) && view.carrier ? basketBar() : '';
+  const m = app.querySelector('.hud .money'); if (m) m.textContent = money(S.money);
+  window.Shop3D.carrier(view.carrier, view.basket.length);
+  ctxBar();
+}
+
 // ---------- shops you walk round with a basket ----------
 const RETAIL = ['toys', 'homeshop', 'super', 'bargain', 'clothes'];
 const CAP = { basket: 8, trolley: 30 };
@@ -1167,10 +1248,11 @@ function basketBar() {
 }
 function addToBasket(v) {
   const id = view.id, it = shopItem(id, v);
+  if (!view.carrier) { sfx.no(); toast('Grab a basket or trolley by the door first'); return; }
   if (id === 'clothes' && S.owned.includes(v)) { toast('Already in the wardrobe. Tap Dress to try it on.'); return; }
   if (id === 'clothes' && view.basket.includes(v)) { toast('That\u2019s already in your ' + view.carrier); return; }
   if (view.basket.length >= CAP[view.carrier]) { sfx.no(); toast(view.carrier === 'basket' ? 'Your basket is full! Pay, or get a trolley next time.' : 'Your trolley is full!'); return; }
-  view.basket.push(v); sfx.pop(); keepScroll(render);
+  view.basket.push(v); sfx.pop(); refreshPlace();
 }
 function payBasket() {
   const id = view.id, items = view.basket.map(v => shopItem(id, v)), tot = items.reduce((a, it) => a + it.price, 0);
@@ -1186,7 +1268,7 @@ function payBasket() {
   const toBag = items.filter(it => id !== 'clothes' && !it.stock && !it.treat).length;
   view.basket = []; save(); confetti();
   toast(id === 'clothes' ? 'All in the wardrobe! \ud83d\udc57' : toBag ? 'Paid! The toys and things are in your bag \ud83c\udf92' : 'Paid! It\u2019s all at home in the cupboard \ud83c\udfe0');
-  keepScroll(render);
+  refreshPlace();
 }
 function keepScroll(fn) { const y = app.scrollTop, wy = scrollY; fn(); app.scrollTop = y; scrollTo(0, wy); }
 // ---------- help and the show-me tutorial ----------
@@ -1270,6 +1352,7 @@ async function buy(itemId) {
   save(); const m = app.querySelector('.money'); if (m) m.textContent = money(S.money);
 }
 function hopHere(e) {
+  if (s3on && window.Shop3D) { window.Shop3D.hop(e); const m = app.querySelector('.hud .money'); if (m) m.textContent = money(S.money); return; }
   app.querySelectorAll('.pp2').forEach((el, i) => { setTimeout(() => { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); const s = document.createElement('span'); s.className = 'bub'; s.textContent = e; el.appendChild(s); setTimeout(() => s.remove(), 1600); }, i * 120); });
 }
 function placeFun(kind) {
@@ -1383,9 +1466,10 @@ app.addEventListener('click', async e => {
     case 'dest': { if (!town) return; const q = D.PLACES.find(x => x.id === b.dataset.v); town.path = roadPath(town.car, q.park); sfx.tap(); break; }
     case 'goin': arrive(b.dataset.v); break;
     case 'buy': buy(b.dataset.v); break;
-    case 'carrier': view.carrier = b.dataset.v; view.basket = []; sfx.tap(); render(); break;
+    case 'carrier': { const had = view.basket || []; view.carrier = b.dataset.v; view.basket = had.slice(0, CAP[view.carrier]); sfx.tap(); refreshPlace(); break; }
     case 'add': addToBasket(b.dataset.v); break;
-    case 'unadd': view.basket.splice(+b.dataset.v, 1); sfx.tap(); keepScroll(render); break;
+    case 'unadd': view.basket.splice(+b.dataset.v, 1); sfx.tap(); refreshPlace(); break;
+    case 's3jump': window.Shop3D && window.Shop3D.jump(); break;
     case 'pay': payBasket(); break;
     case 'howmoney': moneyHelp(); break;
     case 'help': helpMenu(); break;
