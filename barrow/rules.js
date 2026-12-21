@@ -61,10 +61,12 @@ B.CRATES = [
   { id: 'flour2', item: 'flour', zone: 1, at: [140, 880], name: 'Flour' },
   { id: 'meat2', item: 'meat', zone: 1, at: [140, 800], name: 'Butcher' },
   { id: 'cheese2', item: 'dairy', zone: 1, at: [56, 708], name: 'Dairy' },
-  { id: 'potato', item: 'spuds', zone: 2, at: [60, 330], name: 'Potatoes', need: 'potato' },
-  { id: 'flour3', item: 'flour', zone: 2, at: [60, 410], name: 'Flour' },
-  { id: 'meat3', item: 'meat', zone: 2, at: [140, 410], name: 'Butcher' },
-  { id: 'cheese3', item: 'dairy', zone: 2, at: [140, 330], name: 'Dairy' },
+  { id: 'potato', item: 'spuds', zone: 2, at: [60, 300], name: 'Potatoes', need: 'potato' },
+  { id: 'cheese3', item: 'dairy', zone: 2, at: [140, 300], name: 'Dairy' },
+  { id: 'flour3', item: 'flour', zone: 2, at: [60, 370], name: 'Flour' },
+  { id: 'meat3', item: 'meat', zone: 2, at: [140, 370], name: 'Butcher' },
+  { id: 'chicken3', item: 'poultry', zone: 2, at: [60, 440], name: 'Poulterer', need: 'chicken' },
+  { id: 'apple3', item: 'apples', zone: 2, at: [140, 440], name: 'Greengrocer', need: 'apple' },
 ];
 B.crateOpen = (S, c) => S.stage >= c.zone && (!c.need || S.built[c.need]);
 B.crateCap = S => 8 + (S.built.deal2 ? 6 : 0) + S.stage * 2;
@@ -220,10 +222,8 @@ B.FLOAT_STEPS = [[0, 20, 40, 80, 150], [0, 50, 150, 300, 600]];
 B.site = (S, z) => S.sites[z == null ? S.stage : z];
 B.zoneOf = (S, w) => w.site != null ? w.site : S.stage;
 B.siteOpen = (S, z) => z === S.stage || (z < S.stage && S.staff.some(w => w.site === z));
-// an old place only sells what its own crates make
-// what a place can sell: only pies whose filling you can buy there. Where you are, that's any crate open to you;
-// an old place sticks to its own crates. Drop back a stage and the stall's pies go with it.
-B.siteKinds = (S, z) => B.piesOpen(S).filter(k => B.CRATES.some(c => c.item === B.PIES[k].fill && B.crateOpen(S, c) && (z === S.stage ? c.zone <= z : c.zone === z)));
+// what a place can sell: only pies whose filling its own crates have. Drop back a stage and the stall's pies go with it.
+B.siteKinds = (S, z) => B.piesOpen(S).filter(k => B.CRATES.some(c => c.item === B.PIES[k].fill && B.crateOpen(S, c) && c.zone === z));
 // ---------- the bills tin ----------
 // Money in the tin only goes on Sunday's bills. Stand on the tin to put money in; a share of every pile you scoop goes in too.
 B.DWELL = { crate: 1, pad: 2 };   // seconds stood still before money moves
@@ -309,8 +309,8 @@ function ovensNow(S) { return B.OVENS.filter(o => B.ovenOpen(S, o)); }
 function cratesNow(S) { return B.CRATES.filter(c => B.crateOpen(S, c)); }
 function nearest(list, x, y, at) { let b = null, bd = 1e12; for (const it of list) { const p = at(it), d = d2(p[0], p[1], x, y); if (d < bd) { bd = d; b = it; } } return b; }
 const ovensAt = (S, z) => ovensNow(S).filter(o => o.zone === z);
-// where you are, staff may fetch from any open crate. Someone minding an old place sticks to its own.
-const cratesFor = (S, z) => cratesNow(S).filter(c => z === S.stage || c.zone === z);
+// every place has its own crates for every pie it sells, so nobody walks back to an old place for stock
+const cratesFor = (S, z) => cratesNow(S).filter(c => c.zone === z);
 const roomFor = (S, o, k) => k === 'flour' ? S.ovens[o.id].flour < B.OVEN_IN : S.ovens[o.id].fill.length < B.OVEN_IN;
 function think(S, w) {
   const z = B.zoneOf(S, w), T = S.sites[z], cap = B.shelfCap(S, z), kinds = B.siteKinds(S, z), ovs0 = ovensAt(S, z);
