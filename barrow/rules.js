@@ -18,7 +18,7 @@ B.ZONE_TOP = [940, 480, 0];       // the furthest north you can walk at each sta
 B.ZONES = [
   { name: 'Clock Square', y0: 940, y1: 1440 },
   { name: 'Kettlewick Market', y0: 480, y1: 940 },
-  { name: 'The high street', y0: 0, y1: 480 },
+  { name: 'Cobbler\u2019s Lane', y0: 0, y1: 480 },
 ];
 B.STAGES = [
   { id: 'barrow', name: "Nan's barrow", title: 'Stall boy', bill: 30, billName: 'Street licence', staff: 1, gap: 4.2, queue: 4, price: 1, chain: 1 },
@@ -134,7 +134,7 @@ B.PADS = [
   { id: 'till', name: 'A proper till', desc: 'Takings bank themselves', cost: 1500, zone: 2, at: [50, 250], after: ['window'], icon: 'coin' },
   { id: 'stalllad', name: 'Keep the stall going', desc: 'Someone runs the stall with its own float', cost: 1000, zone: 1, at: [50, 540], after: ['move2'], icon: 'hand', kind: 'site' },
   { id: 'park', name: 'Mend the park benches', desc: 'Good name +8, the mayor notices', cost: 1800, zone: 2, at: [370, 40], after: ['cafe'], icon: 'civic', civic: 6 },
-  { id: 'van', name: 'The old van', desc: 'The street is next', cost: 5000, zone: 2, at: [210, 40], after: ['till', 'cafe'], lv: 14, rep: 70, icon: 'van', kind: 'end' },
+  { id: 'van', name: 'The old van', desc: 'The high street is next', cost: 5000, zone: 2, at: [210, 40], after: ['till', 'cafe'], lv: 14, rep: 70, icon: 'van', kind: 'end' },
 ];
 // job adverts: these come back whenever a job's empty (someone poached, quit or let go). ad0 to ad2 fill your crew where
 // you are, up to the jobs you've built hire pads for. adsite0/1 put someone back on the barrow or the stall.
@@ -156,7 +156,7 @@ B.padLock = (S, p) => p.lv && S.level < p.lv ? 'Level ' + p.lv : p.rep && S.rep 
 B.carry = S => (S.built.trolley ? 24 : S.built.rack ? 16 : S.built.tray ? 10 : 6) + Math.floor(S.skills.hustle / 2);
 B.speed = S => 130 * (1 + 0.06 * S.skills.hustle);
 B.shelfCap = (S, z) => 6 + (z == null ? S.stage : z) * 2 + (S.built.warmer ? 4 : 0);
-B.chain = S => clamp(B.STAGES[S.stage].chain + B.PADS.filter(p => p.civic && S.built[p.id]).reduce((a, p) => a + p.civic, 0) + Math.floor(S.rep / 20), 0, 100);
+B.chain = S => S.street && S.street.mayor ? 100 : clamp(B.STAGES[S.stage].chain + B.PADS.filter(p => p.civic && S.built[p.id]).reduce((a, p) => a + p.civic, 0) + Math.floor(S.rep / 20) + (S.street && B.streetChain ? B.streetChain(S) : 0), 0, 99);
 
 // ---------- staff ----------
 B.NAMES = ['Kez', 'Bev', 'Dougie', 'Shaz', 'Tommo', 'Jackie', 'Raj', 'Lou', 'Mags', 'Big Al', 'Priya', 'Gaz', 'Wendy', 'Col', 'Nadia', 'Stu', 'Yvonne', 'Deano', 'Fran', 'Ade'];
@@ -186,7 +186,7 @@ B.hire = (S, w, z) => { if (z == null) z = S.stage; const c = B.COUNTERS[z]; S.s
 B.GRADE = [1, 1.4, 1.8];
 B.MGR_PAY = 1.5;
 B.wageOf = (S, w) => Math.round(w.base * B.GRADE[B.zoneOf(S, w)] * (w.mgr ? B.MGR_PAY : 1));
-B.wages = S => S.staff.reduce((a, w) => a + B.wageOf(S, w), 0);
+B.wages = S => S.staff.reduce((a, w) => a + B.wageOf(S, w), 0) + (S.street && B.streetWages ? B.streetWages(S) : 0);
 // a star for days worked; three stars and they can be made a manager
 B.STAR_DAYS = [2, 5, 9];
 B.stars = w => B.STAR_DAYS.filter(d => (w.days || 0) >= d).length;
@@ -221,7 +221,7 @@ B.moveTo = (S, w, z) => {
 };
 B.promote = (S, w, style) => { if (B.stars(w) < 3 || B.mgrOf(S, B.zoneOf(S, w)) || !B.MGR[style]) return false; w.mgr = style; w.role = 'all'; return true; };
 B.demote = (S, w) => { delete w.mgr; };
-B.billOf = S => Math.round(B.STAGES[S.stage].bill * (1 - 0.02 * S.skills.nous));
+B.billOf = S => Math.round(B.STAGES[S.stage].bill * (1 - 0.02 * S.skills.nous)) + (S.street && B.streetRent ? B.streetRent(S) : 0);
 
 // ---------- weather, days ----------
 B.WEATHER = {
@@ -290,6 +290,7 @@ B.fix = S => {
   if (S.shelf || S.pile) { const T = S.sites[S.stage]; T.shelf = S.shelf || T.shelf; T.pile = r2(T.pile + (S.pile || 0)); }
   delete S.shelf; delete S.cust; delete S.pile;
   if (S.pot == null) S.pot = 0; if (S.aside == null) S.aside = 0.25;
+  if (!S.where) S.where = 'town'; if (S.street && B.fixStreet) B.fixStreet(S);
   for (const w of S.staff) { if (w.base == null) w.base = Math.round((w.wage || 70) / (1 + 0.6 * B.zoneOf(S, w))); if (w.days == null) w.days = 0; if (!w.role) w.role = 'all'; }
   // one manager a place (dropping back a stage can bring two together)
   for (let z = 0; z < 3; z++) B.atPlace(S, z).filter(w => w.mgr).slice(1).forEach(w => { delete w.mgr; });
@@ -534,6 +535,7 @@ B.step = (S, dt, ev, live, clock) => {
   if (S.tm.nan > 5) { S.tm.nan = 0;
     const stock = Object.values(M.shelf).reduce((a, n) => a + n, 0) + B.OVENS.reduce((a, o) => a + S.ovens[o.id].out.length + Math.min(S.ovens[o.id].flour, S.ovens[o.id].fill.length), 0) + S.stack.filter(B.isPie).length;
     if (S.bank + M.pile < 2 && !stock) { S.bank += 10; S.nanLoans++; ev.push({ t: 'nan' }); } }
+  if (S.street && B.stepStreet) B.stepStreet(S, dt, ev);
   if (S.built.till && M.pile > 0) { S.tm.till = (S.tm.till || 0) + dt; if (S.tm.till > 1) { S.tm.till = 0; S.bank = r2(S.bank + M.pile); ev.push({ t: 'coins', n: M.pile, till: true }); M.pile = 0; } }
 };
 
@@ -588,6 +590,7 @@ B.player = (S, dt, mv, ev) => {
     S.bank = r2(S.bank - n); S.pot = r2(S.pot + n); ev.push({ t: 'tin', n, x: tin[0], y: tin[1] });
     return;
   } else S.tinFull = 0;
+  if (B.townVan && B.townVan(S, ev, wait)) return;
   // pads
   if (S.padLock && !near(P, ...B.PAD[S.padLock].at, 30)) { S.padLock = null; }
   for (const p of B.PADS) if (B.padShown(S, p) && near(P, ...p.at, 24) && S.padLock !== p.id) {
@@ -607,6 +610,7 @@ B.build = (S, p, ev) => {
   S.paid[p.id] = 0; S.padLock = p.id;
   if (p.civic) S.rep = clamp(S.rep + p.civic + 1, 0, 100);
   if (p.kind === 'move') { S.stage++; S.strikes = 0; S.grace = 1; B.fix(S); }
+  if (p.kind === 'end' && B.newStreet && !S.street) S.street = B.newStreet();
   if (p.kind === 'hire') { S.hire = B.candidates(S, Math.random); S.hireSite = null; }
   if (p.kind === 'site') { S.hire = B.candidates(S, Math.random, p.zone); S.hireSite = p.zone; }
   ev.push({ t: 'built', id: p.id, name: p.name, kind: p.kind, x: p.at[0], y: p.at[1] });
@@ -617,6 +621,7 @@ B.endDay = (S, r, ev) => {
   const out = { t: 'day', day: S.day, take: S.today.take, sold: S.today.sold, lost: S.today.lost };
   S.mods.forEach(m => m.days--); S.mods = S.mods.filter(m => m.days > 0);
   S.staff.forEach(w => { if (w.sick > 0) { w.sick--; return; } const s0 = B.stars(w); w.days = (w.days || 0) + 1; if (B.stars(w) === 3 && s0 < 3 && !w.mgr) (out.ready = out.ready || []).push(w.name); });
+  if (S.street && B.streetDay) B.streetDay(S, r, out);
   S.today = { take: 0, sold: 0, lost: 0 };
   if (S.day % 7 === 0) out.week = B.endWeek(S, r);
   S.day++; S.forecast = B.weatherRoll(r);
@@ -634,7 +639,13 @@ B.endWeek = (S, r) => {
   if (S.bank + w.fromTin >= due - 0.001) { S.bank = r2(S.bank - w.fromBank); S.strikes = 0; }
   else {
     w.short = r2(due - w.fromTin - S.bank); S.bank = 0; S.strikes++; w.strikes = S.strikes;
-    if (S.strikes >= 2 && S.stage > 0) {
+    const lastUnit = S.street && S.street.bought.filter(id => S.street.units[id].owner === 'you').pop();
+    if (S.strikes >= 2 && lastUnit) {
+      // with units on the street, the newest one goes first (and Crustco snap it up)
+      const U = S.street.units[lastUnit]; w.lost = B.UNIT[lastUnit].name; w.lostUnit = 1;
+      U.owner = 'crustco'; U.type = 'pies'; U.mgr = null; U.crew = 0; U.fit = 0; U.pile = 0; U.prob = null;
+      S.strikes = 0; S.rep = clamp(S.rep - 10, 0, 100);
+    } else if (S.strikes >= 2 && S.stage > 0) {
       w.lost = B.STAGES[S.stage].name;
       S.built[S.stage === 1 ? 'move1' : 'move2'] = 0;
       S.sites[S.stage] = newSite(); S.stage--; S.strikes = 0;
@@ -655,7 +666,7 @@ B.endWeek = (S, r) => {
     const team = B.atPlace(S, z).filter(x => !x.mgr); if (!team.length) continue;
     const q = team[Math.floor(r() * team.length)]; S.staff = S.staff.filter(x => x !== q); (w.quit = w.quit || []).push(q.name);
   }
-  w.rival = B.rivalMove(S, r);
+  w.rival = S.street && B.streetRival ? B.streetRival(S, r) : B.rivalMove(S, r);
   S.week = { take: 0, spent: 0, sold: 0, lost: 0 };
   return w;
 };
@@ -721,6 +732,7 @@ B.away = (S, hours, r) => {
     const secs = Math.min(240, hours * 60); // staff cover about two trading days at most, the clock stays put
     for (let t = 0; t < secs; t += 0.5) B.step(S, 0.5, ev, true, false);
     const M = B.site(S); S.bank = r2(S.bank + M.pile); M.pile = 0; S.sites.forEach(T => { T.cust = []; });
+    if (S.street) for (const id in S.street.units) { const U = S.street.units[id]; if (U.owner === 'you' && U.mgr) B.bankUnit(S, U); }
     out.take = Math.max(0, worth() - b0); out.sold = S.sold - s0;
   }
   let rolls = Math.min(5, Math.floor(hours / 4)); if (!rolls && r() < hours / 4) rolls = 1;

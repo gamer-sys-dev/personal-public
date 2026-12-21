@@ -46,6 +46,10 @@ const LOOKS = {
   crane: { skin: '#f1cfb2', hair: '#1e1e1e', style: 'slick', coat: '#4b2a6b', legs: '#2a1e3a', hat: 'none', tie: 1, h: 74 },
   mayor: { skin: '#e8b890', hair: '#8a8a8a', style: 'bald', coat: '#2f3f5f', legs: '#1f2a3f', hat: 'none', chain: 1, h: 70 },
   mo: { skin: '#a8693f', hair: '#1e1e1e', style: 'short', coat: '#c9a227', legs: '#2b3550', hat: 'cap', vest: 1, h: 68 },
+  frankie: { skin: '#eebf95', hair: '#b4472a', style: 'short', coat: '#5a7f9f', legs: '#2b3550', hat: 'none', glasses: 1, h: 66 },
+  asha: { skin: '#a8693f', hair: '#1e1e1e', style: 'long', coat: '#2e7d5a', legs: '#2a1e3a', hat: 'none', scarf: '#c9a227', h: 64 },
+  okafor: { skin: '#5a3620', hair: '#d4d4d4', style: 'bald', coat: '#f5efe2', legs: '#3b3b3b', hat: 'none', glasses: 1, h: 66 },
+  holt: { skin: '#f1cfb2', hair: '#e3c27a', style: 'bun', coat: '#4b2a6b', legs: '#2a1e3a', hat: 'none', h: 70 },
 };
 // feet at (x, y). facing: 1 front, 0 back. walk: phase for swinging legs
 function drawPerson(c, x, y, L, o) {
@@ -108,7 +112,7 @@ function portrait(who, mood) {
   const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1), s = 96;
   c.width = c.height = s * d; c.style.width = c.style.height = s + 'px';
   const x = c.getContext('2d'); x.scale(d, d);
-  x.fillStyle = { nan: '#f6e1ea', crane: '#e6dcf2', mayor: '#dfe7f2', mo: '#f6efcf', lad: '#e3f1e6' }[who] || '#eee'; x.beginPath(); x.arc(48, 48, 48, 0, 7); x.fill();
+  x.fillStyle = { nan: '#f6e1ea', crane: '#e6dcf2', mayor: '#dfe7f2', mo: '#f6efcf', lad: '#e3f1e6', frankie: '#e2ecf4', asha: '#e1f2e8', okafor: '#f3ece0', holt: '#ece0f4' }[who] || '#eee'; x.beginPath(); x.arc(48, 48, 48, 0, 7); x.fill();
   x.save(); x.beginPath(); x.arc(48, 48, 46, 0, 7); x.clip();
   drawPerson(x, 48, 150, Object.assign({}, LOOKS[who], { h: 150 }), { front: 1, mood });
   x.restore();
@@ -265,7 +269,8 @@ function drawDecor(t) {
   for (const [x, y, c] of [[40, 520, '#c0392b'], [380, 520, '#2e86c1'], [40, 950 - 60, null]]) if (c) { g.fillStyle = '#7a5a3a'; g.fillRect(x - 24, y - 2, 4, 30); g.fillRect(x + 20, y - 2, 4, 30); g.fillStyle = c; g.fillRect(x - 28, y - 10, 56, 12); g.fillStyle = '#fff'; for (let i = 0; i < 56; i += 14) g.fillRect(x - 28 + i, y - 10, 7, 12); g.fillStyle = '#9a7a52'; g.fillRect(x - 26, y + 18, 52, 10); }
   if (S.stage < 1) hoarding(B.ZONES[1], 'Kettlewick Market', 'Take a market pitch to open it');
   if (S.stage < 2) hoarding(B.ZONES[2], 'The old cobbler\u2019s', 'Lease it to open the shop');
-  // high street: Crustco's flagship opposite
+  if (S.street) { van(B.VAN_HOME[0], B.VAN_HOME[1] + 6); label('Drive to the high street', B.VAN_HOME[0], B.VAN_HOME[1] + 32, '#fff', 8); }
+  // Cobbler's Lane: Crustco's flagship opposite
   g.fillStyle = '#5b2a86'; g.fillRect(300, 0, 110, 20); g.fillStyle = '#ffd84d'; g.font = 'bold 9px system-ui'; g.textAlign = 'center'; g.fillText('CRUSTCO', 355, 14);
 }
 function hoarding(Z, title, sub) {
@@ -286,8 +291,9 @@ function drawDwell() {
   g.strokeStyle = '#ffd34a'; g.lineCap = 'round'; g.beginPath(); g.arc(d.x, d.y, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g.stroke(); g.lineCap = 'butt';
 }
 // the bills tin: a money box on a little stand, with what's in it against what's due
-function drawTin() {
-  const [x, y] = B.TINS[S.stage], due = B.due(S), st = billState(), col = st === 'ok' ? '#9fe3b0' : st === 'bad' ? '#ff9a8a' : '#ffe08a';
+function drawTin(x, y) {
+  if (x == null) [x, y] = B.TINS[S.stage];
+  const due = B.due(S), st = billState(), col = st === 'ok' ? '#9fe3b0' : st === 'bad' ? '#ff9a8a' : '#ffe08a';
   ring(x, y, 20, st === 'ok' ? 'rgba(159,227,176,.7)' : 'rgba(255,224,138,.6)');
   g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x, y + 6, 14, 5, 0, 0, 7); g.fill();
   g.fillStyle = '#3a6a8a'; rr(x - 11, y - 14, 22, 18, 4); g.fill(); g.fillStyle = '#2a4a62'; g.fillRect(x - 6, y - 12, 12, 2.5);
@@ -400,6 +406,7 @@ const fx = { floats: [], flies: [], drops: [] };
 function float(t, x, y, col, size) { fx.floats.push({ t, x, y, col, a: 0, size: size || 13 }); }
 let mv = [0, 0], joy = null, paused = false, lastT = performance.now(), saveT = 0, wkPending = null;
 function render(dt, t) {
+  if (S.where === 'street' && S.street) return renderStreet(dt, t);
   // camera: follow the lad, keep inside the open part of town
   const vw = cw / k, vh = ch / k, P = S.pos;
   cam[0] += (P[0] - cam[0]) * Math.min(1, dt * 5); cam[1] += (P[1] - 40 - cam[1]) * Math.min(1, dt * 5);
@@ -470,7 +477,7 @@ function guide(t) {
   if (d > 220) { const ax = P[0] + dx / d * 40, ay = P[1] - 20 + dy / d * 40, a = Math.atan2(dy, dx); g.save(); g.translate(ax, ay); g.rotate(a); g.fillStyle = 'rgba(255,211,74,.9)'; g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -7); g.lineTo(-6, 7); g.closePath(); g.fill(); g.restore(); }
 }
 function weather(dt) {
-  const w = S.forecast; if ((w !== 'rain' && w !== 'snow') || S.pos[1] < B.ZONES[1].y1 && S.stage >= 1 && S.pos[1] < 940) { fx.drops.length = 0; return; }
+  const w = S.forecast; if ((w !== 'rain' && w !== 'snow') || S.where !== 'street' && S.pos[1] < B.ZONES[1].y1 && S.stage >= 1 && S.pos[1] < 940) { fx.drops.length = 0; return; }
   while (fx.drops.length < (w === 'rain' ? 80 : 50)) fx.drops.push({ x: rnd() * cw, y: rnd() * ch, v: w === 'rain' ? 500 + rnd() * 200 : 40 + rnd() * 30, s: rnd() });
   g.strokeStyle = 'rgba(200,215,235,.5)'; g.fillStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.2;
   for (const d of fx.drops) { d.y += d.v * dt; if (d.y > ch) { d.y = -10; d.x = rnd() * cw; } if (w === 'rain') { g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - 2, d.y + 10); g.stroke(); } else { g.beginPath(); g.arc(d.x, d.y, 1.6 + d.s, 0, 7); g.fill(); } }
@@ -479,6 +486,202 @@ function drawJoy() {
   if (!joy) return;
   g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(joy.x, joy.y, 46, 0, 7); g.stroke();
   g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(joy.kx, joy.ky, 22, 0, 7); g.fill();
+}
+
+
+// ---------- the high street ----------
+const UCOL = { pies: '#7a2a1a', bakery: '#b8742a', cafe: '#2e6b8a', butty: '#3f7f3a' };
+const uSign = ty => ({ pies: shopName(), bakery: (S.name || 'Hot') + '\u2019s Bakery', cafe: 'Caf\u00e9 ' + (S.name || 'Hot'), butty: (S.name || 'Hot') + '\u2019s Butties' })[ty];
+const walkers = [], cars = [];
+function okaforFree(S) { const U = S.street.units.u3; U.owner = 'empty'; U.type = null; U.held = 1; U.price = Math.round(B.UNIT.u3.cost / 2); }
+function streetCam(dt) {
+  const vw = cw / k, vh = ch / k, P = S.street.pos;
+  cam[0] += (P[0] - cam[0]) * Math.min(1, dt * 5); cam[1] += (P[1] - 40 - cam[1]) * Math.min(1, dt * 5);
+  const cx = vw >= B.SW ? B.SW / 2 : Math.max(vw / 2, Math.min(B.SW - vw / 2, cam[0]));
+  const cy = Math.max(230 + vh / 2 - 60, Math.min(B.SH - vh / 2 + 110, cam[1]));
+  return [cw / 2 - cx * k, ch / 2 - cy * k];
+}
+function drawStreetGround(t) {
+  // the Town Hall and its square
+  g.fillStyle = '#3a3640'; g.fillRect(0, 0, B.SW, 400);
+  g.fillStyle = '#d8cfc0'; g.fillRect(0, 380, B.SW, B.BAND[0] - 380);
+  g.strokeStyle = 'rgba(0,0,0,.07)'; g.lineWidth = 1; for (let y = 380; y < B.BAND[0]; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(B.SW, y); g.stroke(); }
+  g.fillStyle = '#b8a888'; g.fillRect(70, 240, 280, 150); g.fillStyle = '#9a8a6a'; g.beginPath(); g.moveTo(60, 244); g.lineTo(210, 190); g.lineTo(360, 244); g.closePath(); g.fill();
+  g.fillStyle = '#efe6d2'; for (let x = 90; x < 340; x += 40) g.fillRect(x, 270, 12, 110);
+  g.fillStyle = '#f5f0e0'; g.beginPath(); g.arc(210, 222, 14, 0, 7); g.fill(); g.strokeStyle = '#333'; g.lineWidth = 1.5; g.stroke();
+  const h = B.hour(S); g.beginPath(); g.moveTo(210, 222); g.lineTo(210 + Math.sin(h / 12 * 6.283) * 7, 222 - Math.cos(h / 12 * 6.283) * 7); g.moveTo(210, 222); g.lineTo(210 + Math.sin(h * 6.283) * 11, 222 - Math.cos(h * 6.283) * 11); g.stroke();
+  g.fillStyle = '#3a2a1a'; g.font = 'bold 13px Georgia,serif'; g.textAlign = 'center'; g.fillText('KETTLEWICK TOWN HALL', 210, 262);
+  g.fillStyle = '#c8bca4'; g.fillRect(150, 384, 120, 14); g.fillRect(140, 396, 140, 10);
+  if (S.street.camp || S.street.mayor) { for (const x of [100, 320]) { g.fillStyle = '#7a5a3a'; g.fillRect(x, 300, 3, 80); g.fillStyle = S.street.mayor ? '#e3c13a' : '#c0392b'; g.fillRect(x + 3, 300, 30, 18); } }
+  // pavements, the road, the units either side
+  g.fillStyle = '#c9c6be'; g.fillRect(130, B.BAND[0], 40, B.BAND[1] - B.BAND[0]); g.fillRect(250, B.BAND[0], 40, B.BAND[1] - B.BAND[0]);
+  g.fillStyle = '#55555c'; g.fillRect(170, B.BAND[0], 80, B.BAND[1] - B.BAND[0]);
+  g.fillStyle = '#e8e2d0'; for (let y = B.BAND[0] + 10; y < B.BAND[1]; y += 50) g.fillRect(208, y, 4, 26);
+  // the car park
+  g.fillStyle = '#4a4a52'; g.fillRect(0, B.BAND[1], B.SW, B.SH - B.BAND[1]);
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; for (let x = 20; x < B.SW; x += 50) { g.beginPath(); g.moveTo(x, B.BAND[1] + 20); g.lineTo(x, B.BAND[1] + 60); g.stroke(); }
+  label('THE HIGH STREET', 210, B.BAND[1] + 14, '#ffe08a', 11);
+  // the van home
+  van(B.VAN_AT[0], B.VAN_AT[1]); label('Drive back to Cobbler\u2019s Lane', B.VAN_AT[0], B.VAN_AT[1] + 26, '#fff', 8);
+}
+function van(x, y) {
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 10, 34, 8, 0, 0, 7); g.fill();
+  g.fillStyle = '#2e6b4a'; rr(x - 32, y - 22, 48, 30, 5); g.fill(); g.fillStyle = '#3f8a60'; rr(x + 14, y - 14, 18, 22, 4); g.fill();
+  g.fillStyle = '#bfe0f0'; g.fillRect(x + 18, y - 10, 10, 8);
+  g.fillStyle = '#f2e6c8'; g.font = 'bold 7px Georgia,serif'; g.textAlign = 'center'; g.fillText('PIES', x - 8, y - 4);
+  g.fillStyle = '#222'; g.beginPath(); g.arc(x - 20, y + 8, 5, 0, 7); g.arc(x + 18, y + 8, 5, 0, 7); g.fill();
+}
+function drawUnit(u, t) {
+  const U = S.street.units[u.id], x0 = u.side < 0 ? 0 : 290, w = 130, y0 = u.y - 95, h = 190, front = u.side < 0 ? 106 : 290;
+  const col = U.owner === 'you' ? (UCOL[U.type] || '#6a5a4a') : U.owner === 'crustco' ? '#5b2a86' : U.owner === 'local' ? (u.id === 'u3' ? '#3a5a7a' : '#4a7a4a') : '#8a8278';
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x0 + 3, y0 + 6, w, h);
+  g.fillStyle = '#9a8f80'; g.fillRect(x0, y0, w, h);                 // the roof
+  g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x0, y0, w, 8);
+  g.fillStyle = col; g.fillRect(front, y0 + 6, 24, h - 12);            // the shopfront along the pavement
+  g.fillStyle = U.owner === 'empty' ? '#c8b89a' : 'rgba(220,240,255,.75)';
+  g.fillRect(front + 5, y0 + 18, 14, 60); g.fillRect(front + 5, y0 + h - 78, 14, 60);
+  if (U.owner === 'empty') { g.strokeStyle = '#8a6a4a'; g.lineWidth = 3; for (const yy of [y0 + 18, y0 + h - 78]) { g.beginPath(); g.moveTo(front + 5, yy); g.lineTo(front + 19, yy + 60); g.moveTo(front + 19, yy); g.lineTo(front + 5, yy + 60); g.stroke(); } }
+  if (U.owner === 'you' && U.fit >= 1) { g.fillStyle = '#f5efe2'; for (let yy = y0 + 6; yy < y0 + h - 6; yy += 16) g.fillRect(u.side < 0 ? front + 22 : front - 6, yy, 8, 8); g.fillStyle = col; for (let yy = y0 + 14; yy < y0 + h - 6; yy += 16) g.fillRect(u.side < 0 ? front + 22 : front - 6, yy, 8, 8); }
+  if (U.owner === 'you' && U.fit >= 2) { for (let yy = y0 + 12; yy < y0 + h; yy += 22) { g.fillStyle = `rgba(255,220,120,${0.5 + 0.5 * Math.sin(t * 3 + yy)})`; g.beginPath(); g.arc(front + 12, yy, 2.5, 0, 7); g.fill(); } }
+  if (u.id === 'u3' && U.owner === 'local') { g.fillStyle = '#fff'; g.fillRect(front + 26, u.y - 30, 6, 30); g.fillStyle = '#c0392b'; for (let i = 0; i < 30; i += 8) g.fillRect(front + 26, u.y - 30 + i, 6, 4); }
+  // the sign, on the roof where you can read it
+  const name = U.owner === 'you' ? (U.type ? uSign(U.type) : 'Yours: choose') : U.owner === 'crustco' ? 'CRUSTCO' : U.owner === 'local' ? (u.id === 'u3' ? 'Okafor\u2019s barbers' : 'Charity shop') : 'TO LET';
+  const sx = u.side < 0 ? 70 : 350;
+  g.fillStyle = U.owner === 'crustco' ? '#ffd84d' : '#f2e6c8'; rr(sx - 48, u.y - 12, 96, 22, 4); g.fill();
+  g.fillStyle = U.owner === 'crustco' ? '#5b2a86' : col; g.font = `bold ${name.length > 14 ? 8 : 10}px Georgia,serif`; g.textAlign = 'center'; g.fillText(name, sx, u.y + 3);
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '8px system-ui'; g.fillText(U.owner === 'you' && U.type ? B.UTYPES[U.type].name : u.name, sx, u.y + 22);
+  if (U.owner === 'you') {
+    const [dx, dy] = B.door(u);
+    if (!U.mgr) label('Needs a manager', sx, u.y - 24, '#ffb0a0', 9);
+    else if (U.sick) label(U.mgr.name + ' is off sick', sx, u.y - 24, '#ffcf9a', 8);
+    else { label(U.mgr.name + ' \u00b7 ' + B.MGR[U.mgr.mgr].name, sx, u.y - 24, '#cfe', 8); if (U.crew) label('+' + U.crew + ' crew', sx, u.y + 34, '#cfe', 7); }
+    // the takings by the door
+    const notes = Math.min(10, Math.ceil(U.pile / 10));
+    for (let i = 0; i < notes; i++) item(i % 3 === 2 ? 'coin' : 'note', dx - 8 + (i * 7) % 18, dy + 2 - Math.floor(i / 3) * 3, 0.8);
+    if (U.pile > 0) label(money(Math.round(U.pile)), dx, dy - 16, '#ffe08a', 9);
+    ring(dx, dy, 18, 'rgba(255,255,255,.3)');
+    if (U.prob) { const a = 0.6 + 0.4 * Math.sin(t * 6); g.globalAlpha = a; label('\u26a0\ufe0f ' + B.PROBS[U.prob.k].name, dx, dy + 24, '#ffb0a0', 8); g.globalAlpha = 1; label('Stand here to sort it: ' + money(Math.round(B.PROBS[U.prob.k].cost * (1 + 0.5 * (u.foot - 1)))), dx, dy + 36, '#fff', 7); }
+  }
+  if (U.owner === 'empty' && U.bid) { const a = 0.6 + 0.4 * Math.sin(t * 5); g.globalAlpha = a; label('CRUSTCO BID: ' + U.bid + ' DAY' + (U.bid > 1 ? 'S' : ''), sx, u.y - 26, '#ffd84d', 9); g.globalAlpha = 1; }
+  if (U.owner === 'empty' && U.held) label('Held by Mr Okafor', sx, u.y - 26, '#cfe', 8);
+}
+function drawPadAt(p, lock, paid, t) {
+  const [x, y] = p.at, left = p.cost - paid, can = !lock && S.bank >= left, big = p.kind === 'buy' || p.kind === 'stand';
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 4, 26, 11, 0, 0, 7); g.fill();
+  g.fillStyle = lock ? '#5a5a60' : can ? (big ? '#2e9a5a' : '#2e7d5a') : '#46524a'; g.beginPath(); g.ellipse(x, y, 25, 11, 0, 0, 7); g.fill();
+  if (can) { g.strokeStyle = `rgba(140,255,170,${0.5 + 0.4 * Math.sin(t * 5)})`; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, y, 28, 13, 0, 0, 7); g.stroke(); }
+  if (paid > 0) { g.strokeStyle = '#ffd34a'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 25, 11, 0, -Math.PI / 2, -Math.PI / 2 + paid / p.cost * Math.PI * 2); g.stroke(); }
+  icon(p.icon, x, y - 18, 0.9);
+  label(lock ? '\ud83d\udd12 ' + lock : money(left), x, y + 1, lock ? '#ddd' : '#ffe08a', 9);
+  label(p.name, x, y + 19, '#fff', 8);
+}
+function drawStreetPeople(dt, t) {
+  // people out shopping: more of them the busier the street
+  const want = 10 + B.mine(S).length * 3;
+  while (walkers.length < want) walkers.push({ x: rnd() < 0.5 ? 140 + rnd() * 24 : 256 + rnd() * 24, y: B.BAND[0] + rnd() * (B.BAND[1] - B.BAND[0]), v: (rnd() < 0.5 ? -1 : 1) * (28 + rnd() * 20), look: Math.floor(rnd() * 1e6) });
+  while (cars.length < 2) cars.push({ y: rnd() * B.SH, v: rnd() < 0.5 ? -110 : 110, c: pick(['#c0392b', '#2e86c1', '#e0e0e0', '#27ae60', '#333']) });
+  const ppl = [];
+  for (const w of walkers) { w.y += w.v * dt; if (w.y < B.BAND[0] - 20 || w.y > B.BAND[1] + 20) { w.v = -w.v; } ppl.push([w.y, () => person(w.x, w.y, lookOf(w.look), w.v < 0 ? -1 : 1, true, t)]); }
+  for (const u of B.mine(S)) { const U = S.street.units[u.id]; if (!U.mgr || U.sick) continue; const [dx, dy] = B.door(u), mx = dx + (u.side < 0 ? -26 : 26); ppl.push([dy - 20, () => { person(mx, dy - 20, U.mgr.look || (U.mgr.look = lookOf(Math.floor(rnd() * 1e6))), -u.side, false, t); }]); }
+  const P = S.street.pos; ppl.push([P[1], () => person(P[0], P[1], LAD, S.face, !!(mv[0] || mv[1]), t)]);
+  ppl.sort((a, b) => a[0] - b[0]).forEach(p => p[1]());
+  for (const c of cars) { c.y += c.v * dt; if (c.y < -60) c.y = B.SH + 40; if (c.y > B.SH + 60) c.y = 300; if (c.y > B.BAND[0] - 30 && c.y < B.BAND[1]) { const x = c.v < 0 ? 192 : 228; g.fillStyle = 'rgba(0,0,0,.25)'; rr(x - 11, c.y - 18, 24, 40, 6); g.fill(); g.fillStyle = c.c; rr(x - 12, c.y - 20, 24, 40, 6); g.fill(); g.fillStyle = 'rgba(200,230,255,.8)'; g.fillRect(x - 8, c.y + (c.v < 0 ? -14 : 6), 16, 8); } }
+}
+function renderStreet(dt, t) {
+  const [ox, oy] = streetCam(dt); view.ox = ox; view.oy = oy;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#2b2a33'; g.fillRect(0, 0, cw, ch);
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
+  drawStreetGround(t);
+  for (const u of B.UNITS) drawUnit(u, t);
+  const T = S.street;
+  for (const p of B.allSPads(S)) drawPadAt(p, B.sPadLock(S, p), T.paid[p.id] || 0, t);
+  drawTin(...B.STIN);
+  drawDwell();
+  drawStreetPeople(dt, t);
+  for (const f of fx.flies) { f.t += dt * 2.2; const q = Math.min(1, f.t); item(f.k || 'coin', f.x0 + (f.x1 - f.x0) * q, f.y0 + (f.y1 - f.y0) * q - Math.sin(q * Math.PI) * 30, 0.8); }
+  fx.flies = fx.flies.filter(f => f.t < 1);
+  for (const f of fx.floats) { f.a += dt; g.globalAlpha = Math.max(0, 1 - f.a / 1.3); label(f.t, f.x, f.y - f.a * 26, f.col, f.size); g.globalAlpha = 1; }
+  fx.floats = fx.floats.filter(f => f.a < 1.3);
+  guideStreet(t);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  weather(dt);
+  if (B.hour(S) > 16.5) { g.fillStyle = `rgba(40,30,80,${(B.hour(S) - 16.5) / 1.5 * 0.22})`; g.fillRect(0, 0, cw, ch); }
+  drawJoy();
+}
+function guideStreet(t) {
+  const T = S.street, P = T.pos;
+  let tg = null;
+  const probs = B.mine(S).filter(u => T.units[u.id].prob && S.bank >= B.PROBS[T.units[u.id].prob.k].cost * 1.3).map(u => B.door(u));
+  if (B.daysToBills(S) <= 2 && B.tinShort(S) > 0 && S.bank >= 1) tg = B.STIN;
+  else if (probs.length) tg = probs.sort((a, b) => Math.hypot(a[0] - P[0], a[1] - P[1]) - Math.hypot(b[0] - P[0], b[1] - P[1]))[0];
+  else { const pads = B.allSPads(S).filter(p => !B.sPadLock(S, p) && S.bank >= p.cost - (T.paid[p.id] || 0) && p.kind !== 'camp' || (p.kind === 'camp' && S.bank >= p.cost)); const bid = pads.find(p => p.kind === 'buy' && T.units[p.u].bid); const pp = bid || pads.find(p => p.kind === 'mgr') || pads.find(p => p.kind === 'stand') || pads.sort((a, b) => a.cost - b.cost)[0]; if (pp) tg = pp.at; }
+  if (!tg) return;
+  const [x, y] = tg, b = Math.abs(Math.sin(t * 4)) * 8;
+  g.fillStyle = '#ffd34a'; g.strokeStyle = '#7a4a10'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(x, y - 30 - b); g.lineTo(x - 9, y - 46 - b); g.lineTo(x - 4, y - 46 - b); g.lineTo(x - 4, y - 58 - b); g.lineTo(x + 4, y - 58 - b); g.lineTo(x + 4, y - 46 - b); g.lineTo(x + 9, y - 46 - b); g.closePath(); g.fill(); g.stroke();
+  const dx = x - P[0], dy = y - P[1], d = Math.hypot(dx, dy);
+  if (d > 220) { const ax = P[0] + dx / d * 40, ay = P[1] - 20 + dy / d * 40, a = Math.atan2(dy, dx); g.save(); g.translate(ax, ay); g.rotate(a); g.fillStyle = 'rgba(255,211,74,.9)'; g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -7); g.lineTo(-6, 7); g.closePath(); g.fill(); g.restore(); }
+}
+// after buying a unit: what it sells, then who runs it
+async function unitBought(uid) {
+  paused = true; const u = B.UNIT[uid], U = S.street.units[uid];
+  sfx.up(); buzz([30, 30, 80]); diary('Took the lease on ' + u.name + '.', true);
+  const r = await sheet(`<h2>${esc(u.name)} is yours</h2><p class="small">What will it be? You can\u2019t change it later. Rent ${money(u.rent)} a week.</p>
+    <div class="list">${Object.entries(B.UTYPES).map(([k, d]) => `<div class="it"><div><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></div><button data-m="ty" data-v="${k}">Open it</button></div>`).join('')}</div>`);
+  U.type = r.v || 'pies'; S.story.ctx = u.name;
+  if (!S.story.unit1) await story('unit1');
+  await chooseMgr(uid);
+  save(); resume();
+}
+// who could run a unit: Kettlewick staff with three stars or already managing
+const mgrReady = () => S.staff.filter(w => w.mgr || B.stars(w) >= 3);
+async function chooseMgr(uid) {
+  const u = B.UNIT[uid], ready = mgrReady();
+  const r = await sheet(`<h2>Who runs ${esc(u.name)}?</h2>
+    ${ready.length ? `<p class="small">Your three-star staff and managers can move over from Kettlewick. They\u2019re paid street rates.</p><div class="list">${ready.map(w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small><span class="stars">${starsOf(w)}</span> ${w.mgr ? esc(B.MGR[w.mgr].name) + ' manager, ' : ''}now at ${esc(placeName(B.zoneOf(S, w)).toLowerCase())} \u00b7 ${money(B.mgrWage(w))} a week here</small></div><button data-m="pick" data-v="${w.id}">Send</button></div>`).join('')}</div>` : '<p class="small">Nobody at Kettlewick has three stars yet.</p>'}
+    <p class="small">Or hire one at the job centre in the car park: ${money(B.SPAD.jobs.cost)} to find someone, and they come ready.</p>
+    <button class="wide" data-m="later">Later</button>`);
+  if (r.a !== 'pick') { nanSay('That unit stays shut till someone runs it. The job centre\u2019s in the car park.', 7); return; }
+  const w = S.staff.find(x => x.id === r.v); if (!w) return;
+  if (!w.mgr) { const q = await sheet(`<h2>What kind of manager is ${esc(w.name)}?</h2><div class="list">${Object.entries(B.MGR).map(([k, d]) => `<div class="it"><div><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></div><button data-m="st" data-v="${k}">Pick</button></div>`).join('')}</div>`); w.mgr = q.v || 'sharp'; }
+  B.placeMgr(S, w, uid); diary(w.name + ' now runs ' + u.name + '.', true); toast(w.name + ' runs ' + u.name + ' now.');
+}
+async function jobCentre() {
+  paused = true;
+  const c = B.mgrCandidates(S, rnd), free = B.mine(S).filter(u => !S.street.units[u.id].mgr);
+  const r = await sheet(`<h2>The job centre</h2><p class="small">Managers ready to start: three stars and their own way of doing things. Street pay.</p>
+    <div class="list">${c.map(w => `<div class="it"><div><b>${esc(w.name)}</b> <span class="tr m">${esc(B.MGR[w.mgr].name)}</span> ${traitChips(w)}<small>${esc(B.MGR[w.mgr].desc)} \u00b7 ${money(B.mgrWage(w))} a week</small></div><button data-m="h" data-v="${w.id}">Hire</button></div>`).join('')}</div>`);
+  const w = c.find(x => x.id === r.v) || c[0];
+  let uid = free[0] && free[0].id;
+  if (free.length > 1) { const q = await sheet(`<h2>Where does ${esc(w.name)} go?</h2>${free.map(u => `<button class="wide" data-m="u" data-v="${u.id}">${esc(u.name)}</button>`).join('')}`); uid = q.v || uid; }
+  if (uid) { B.placeMgr(S, w, uid); diary('Hired ' + w.name + ' to run ' + B.UNIT[uid].name + '.', true); toast(w.name + ' runs ' + B.UNIT[uid].name + ' now.'); sfx.up(); }
+  save(); resume();
+}
+async function drive(to) {
+  paused = true; closeSheet();
+  if (to === 'street') { S.where = 'street'; S.street.pos = [B.VAN_AT[0], B.VAN_AT[1] - 60]; }
+  else { S.where = 'town'; S.pos = [B.VAN_HOME[0], B.VAN_HOME[1] + 60]; }
+  cam[0] = to === 'street' ? S.street.pos[0] : S.pos[0]; cam[1] = to === 'street' ? S.street.pos[1] : S.pos[1];
+  playScreen(); toast(to === 'street' ? 'The High Street' : 'Back on Cobbler\u2019s Lane');
+  if (to === 'street' && !S.story.street) await story('street');
+  save(); resume();
+}
+// story beats on the street, one at a time, when nothing else is open
+let beatT = 0, beating = false;
+async function beats(dt) {
+  if (beating || !S.street || S.where !== 'street' || document.querySelector('.sheet-wrap')) return;
+  beatT += dt; if (beatT < 1.5) return; beatT = 0;
+  const n = B.mine(S).length, T = S.street, st = S.story;
+  let key = null;
+  if (n >= 2 && !st.okafor && T.units.u3.owner === 'local') key = 'okafor';
+  else if (n >= 3 && !st.gazette) key = 'gazette';
+  else if (n >= 4 && !st.holt) key = 'holt';
+  else if (n >= 4 && !st.charity && T.units.u8.owner === 'local') key = 'charity';
+  else if (!st.scandal && (n >= 4 && B.chain(S) >= 50 || st.asked && n >= 3 && B.chain(S) >= 45)) key = 'scandal';
+  else if (T.camp && T.camp.day >= 2 && !T.camp.hustings) { T.camp.hustings = 1; key = 'hustings'; }
+  else if (T.camp && T.camp.day >= 4 && !T.camp.dirty) { T.camp.dirty = 1; key = 'dirty'; }
+  if (!key) return;
+  beating = true; paused = true; await story(key); beating = false; resume();
 }
 
 // ---------- HUD ----------
@@ -490,9 +693,9 @@ function hud() {
   const set = (sel, html) => { const el = ui.querySelector(sel); if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } };
   set('.h-bank', money(S.bank));
   set('.h-carry', `\ud83e\udd67 ${S.stack.length}/${B.carry(S)}`);
-  set('.h-place', `<b>${esc(st.name)}</b><span class="${cover}">${S.grace && !bill ? 'First week free' : `${S.grace ? 'Wages' : esc(st.billName) + (S.staff.length ? ' + wages' : '')}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''} \u00b7 tin ${money(S.pot)}`}${S.strikes ? ' \u00b7 1 missed' : ''}</span>`);
-  set('.h-lv', `<b>Lv ${S.level}</b> ${esc(st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
-  set('.h-chain', `\ud83c\udfc5 Mayor\u2019s chain ${B.chain(S)}%`);
+  set('.h-place', `<b>${esc(S.where === 'street' ? 'The High Street' : st.name)}</b><span class="${cover}">${S.grace && !bill ? 'First week free' : `${S.grace ? 'Wages' : esc(st.billName) + (S.staff.length ? ' + wages' : '')}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''} \u00b7 tin ${money(S.pot)}`}${S.strikes ? ' \u00b7 1 missed' : ''}</span>`);
+  set('.h-lv', `<b>Lv ${S.level}</b> ${esc(S.street && S.street.mayor ? 'Mayor' : S.street && B.mine(S).length ? 'High street trader' : st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
+  set('.h-chain', S.street && S.street.camp ? `\ud83d\uddf3\ufe0f Polls ${B.poll(S)}% \u00b7 day ${S.street.camp.day + 1} of ${B.CAMP_DAYS}` : S.street && S.street.mayor ? '\ud83c\udfc5 Mayor of Kettlewick' : `\ud83c\udfc5 Mayor\u2019s chain ${B.chain(S)}%`);
   set('.h-day', `${B.dayName(S.day).slice(0, 3)} ${(hh > 12 ? hh - 12 : hh)}:${String(mm).padStart(2, '0')}${hh >= 12 ? 'pm' : 'am'} \u00b7 ${esc(B.WEATHER[S.forecast].name)} \u00b7 \u2764\ufe0f ${Math.round(S.rep)}`);
   const sk = ui.querySelector('[data-a=skills] .dot'); if (sk) sk.hidden = !S.sp;
 }
@@ -532,28 +735,37 @@ function nanTip() {
 
 // ---------- events from the rules ----------
 let upN = 0, crossT = 0, brokeT = 0, fullT = 0, lockT = 0;
+const ME = () => S.where === 'street' && S.street ? S.street.pos : S.pos;
 function handle(ev) {
   for (const e of ev) {
     if (e.t === 'sale') { float('+' + money(e.n), e.x, e.y - 60, e.order ? '#ffd84d' : '#ffe08a', e.order ? 15 : 12); fx.flies.push({ k: 'note', x0: e.x, y0: e.y - 30, x1: B.COUNTERS[e.z].cash[0], y1: B.COUNTERS[e.z].cash[1], t: 0 }); if (e.z === S.stage) sfx.coin(); if (e.order) nanSay('A big order! Builders off the site. They tip well, them.', 4); }
-    else if (e.t === 'coins') { if (++upN % 3 === 0) { tone(1100 + rnd() * 300, 0.05, 'square', 0.04); buzz(5); } if (e.till) float('+' + money(e.n), B.COUNTERS[S.stage].cash[0], B.COUNTERS[S.stage].cash[1] - 20, '#9fe3b0'); }
+    else if (e.t === 'coins') { if (++upN % 3 === 0) { tone(1100 + rnd() * 300, 0.05, 'square', 0.04); buzz(5); } if (e.till && S.where !== 'street') float('+' + money(e.n), B.COUNTERS[S.stage].cash[0], B.COUNTERS[S.stage].cash[1] - 20, '#9fe3b0'); }
     else if (e.t === 'buy') { tone(520, 0.04, 'triangle', 0.05); if (++upN % 2 === 0) buzz(4); float('\u2212' + money(Math.round(e.n * 100) / 100), e.x, e.y - 30, '#ffb0a0', 9); }
     else if (e.t === 'up' || e.t === 'down') { tone(e.t === 'up' ? 700 : 600, 0.04, 'triangle', 0.05); if (++upN % 2 === 0) buzz(4); }
-    else if (e.t === 'pay') { fx.flies.push({ k: 'coin', x0: S.pos[0], y0: S.pos[1] - 30, x1: e.x, y1: e.y, t: 0 }); if (++upN % 2 === 0) { tone(900, 0.03, 'square', 0.03); buzz(3); } }
+    else if (e.t === 'pay') { fx.flies.push({ k: 'coin', x0: ME()[0], y0: ME()[1] - 30, x1: e.x, y1: e.y, t: 0 }); if (++upN % 2 === 0) { tone(900, 0.03, 'square', 0.03); buzz(3); } }
     else if (e.t === 'built') built(e);
     else if (e.t === 'cross') { float('Tut!', e.x, e.y - 60, '#ffb0a0'); sfx.no(); if (crossT <= 0) { nanSay(pick(['They gave up waiting. Keep that shelf full, love.', 'Lost one. They\u2019ll be off to Crustco now.', 'Empty shelf, empty pockets. Your grandad used to say that.']), 4); crossT = 25; } }
     else if (e.t === 'swap') float('Go on then', e.x, e.y - 60, '#fff');
-    else if (e.t === 'tin') { if (++upN % 3 === 0) tone(700 + rnd() * 200, 0.05, 'square', 0.04); if (rnd() < 0.3) fx.flies.push({ k: 'coin', x0: S.pos[0], y0: S.pos[1] - 30, x1: e.x, y1: e.y, t: 0 }); }
+    else if (e.t === 'tin') { if (++upN % 3 === 0) tone(700 + rnd() * 200, 0.05, 'square', 0.04); if (rnd() < 0.3) fx.flies.push({ k: 'coin', x0: ME()[0], y0: ME()[1] - 30, x1: e.x, y1: e.y, t: 0 }); }
     else if (e.t === 'tinfull') { float('Sunday\u2019s covered', B.TINS[S.stage][0], B.TINS[S.stage][1] - 34, '#9fe3b0', 12); sfx.up(); }
     else if (e.t === 'shortwarn') { sfx.no(); buzz([40, 40, 40]); nanSay(`Hang on. Spend that and you\u2019re ${money(e.short)} short for Sunday\u2019s bills. Step off and on again if you\u2019re sure.`, 7); float('Bills due!', e.x, e.y - 40, '#ffb0a0', 12); }
     else if (e.t === 'broke' && brokeT <= 0) { brokeT = 6; float('Not enough money', e.x, e.y - 30, '#ffb0a0', 11); sfx.no(); }
-    else if (e.t === 'full' && fullT <= 0) { fullT = 4; float('Hands full', S.pos[0], S.pos[1] - 60, '#ffb0a0', 11); }
+    else if (e.t === 'full' && fullT <= 0) { fullT = 4; float('Hands full', ME()[0], ME()[1] - 60, '#ffb0a0', 11); }
     else if (e.t === 'locked' && lockT <= 0) { lockT = 4; const p = B.PAD[e.id]; float('Needs ' + B.padLock(S, p).toLowerCase(), p.at[0], p.at[1] - 40, '#ffcf9a', 11); }
     else if (e.t === 'empty' && fullT <= 0) { fullT = 3; float('Empty. A delivery\u2019s coming', e.x, e.y - 30, '#ffcf9a', 10); }
     else if (e.t === 'drop') float(e.who + ' dropped one!', e.x, e.y - 50, '#ffb0a0', 10);
-    else if (e.t === 'level') { sfx.up(); float('LEVEL ' + e.lv + '!', S.pos[0], S.pos[1] - 80, '#ffd84d', 16); diary('Reached level ' + e.lv + '.', true); toast('Level ' + e.lv + '. A skill point to spend.'); }
+    else if (e.t === 'level') { sfx.up(); float('LEVEL ' + e.lv + '!', ME()[0], ME()[1] - 80, '#ffd84d', 16); diary('Reached level ' + e.lv + '.', true); toast('Level ' + e.lv + '. A skill point to spend.'); }
     else if (e.t === 'nan') { nanSay('Here, ten quid for ingredients. Don\u2019t tell your mother.', 6); diary('Nan lent you \u00a310.', false); }
     else if (e.t === 'bin') tone(220, 0.05, 'sawtooth', 0.04);
     else if (e.t === 'day') endDay(e);
+    else if (e.t === 'usale') { const u = B.UNIT[e.u], d = B.door(u), P = ME(); if (S.where === 'street' && Math.abs(d[1] - P[1]) < 260 && rnd() < 0.3) { float('+' + money(e.n), d[0], d[1] - 30, '#9fe3b0', 10); if (rnd() < 0.3) tone(1200 + rnd() * 200, 0.04, 'square', 0.025); } }
+    else if (e.t === 'ubought') unitBought(e.u);
+    else if (e.t === 'sbuilt') { sfx.up(); buzz([30, 30, 80]); float(e.name.toUpperCase() + '!', e.x, e.y - 50, '#ffd84d', 14); diary('Paid for: ' + e.name + '.', true); if (e.civic) nanSay(pick(['The council\u2019s noticed that. So has the Gazette.', 'People stop me in the Co-op to say thanks for that.', 'That\u2019s the chain getting closer, love.']), 6); save(); }
+    else if (e.t === 'fixed') { sfx.coin(); float('Sorted!', e.x, e.y - 40, '#9fe3b0', 13); diary('Sorted out ' + e.name.toLowerCase() + ' at ' + B.UNIT[e.u].name + ' (' + money(Math.round(e.cost)) + ').', true); }
+    else if (e.t === 'drive') drive(e.to);
+    else if (e.t === 'mgrhire') jobCentre();
+    else if (e.t === 'stand') { (async () => { paused = true; diary('Stood for mayor against Pryce.', true); await story('campaign'); resume(); })(); }
+    else if (e.t === 'slocked' && lockT <= 0) { lockT = 4; float('Needs mayor\u2019s chain ' + e.lock.replace('Chain ', ''), e.x, e.y - 40, '#ffcf9a', 11); }
   }
 }
 async function built(e) {
@@ -563,15 +775,30 @@ async function built(e) {
   if (S.intro === 6 && !S.story.firstPad) { S.story.firstPad = 1; nanSay('Look at you, spending money like a proper business.', 5); }
   if (e.kind === 'hire' || e.kind === 'site') { paused = true; await hireSheet(); paused = false; }
   else if (e.kind === 'move') { paused = true; S.pos = [B.COUNTERS[S.stage].drop[0], B.COUNTERS[S.stage].drop[1] + 40]; await story(S.stage === 1 ? 'stall' : 'shop'); paused = false; toast('Your first week\u2019s ' + B.STAGES[S.stage].billName.toLowerCase() + ' is free.'); }
-  else if (e.kind === 'end') { paused = true; await story('van'); paused = false; }
+  else if (e.kind === 'end') { paused = true; await story('van'); paused = false; diary('Bought the old van. The high street\u2019s next.', true); }
   else if (P.civic) { nanSay(e.id === 'band' ? 'The mayor came to hear the band. He shook your hand, and he wiped it after.' : 'The council\u2019s noticed you. That\u2019s the chain getting closer.', 6); }
   save();
 }
 async function endDay(e) {
+  if (e.street) {
+    const st = e.street;
+    if (st.banked > 0) toast('Your managers banked ' + money(Math.round(st.banked)) + ' from the high street.');
+    st.probs.forEach(p => diary('Trouble on the high street. ' + p + '.', false));
+    if (st.probs.length && S.where === 'street') nanSay('Trouble at ' + st.probs[0].split(':')[0] + '. Go and stand by the door to sort it.', 7);
+    for (const n of st.took) { diary('Crustco took ' + n + '.', false); if (!S.story.crusttook) { S.story.ctx = n; paused = true; await story('crusttook'); resume(); } }
+  }
+  if (e.camp) {
+    if (e.camp.vote) {
+      paused = true; S.story.ctx = String(e.camp.vote.share);
+      const v = e.camp.vote; diary(v.won ? 'Elected Mayor of Kettlewick with ' + v.share + '% of the vote!' : 'Lost the election: ' + v.share + '% of the vote.', v.won);
+      await sheet(`<h2>Election night</h2><p>The count\u2019s in at the Town Hall.</p><table class="sums"><tr><td>${esc(S.name || 'You')}</td><td>${v.share}%</td></tr><tr><td>Mayor Pryce</td><td>${100 - v.share}%</td></tr></table><button class="big" data-m="ok">${v.won ? 'Go on then' : 'Right'}</button>`);
+      await story(v.won ? 'won' : 'lostvote'); resume();
+    } else toast('Campaign day ' + e.camp.day + ' done. Polls: ' + e.camp.poll + '%.');
+  }
   diary(`${B.dayName(e.day)}: sold ${e.sold}, took ${money(Math.round(e.take))}${e.lost ? ', ' + e.lost + ' walked off' : ''}.`, true);
   if (!e.week && !S.story.tin && S.intro >= 6) { S.story.tin = 1; nanSay('See the blue tin by the counter? That\u2019s for the bills. Stand on it to put money by, and Sunday comes out of there first. I\u2019ll pop a quarter of your takings in too. Tap the bar at the top to see what\u2019s due.', 12); diary('Started a bills tin.', true); save(); return; }
   if (e.ready) e.ready.forEach(n => { diary(n + ' has three stars and could run a place. See Staff.', true); nanSay(n + '’s been grafting. Three stars. Make them a manager in Staff if you like.', 7); });
-  if (!e.week) { toast(`${B.dayName(e.day)} done: sold ${e.sold}, took ${money(Math.round(e.take))}. ${B.dayName(S.day)} tomorrow, ${B.WEATHER[S.forecast].name.toLowerCase()}.`); if (B.daysToBills(S) <= 3 && billState() !== 'ok') { const d = B.daysToBills(S), short = B.due(S) - S.pot - S.bank; nanSay(short > 0 ? `Bills in ${d} day${d > 1 ? 's' : ''} and you\u2019re ${money(short)} short. Sell, and don\u2019t spend.` : `Bills in ${d} day${d > 1 ? 's' : ''}. The tin\u2019s ${money(B.tinShort(S))} short. Stand on it by the counter and top it up.`, 8); } save(); return; }
+  if (!e.week) { toast(`${B.dayName(e.day)} done: sold ${e.sold}, took ${money(Math.round(e.take))}. ${B.dayName(S.day)} tomorrow, ${B.WEATHER[S.forecast].name.toLowerCase()}.`); if (B.daysToBills(S) <= 3 && billState() !== 'ok') { const d = B.daysToBills(S), short = B.due(S) - S.pot - S.bank; nanSay(short > 0 ? `Bills in ${d} day${d > 1 ? 's' : ''} and you\u2019re ${money(short)} short. Sell, and don\u2019t spend.` : `Bills in ${d} day${d > 1 ? 's' : ''}. The tin\u2019s ${money(B.tinShort(S))} short. Stand on it ${S.where === 'street' ? 'in the car park' : 'by the counter'} and top it up.`, 8); } save(); return; }
   const w = e.week; paused = true; save();
   if (w.lost) diary('Lost ' + w.lost.toLowerCase() + '. Couldn\u2019t pay two weeks running.', false);
   if (w.quit) diary(w.quit.join(' and ') + ' walked out. The manager drove them too hard.', false);
@@ -593,8 +820,10 @@ async function endDay(e) {
     <button class="big" data-m="ok">Back to work</button>`, 'eve');
   const por = document.querySelector('.eve .rival .por'); if (por) por.appendChild(portrait('crane', 'smug'));
   await p;
-  if (w.rival && !S.story.rival) await story('rival');
-  if (w.lost) await story('lost');
+  if (w.rival && !S.story.rival && !S.street) await story('rival');
+  if (w.rival && w.rival.bid && !S.story.crustbid) { S.story.ctx = B.UNIT[w.rival.bid].name; await story('crustbid'); }
+  if (w.rival && w.rival.out && !S.story.crustout) { S.story.ctx = w.rival.t.replace(/^Crustco (have pulled out of|shut) /, '').replace(/\.$/, ''); await story('crustout'); }
+  if (w.lost && !w.lostUnit) await story('lost');
   paused = false; lastT = performance.now(); save();
 }
 
@@ -662,10 +891,25 @@ function staffMenu() {
   sheet(`<h2>Staff</h2>${vac ? `<p class="bad">${vac} job${vac > 1 ? 's' : ''} going spare. Stand on the \u201cHire someone\u201d pad to fill ${vac > 1 ? 'them' : 'it'}.</p>` : ''}${gone.map(z => `<p class="bad">Nobody\u2019s minding ${z ? 'the stall' : 'Nan\u2019s barrow'}. Move someone there or use the pad by it.</p>`).join('')}
     <p class="small">Tap Manage to give someone a job, move them to another place or make them a manager. Pay goes with the place: the barrow pays least. A star for days worked, and at three stars they can run a place. Wages come out every Sunday.</p>
     ${places.join('')}
+    ${S.street && B.mine(S).length ? `<h3>The High Street</h3><div class="list">${B.mine(S).map(u => { const U = S.street.units[u.id], m = U.mgr; return `<div class="it"><div><b>${esc(u.name)}</b> <small>${U.type ? esc(B.UTYPES[U.type].name) : 'not open yet'}${U.fit ? ' \u00b7 ' + esc(B.FIT[U.fit - 1].name.toLowerCase()) + ' done' : ''}</small><small>${m ? `${esc(m.name)} <span class="tr m">${esc(B.MGR[m.mgr].name)}</span> ${traitChips(m)} ${money(B.mgrWage(m))} a week` : '<b class="bad">Needs a manager</b>'}${U.crew ? ` \u00b7 ${U.crew} crew at ${money(B.crewWage())} each` : ''}</small></div>${m ? `<button data-m="sm" data-v="${u.id}" data-keep="1">Manage</button>` : ''}</div>`; }).join('')}</div>` : ''}
     <button class="big" data-m="close">Done</button>`).then(async r => {
     if (r.a === 'fl') { const [z, d] = r.v.split(':').map(Number), steps = B.FLOAT_STEPS[z], i = Math.max(0, steps.indexOf(S.sites[z].target)); B.setFloat(S, z, steps[Math.max(0, Math.min(steps.length - 1, i + d))]); save(); return staffMenu(); }
     if (r.a === 'who') return workerSheet(S.staff.find(x => x.id === r.v));
+    if (r.a === 'sm') return streetMgrSheet(r.v);
     resume();
+  });
+}
+function streetMgrSheet(uid) {
+  const u = B.UNIT[uid], U = S.street.units[uid], m = U.mgr; if (!m) return staffMenu();
+  const free = B.mine(S).filter(x => x.id !== uid && !S.street.units[x.id].mgr && S.street.units[x.id].type);
+  sheet(`<h2>${esc(m.name)}</h2><p><span class="tr m">${esc(B.MGR[m.mgr].name)} manager</span> ${traitChips(m)}</p>
+    <p class="small">${esc(B.MGR[m.mgr].desc)}. Runs ${esc(u.name)} for ${money(B.mgrWage(m))} a week. ${m.traits.map(t => esc(B.TRAITS[t].desc)).join(', ')}.</p>
+    ${free.length ? `<h3>Move to</h3><div class="fl wrap">${free.map(x => `<button data-m="mv" data-v="${x.id}" data-keep="1">${esc(x.name)}</button>`).join('')}</div>` : ''}
+    <button class="wide ghost" data-m="fire" data-keep="1">Let ${esc(m.name)} go</button>
+    <button class="big" data-m="back" data-keep="1">Back</button>`).then(async r => {
+    if (r.a === 'mv') { S.street.units[r.v].mgr = m; U.mgr = null; diary(m.name + ' moved to ' + B.UNIT[r.v].name + '.', true); save(); return staffMenu(); }
+    if (r.a === 'fire') { const q = await sheet(`<h2>Let ${esc(m.name)} go?</h2><p>${esc(u.name)} shuts until someone else runs it.</p><button class="wide" data-m="no">Keep them</button><button class="wide ghost" data-m="yes">Let them go</button>`); if (q.a === 'yes') { U.mgr = null; diary('Let ' + m.name + ' go from ' + u.name + '.', false); save(); return staffMenu(); } return streetMgrSheet(uid); }
+    return staffMenu();
   });
 }
 function workerSheet(w) {
@@ -683,8 +927,10 @@ function workerSheet(w) {
     ${w.mgr ? '' : `<h3>Job</h3><div class="list">${Object.entries(B.ROLES).map(([k, d]) => `<div class="it"><div><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></div><button class="${(w.role || 'all') === k ? '' : 'ghost'}" data-m="role" data-v="${k}" data-keep="1">${(w.role || 'all') === k ? '\u2713' : 'Pick'}</button></div>`).join('')}</div>`}
     <h3>Works at</h3><div class="fl wrap">${moves.join('')}</div>
     <h3>Manager</h3>${mgrPart}
+    ${S.street && (w.mgr || st >= 3) && B.mine(S).some(u => !S.street.units[u.id].mgr && S.street.units[u.id].type) ? `<h3>The High Street</h3><p class="small">Run a unit on the high street at street pay (${money(B.mgrWage(w))} a week).${w.mgr ? '' : ' They\u2019ll be a Sharp manager.'}</p><div class="fl wrap">${B.mine(S).filter(u => !S.street.units[u.id].mgr && S.street.units[u.id].type).map(u => `<button data-m="unit" data-v="${u.id}" data-keep="1">${esc(u.name)}</button>`).join('')}</div>` : ''}
     <button class="wide ghost" data-m="fire" data-keep="1">Let ${esc(w.name)} go</button>
     <button class="big" data-m="back" data-keep="1">Back</button>`).then(async r => {
+    if (r.a === 'unit') { if (B.placeMgr(S, w, r.v)) { diary(w.name + ' now runs ' + B.UNIT[r.v].name + '.', true); toast(w.name + ' runs ' + B.UNIT[r.v].name + ' now.'); sfx.up(); } save(); return staffMenu(); }
     if (r.a === 'role') { w.role = r.v; save(); return workerSheet(w); }
     if (r.a === 'mv') { const err = B.moveTo(S, w, +r.v); if (err) toast(err); else { diary(w.name + ' moved to ' + placeName(+r.v).toLowerCase() + '.', true); toast(w.name + ' is off to ' + placeName(+r.v).toLowerCase() + '.'); } save(); return workerSheet(w); }
     if (r.a === 'up') { if (B.promote(S, w, r.v)) { sfx.up(); diary(w.name + ' now manages ' + placeName(z).toLowerCase() + ' (' + B.MGR[r.v].name + ').', true); toast(w.name + ' is the manager now.'); } save(); return workerSheet(w); }
@@ -721,16 +967,98 @@ const STORY = {
   rival: [['crane', 'Giles Crane. Crustco, regional. Cute barrow.'], ['crane', 'I give it a month. Nothing personal. It\u2019s just numbers.']],
   stall: [['mo', 'Mo, market inspector. Pitch fee\u2019s due every Sunday. First week\u2019s on me. Miss two after that and it goes to someone who\u2019ll pay.'], ['crane', 'A market stall. How quaint. We\u2019re opening a drive-through on the ring road.'], ['nan', 'Ignore him. Get some help on, love. You can\u2019t carry the whole market on two arms.']],
   shop: [['nan', 'The old cobbler\u2019s. Your grandad had his boots mended here.'], ['crane', 'I was about to buy this unit. You do know rent comes every week, whether people want pies or not?'], ['mayor', 'People are talking about you at the council. Keep it up and we may need a word.']],
-  van: [['mayor', 'The high street\u2019s going up for sale, unit by unit. Crustco want all of it.'], ['nan', 'Then you\u2019d best get there first. You\u2019ve got the van. The street\u2019s next.'], ['lad', 'The next part of the story is still being built. Keep trading in the meantime.']],
+  van: [['mayor', 'The high street\u2019s going up for sale, unit by unit. Crustco want all of it.'], ['nan', 'Then you\u2019d best get there first. You\u2019ve got the van.'], ['lad', 'The van\u2019s parked at the top of Cobbler\u2019s Lane. Stand by it to drive over. The shop keeps trading while you\u2019re gone.']],
+  street: [
+    ['crane', 'Welcome to the high street. Two of these units are ours already. The rest will be by Easter.'],
+    ['frankie', 'Frankie Doyle, Kettlewick Gazette. Is it true you started out on a pie barrow by the clock?'],
+    ['choice', [
+      { t: 'Nan\u2019s barrow, and proud of it', fx: S => { S.rep = Math.min(100, S.rep + 3); }, then: [['frankie', 'Lovely. That\u2019s the headline sorted.']] },
+      { t: 'Ask what Crustco are paying the council', fx: S => { S.story.asked = 1; }, then: [['frankie', 'Now that\u2019s a good question. Leave it with me.']] },
+    ]],
+    ['nan', 'Buy a unit, choose what it sells and put someone good in charge. You can\u2019t stand behind eight counters, love.'],
+    ['nan', 'Pop in now and then. Takings go up when the boss is in, and somebody has to sort the leaks.'],
+    ['nan', 'And mind the empty ones. If Crustco put in for a unit, you\u2019ve three days to beat them to it.'],
+  ],
+  unit1: [['asha', 'Asha Begum, councillor for this ward. Nice to see a local name over a shop door again.'], ['asha', 'Pryce won\u2019t like it. He\u2019s been very friendly with Crustco lately.'], ['nan', 'Every unit you open is a few more jobs round here. People remember that.']],
+  crustbid: [['crane', 'We\u2019ve put in for {u}. Three days, then it\u2019s ours.'], ['nan', 'Unless you pay for it first. Go and stand on it.']],
+  crusttook: [['crane', 'Signed and sealed. Nothing personal.'], ['nan', 'Let him have that one. Watch the others like a hawk.']],
+  crustout: [['crane', 'Head office say {u} \u201cdoesn\u2019t fit the portfolio\u201d. Enjoy it while it lasts.'], ['nan', 'That\u2019s them blinking first. Get in there.']],
+  okafor: [
+    ['okafor', 'Forty-one years I\u2019ve cut hair on this street. My knees have had enough.'],
+    ['okafor', 'Crane offered me a fortune for the lease. I\u2019d rather it went to the grandson of a man whose hair I cut every other Friday.'],
+    ['choice', [
+      { t: 'I\u2019ll take it, and keep your chair in the window', fx: S => { okaforFree(S); S.rep = Math.min(100, S.rep + 2); }, then: [['okafor', 'Good lad. Half price, and I\u2019ve told Crane to whistle.']] },
+      { t: 'I can\u2019t afford it just yet', fx: S => okaforFree(S), then: [['okafor', 'Then I\u2019ll hold it for you. Half price, whenever you\u2019re ready.']] },
+    ]],
+  ],
+  gazette: [
+    ['frankie', 'Front page interview. Three shops on the high street in no time. What\u2019s the secret?'],
+    ['choice', [
+      { t: 'Nan\u2019s recipe and getting up at five', fx: S => { S.rep = Math.min(100, S.rep + 5); }, then: [['frankie', 'Readers love a nan.'], ['nan', 'I\u2019ll want a copy for the fridge.']] },
+      { t: 'Crustco pies taste of the box they come in', fx: S => { S.street.civic += 5; S.street.angry = 1; }, then: [['frankie', 'Ooh. Can I quote you?'], ['crane', 'I read the Gazette. Expect us.']] },
+      { t: 'Jobs for people from round here', fx: S => { S.rep = Math.min(100, S.rep + 3); S.street.civic += 3; }, then: [['asha', 'That\u2019s the line. Keep saying it.']] },
+    ]],
+  ],
+  holt: [
+    ['holt', 'Vivienne Holt. I run Crustco. Giles tells me you\u2019re a nuisance.'],
+    ['holt', 'A quarter of a million for the lot. The barrow, the stall, the shop, the units. Walk away rich.'],
+    ['choice', [
+      { t: 'Not for sale', fx: S => { S.rep = Math.min(100, S.rep + 4); S.street.angry = 1; }, then: [['holt', 'Then we\u2019ll do this the expensive way.'], ['nan', 'Your grandad told them no as well. Twice.']] },
+      { t: 'Ask why Mayor Pryce is always at your parties', fx: S => { S.story.asked = 1; }, then: [['holt', 'I have no idea what you mean.'], ['frankie', 'I do. Give me a week.']] },
+    ]],
+  ],
+  charity: [['asha', 'The charity shop\u2019s moving to the new precinct. Their old unit by the Town Hall is up for lease.'], ['nan', 'Best spot on the street after the flagship. Crane will be after it.'], ['fx', S => { const U = S.street.units.u8; U.owner = 'empty'; U.type = null; }]],
+  scandal: [
+    ['frankie', 'Front page tomorrow. Mayor Pryce signed the market hall over to Crustco. For one pound. I\u2019ve got the papers.'],
+    ['asha', 'There\u2019ll be an election. Someone has to stand against him.'],
+    ['asha', 'I think it should be you. You\u2019ve put more into this town than he ever has.'],
+    ['nan', 'Mayor. Your grandad would\u2019ve laughed his head off. Then he\u2019d have voted twice.'],
+    ['lad', 'Stand for mayor on the Town Hall steps once the mayor\u2019s chain reaches 60%. Units, civic projects and your good name all count.'],
+  ],
+  campaign: [
+    ['asha', 'Seven days. Leaflet the town every day, hold a rally on the steps, and keep the shops busy. People notice a busy shop.'],
+    ['asha', 'The hustings are on day three. Think about what you\u2019ll say.'],
+    ['mayor', 'You sell pies. I run a town. People know the difference.'],
+    ['crane', 'Head office have asked me to help with Mr Pryce\u2019s campaign. Nothing personal.'],
+  ],
+  hustings: [
+    ['mayor', 'My opponent wants to run Kettlewick like a pie shop. So go on. What would you actually do?'],
+    ['choice', [
+      { t: 'Get the market hall back for the traders', fx: S => { S.street.camp.boost += 6; }, then: [['asha', 'The room liked that. A lot.']] },
+      { t: 'Cut the rates for local shops', fx: S => { S.street.camp.boost += 4; }, then: [['frankie', 'Popular with the shopkeepers, anyway.']] },
+      { t: 'Free pies for everyone', fx: S => { S.street.camp.boost -= 3; }, then: [['mayor', 'Bribery, ladies and gentlemen.'], ['nan', 'Bit much, love.']] },
+    ]],
+  ],
+  dirty: [['crane', 'Funny story in the Gazette today. A pie shop, a rat and a health inspector.'], ['fx', S => { if (S.rep < 70) S.street.camp.boost -= 5; }], ['frankie', 'Not my story, for the record. Crustco paid for that page.']],
+  won: [
+    ['mayor', 'I... congratulate my opponent.'],
+    ['nan', 'Come here. Let me put this on you.'],
+    ['nan', 'Your grandad pushed that barrow for forty years so you could do this. Look at you.'],
+    ['crane', 'Head office are reviewing our position in Kettlewick. I may be reviewed with it.'],
+    ['asha', 'Right then, Mayor {name}. First job: the market hall goes back to the traders.'],
+    ['lad', 'You\u2019re the Mayor of Kettlewick. Rent on your units is halved and Crustco are packing up, one unit at a time. Keep trading: the town\u2019s yours.'],
+  ],
+  lostvote: [['mayor', 'The people have spoken. Pies are not policy.'], ['asha', '{u}% of the vote. Close. We go again in two weeks.'], ['nan', 'Your grandad lost the lot twice and built it back both times. Chin up.']],
   lost: [['crane', 'Told you. Nothing personal.'], ['nan', 'Chin up. Your grandad lost the lot twice and built it back both times.']],
 };
-const WHO = { nan: 'Nan', crane: 'Giles Crane', mayor: 'Mayor Pryce', mo: 'Mo', lad: () => S.name || 'You' };
-async function story(key) {
-  for (const [who, t] of STORY[key]) {
-    const p = sheet(`<div class="story"><div class="por"></div><div><b>${esc(typeof WHO[who] === 'function' ? WHO[who]() : WHO[who])}</b><p>${esc(t)}</p></div></div><button class="big" data-m="next">Next</button>`, 'storyw');
-    const por = document.querySelector('.storyw .por'); if (por) por.appendChild(portrait(who, who === 'crane' ? 'smug' : 'happy'));
+const WHO = { nan: 'Nan', crane: 'Giles Crane', mayor: 'Mayor Pryce', mo: 'Mo', lad: () => S.name || 'You', frankie: 'Frankie Doyle, the Gazette', asha: 'Councillor Asha Begum', okafor: 'Mr Okafor', holt: 'Vivienne Holt, Crustco' };
+// a story is lines of [who, text]. ['choice', [{ t, fx, then }]] asks; ['fx', fn] just happens. {name} and {u} fill in.
+const fill = t => t.replace(/\{name\}/g, S.name || 'love').replace(/\{u\}/g, S.story.ctx || 'that unit');
+async function storyLines(lines) {
+  for (const L of lines) {
+    if (L[0] === 'fx') { L[1](S); continue; }
+    if (L[0] === 'choice') {
+      const r = await sheet(`<div class="story choice"><p class="small">What do you say?</p>${L[1].map((c, i) => `<button class="wide" data-m="c" data-v="${i}">${esc(fill(c.t))}</button>`).join('')}</div>`, 'storyw');
+      const c = L[1][+r.v] || L[1][0]; if (c.fx) c.fx(S); if (c.then) await storyLines(c.then); continue;
+    }
+    const [who, t] = L;
+    const p = sheet(`<div class="story"><div class="por"></div><div><b>${esc(typeof WHO[who] === 'function' ? WHO[who]() : WHO[who])}</b><p>${esc(fill(t))}</p></div></div><button class="big" data-m="next">Next</button>`, 'storyw');
+    const por = document.querySelector('.storyw .por'); if (por) por.appendChild(portrait(who, who === 'crane' || who === 'holt' ? 'smug' : 'happy'));
     await p;
   }
+}
+async function story(key) {
+  await storyLines(STORY[key]);
   S.story[key] = 1; save();
 }
 
@@ -803,11 +1131,12 @@ function frame(now) {
       const ev = [];
       let m = mv; if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) m = [(keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)];
       B.step(S, dt, ev, true);
-      B.player(S, dt, (m[0] || m[1]) ? m : null, ev);
+      if (S.where === 'street' && S.street) B.streetPlayer(S, dt, (m[0] || m[1]) ? m : null, ev); else B.player(S, dt, (m[0] || m[1]) ? m : null, ev);
       handle(ev);
       crossT -= dt; brokeT -= dt; fullT -= dt; lockT -= dt; if (nanT > 0) { nanT -= dt; if (nanT <= 0) nanTip(); }
       nanTip();
       saveT += dt; if (saveT > 5) { saveT = 0; save(); }
+      beats(dt);
     }
     render(paused ? 0 : dt, t); hud();
   } else drawTitleBg(dt, t);

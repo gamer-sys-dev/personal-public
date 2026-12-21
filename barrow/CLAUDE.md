@@ -1,10 +1,11 @@
 # Barrow to Mayor (barrow folder)
 
-A walk-about tycoon played like the Emberwake farm. You steer the lad with a thumb joystick, buy flour and fillings at the crates, feed the oven, carry the pies on your back to the counter and scoop the cash. Stand on a price pad to pour money into the next thing. Starts at Nan's barrow by the clock in Kettlewick, then a market stall, then a shop. Modern, its own world.
+A walk-about tycoon played like the Emberwake farm. You steer the lad with a thumb joystick, buy flour and fillings at the crates, feed the oven, carry the pies on your back to the counter and scoop the cash. Stand on a price pad to pour money into the next thing. Starts at Nan's barrow by the clock in Kettlewick, then a market stall, then a shop on Cobbler's Lane, then the High Street (units run by managers) and the race for mayor. Modern, its own world.
 
 ## Files
 
 - rules.js (window.B) holds every number and rule and runs in node for bot sims: the map and zones, crates, ovens, pies, pads, stages, staff AI and traits, weather, the day clock, bills and strikes, the Crustco rival and the away events.
+- street.js (adds to B, node too: require('./street.js')) is the High Street: units, unit types, managers, problems, street pads, Crustco's street moves and the election.
 - game.js draws the canvas world with a camera on the lad, the HUD, Nan's tips, story cards and menus. `window.__bar` is there for tests.
 - sw.js caches the files for offline. Bump VERSION when files change.
 - Save is localStorage key barrow.v2.
@@ -28,8 +29,19 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - Pies wear coloured name tags (PIE_TAG in game.js) on shelves and in bubbles. Shelves go amber when low and pulse red when empty and wanted.
 - Away: staff trade for up to two days of play with the clock frozen, then one luck roll per 4 hours.
 - Skills: luck, charm, hustle, baking, nous. One point a level.
-- Bot sim (sharp play): stall about 30 minutes, shop about 2.5 hours. The van pad is the end of what's built.
+- Bot sim (sharp play): stall about 30 minutes, shop about 2.5 hours. Then the High Street to mayor.
+
+## The High Street (street.js)
+
+- The van pad (kind 'end') makes S.street. The van then sits at the top of Cobbler's Lane (B.VAN_HOME); stand by it to drive. S.where is 'town' or 'street'. Kettlewick keeps trading while you're on the street (the shop is still where you are, buying from the bank).
+- Its own map (B.SW 420, B.SH 1560): Town Hall square at the top, eight units (B.UNITS) either side of the road, car park at the bottom with the van home, job centre, bills tin (B.STIN), bikes and the central bakehouse. In the units band you walk the pavements and road only.
+- Units start empty, Crustco's or local (Okafor's barbers, the charity shop). Buy the lease on the pad at the door, pick a type (B.UTYPES: pie shop, bakery, café, sandwich bar; fixed for good), then a manager: one of your three-star or manager staff (they leave Kettlewick, B.placeMgr) or one from the job centre (three stars and a style). No manager, no trade.
+- A unit trades on its own (B.unitRate: type, weather, time of day, footfall, fit-out, crew, manager style and traits, Crustco's pie shops, problems, the boss standing by the door x1.25). Takings pile by the door; scoop them or the manager banks them at closing (a share to the tin). Each unit roughly nets £1,000 a week after rent and wages.
+- Problems (B.PROBS) turn up daily: trade halves until you stand by the door and pay; two days left costs good name. Rent and street wages go on Sunday's bills; two missed weeks loses the newest unit to Crustco first.
+- Crustco on the street (B.streetRival replaces the Kettlewick moves): bid on an empty unit (three days to beat them), poach a manager, price war, smear. From four units they start pulling out of theirs.
+- Story beats (beats() in game.js, on the street, one at a time): street, unit1, okafor (half price, held for you), gazette, holt, charity (frees u8), scandal (once four units and chain 50%), then crustbid, crusttook, crustout as they happen. Choices are ['choice', [{ t, fx, then }]] lines.
+- The chain adds 5, 4 a unit and civic pads (B.streetChain). Stand for mayor on the Town Hall steps at chain 60%: seven campaign days, leaflets (+3 a day), a rally (+6), the hustings choice on day three, Crane's smear on day five (hurts below good name 70). The vote is B.poll plus a little luck; over 50% wins. Mayor: chain 100, unit rent halved, Crustco shut their units one by one. Lose and you can stand again after 14 days.
 
 ## Next
 
-- The high street with several sites run by managers, then the town, Crustco's takeover and the race for mayor. The chain should come from sites, reputation and civic pads, not just money.
+- After mayor: mayor's jobs (the market hall back, council decisions), more units or a second town, events between rival traders.

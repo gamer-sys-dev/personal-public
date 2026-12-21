@@ -162,3 +162,6 @@ p.bad { color: #a02a1a; font-weight: 600; }
 .sheet .fl.wrap button.ghost:disabled { opacity: .45; }
 .sheet h3 small { font-weight: 400; color: #8a7a6a; font-size: 12px; }
 b.g, p.g { color: #1e6a44; }
+.story.choice { display: block; }
+.story.choice .wide { margin-top: 8px; text-align: left; }
+b.bad { color: #a8321e; }
