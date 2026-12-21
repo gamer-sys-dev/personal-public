@@ -306,11 +306,15 @@ function drawSite(z, t) {
     if (S.built.cafe) for (const [x, y] of [[60, 120], [360, 120]]) { g.fillStyle = '#9a6a3a'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); } }
   if (!open) return;
   // shelves: one slot per pie kind, n/cap
-  const kinds = B.siteKinds(S, z), cap = B.shelfCap(S, z), sw = Math.min(30, (C.w - 10) / kinds.length);
+  // a name tag over each, the count under it: amber when low, red and pulsing when it's out and someone's waiting for it
+  const kinds = B.siteKinds(S, z), cap = B.shelfCap(S, z), sw = Math.min(38, (C.w - 6) / kinds.length);
+  const wanted = new Set(T.cust.filter(c => !c.out).map(c => c.k));
   kinds.forEach((kk, i) => {
-    const sx = C.x - (kinds.length - 1) * sw / 2 + i * sw, n = T.shelf[kk] || 0;
+    const sx = C.x - (kinds.length - 1) * sw / 2 + i * sw, n = T.shelf[kk] || 0, low = n <= Math.floor(cap / 3);
     for (let j = 0; j < Math.min(n, 4); j++) item(kk, sx, C.y - 4 - j * 3, 0.75);
-    g.font = 'bold 8px system-ui'; g.textAlign = 'center'; g.fillStyle = n ? '#fff' : '#ffb0a0'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2.5; g.strokeText(n + '/' + cap, sx, C.y - 20); g.fillText(n + '/' + cap, sx, C.y - 20);
+    if (!n && wanted.has(kk)) { g.strokeStyle = `rgba(255,90,70,${0.5 + 0.5 * Math.sin(t * 8)})`; g.lineWidth = 2.5; rr(sx - sw / 2 + 2, C.y - 46, sw - 4, 34, 6); g.stroke(); }
+    tag(kk, sx, C.y - 36, 6.5);
+    g.font = 'bold 9px system-ui'; g.textAlign = 'center'; g.fillStyle = !n ? '#ff8a78' : low ? '#ffcf5a' : '#fff'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 3; g.strokeText(n + '/' + cap, sx, C.y - 20); g.fillText(n + '/' + cap, sx, C.y - 20);
   });
   // drop zone and the cash pile
   ring(C.drop[0], C.drop[1], C.drop[2], 'rgba(255,255,255,.35)');
@@ -426,12 +430,23 @@ function render(dt, t) {
   if (B.hour(S) > 16.5) { g.fillStyle = `rgba(40,30,80,${(B.hour(S) - 16.5) / 1.5 * 0.22})`; g.fillRect(0, 0, cw, ch); }
   drawJoy();
 }
+// each pie gets a name tag in its own colour, used on the shelves and in what people ask for
+const PIE_TAG = { steak: ['Steak', '#8a3a22'], cheese: ['Cheese', '#b8860b'], chicken: ['Chicken', '#c8601a'], apple: ['Apple', '#3f8f3a'], potato: ['Potato', '#6a4aa0'] };
+function tag(k, x, y, size, alpha) {
+  const [name, col] = PIE_TAG[k]; g.font = `bold ${size}px system-ui,sans-serif`; const w = g.measureText(name).width + size;
+  g.globalAlpha = alpha == null ? 1 : alpha; g.fillStyle = col; rr(x - w / 2, y - size * 0.75, w, size * 1.5, size * 0.6); g.fill();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, x, y + 0.5); g.textBaseline = 'alphabetic'; g.globalAlpha = 1;
+  return w;
+}
 function want(c, t) {
-  const x = c.x, y = c.y - 50, f = Math.max(0, 1 - c.wait / c.pat);
-  g.fillStyle = c.order ? '#fff3c4' : '#fff'; rr(x - 15, y - 11, 30, 18, 7); g.fill();
-  g.beginPath(); g.moveTo(x - 3, y + 7); g.lineTo(x, y + 11); g.lineTo(x + 3, y + 7); g.fill();
-  item(c.k, x - 6, y - 2, 0.9); g.font = 'bold 9px system-ui'; g.textAlign = 'center'; g.fillStyle = '#2a1a10'; g.fillText('\u00d7' + c.n, x + 8, y + 1);
-  g.strokeStyle = f > 0.5 ? '#3fbf6a' : f > 0.25 ? '#f2b630' : '#e5533d'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x - 13, y + 9); g.lineTo(x - 13 + 26 * f, y + 9); g.stroke();
+  // every other bubble sits higher so a queue's bubbles don't cover each other
+  const x = c.x, y = c.y - 50 - ((c.slot || 0) % 2) * 20, f = Math.max(0, 1 - c.wait / c.pat);
+  g.font = 'bold 8px system-ui,sans-serif'; const nw = g.measureText(PIE_TAG[c.k][0]).width + 8, w = nw + 22;
+  g.fillStyle = c.order ? '#fff3c4' : '#fff'; rr(x - w / 2, y - 11, w, 20, 7); g.fill();
+  g.beginPath(); g.moveTo(x - 3, y + 9); g.lineTo(x, y + 13); g.lineTo(x + 3, y + 9); g.fill();
+  tag(c.k, x - w / 2 + 3 + nw / 2, y - 2, 8);
+  g.font = 'bold 9px system-ui'; g.textAlign = 'center'; g.fillStyle = '#2a1a10'; g.fillText('\u00d7' + c.n, x + w / 2 - 9, y + 1);
+  g.strokeStyle = f > 0.5 ? '#3fbf6a' : f > 0.25 ? '#f2b630' : '#e5533d'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x - w / 2 + 2, y + 10); g.lineTo(x - w / 2 + 2 + (w - 4) * f, y + 10); g.stroke();
 }
 // the arrow: the tutorial, then the next thing worth doing
 function guideTarget() {
@@ -544,7 +559,7 @@ function handle(ev) {
 async function built(e) {
   const W = cw / 2, P = B.PAD[e.id];
   sfx.up(); buzz([30, 30, 80]); float(e.name.toUpperCase() + '!', e.x, e.y - 50, '#ffd84d', 15);
-  diary('Built: ' + e.name + '.', true); save();
+  if (!P.repeat) diary('Built: ' + e.name + '.', true); save();
   if (S.intro === 6 && !S.story.firstPad) { S.story.firstPad = 1; nanSay('Look at you, spending money like a proper business.', 5); }
   if (e.kind === 'hire' || e.kind === 'site') { paused = true; await hireSheet(); paused = false; }
   else if (e.kind === 'move') { paused = true; S.pos = [B.COUNTERS[S.stage].drop[0], B.COUNTERS[S.stage].drop[1] + 40]; await story(S.stage === 1 ? 'stall' : 'shop'); paused = false; toast('Your first week\u2019s ' + B.STAGES[S.stage].billName.toLowerCase() + ' is free.'); }
@@ -634,7 +649,8 @@ function staffMenu() {
       <div class="it"><div><b>Float ${money(T.float)}</b><small>Topped up to ${money(T.target)} from its takings. The rest waits on its pile for you.</small></div>
       <span class="fl"><button class="ghost" data-m="fl" data-v="${z}:-1" data-keep="1" ${i <= 0 ? 'disabled' : ''}>\u2212</button> <button data-m="fl" data-v="${z}:1" data-keep="1" ${i >= steps.length - 1 ? 'disabled' : ''}>+</button></span></div>`;
   }).join('');
-  sheet(`<h2>Staff</h2><p class="small">Room for ${cap} here. Hire more from the pads. Wages come out every Sunday. While you\u2019re away they keep trading for up to two days.</p>
+  const vac = B.vacancies(S), gone = [0, 1].filter(z => B.padShown(S, B.PAD['adsite' + z]));
+  sheet(`<h2>Staff</h2>${vac ? `<p class="bad">${vac} job${vac > 1 ? 's' : ''} going spare. Stand on the \u201cHire someone\u201d pad to fill ${vac > 1 ? 'them' : 'it'}.</p>` : ''}${gone.map(z => `<p class="bad">Nobody\u2019s minding ${z ? 'the stall' : 'Nan\u2019s barrow'}. There\u2019s a pad by it to put someone back on.</p>`).join('')}<p class="small">${B.slots(S)} job${B.slots(S) === 1 ? '' : 's'} here, room for ${cap} at most. More hire pads add more. Wages come out every Sunday. While you\u2019re away they keep trading for up to two days.</p>
     <h3>${esc(B.STAGES[S.stage].name)}</h3>
     <div class="list">${crew.length ? crew.map(row).join('') : '<p class="small">Nobody yet. It\u2019s just you.</p>'}</div>
     ${sites}

@@ -20,6 +20,8 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - Bills tin (S.pot) by each counter: only pays bills, and Sunday takes from it first, then the bank. A share of each scooped pile (S.aside, 25% by default) goes in until the week is covered. A pad that would leave the bills short within 3 days stops once and warns. The place bar in the HUD opens the Bills sheet.
 - Dwell (B.DWELL): crates, bin and tin start after 1 second stood on them, pads after 2, with a filling ring, so walking past never spends.
 - A place only sells pies whose filling it can buy (B.siteKinds), so dropping back a stage drops those pies.
+- Job adverts (ad0 to ad2, adsite0/1, repeat pads): show whenever a paid-for job is empty (poached, quit, let go) and never count as built. Jobs where you are = hire pads built up to this stage (B.slots).
+- Pies wear coloured name tags (PIE_TAG in game.js) on shelves and in bubbles. Shelves go amber when low and pulse red when empty and wanted.
 - Away: staff trade for up to two days of play with the clock frozen, then one luck roll per 4 hours.
 - Skills: luck, charm, hustle, baking, nous. One point a level.
 - Bot sim (sharp play): stall about 30 minutes, shop about 2.5 hours. The van pad is the end of what's built.

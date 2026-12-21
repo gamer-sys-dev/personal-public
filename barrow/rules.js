@@ -134,8 +134,22 @@ B.PADS = [
   { id: 'park', name: 'Mend the park benches', desc: 'Good name +8, the mayor notices', cost: 1800, zone: 2, at: [370, 40], after: ['cafe'], icon: 'civic', civic: 6 },
   { id: 'van', name: 'The old van', desc: 'The street is next', cost: 5000, zone: 2, at: [210, 40], after: ['till', 'cafe'], lv: 14, rep: 70, icon: 'van', kind: 'end' },
 ];
+// job adverts: these come back whenever a job's empty (someone poached, quit or let go). ad0 to ad2 fill your crew where
+// you are, up to the jobs you've built hire pads for. adsite0/1 put someone back on the barrow or the stall.
+B.PADS.push(
+  { id: 'ad0', name: 'Hire someone', desc: 'Fill an empty job', cost: 40, zone: 0, at: [56, 1010], icon: 'hand', kind: 'hire', repeat: 'crew' },
+  { id: 'ad1', name: 'Hire someone', desc: 'Fill an empty job', cost: 100, zone: 1, at: [50, 540], icon: 'hand', kind: 'hire', repeat: 'crew' },
+  { id: 'ad2', name: 'Hire someone', desc: 'Fill an empty job', cost: 250, zone: 2, at: [250, 455], icon: 'hand', kind: 'hire', repeat: 'crew' },
+  { id: 'adsite0', name: 'Someone for the barrow', desc: 'Nobody\u2019s minding it', cost: 60, zone: 0, at: [56, 1010], icon: 'hand', kind: 'site', repeat: 'site' },
+  { id: 'adsite1', name: 'Someone for the stall', desc: 'Nobody\u2019s minding it', cost: 200, zone: 1, at: [50, 540], icon: 'hand', kind: 'site', repeat: 'site' },
+);
 B.PAD = {}; for (const p of B.PADS) B.PAD[p.id] = p;
-B.padShown = (S, p) => !S.built[p.id] && S.stage >= p.zone && (p.after || []).every(a => S.built[a]) && !(p.kind === 'move' && p.zone !== S.stage);
+// jobs you've paid for where you are: one per hire pad built up to here, capped by the place
+B.slots = S => Math.min(B.STAGES[S.stage].staff, B.PADS.filter(p => p.kind === 'hire' && !p.repeat && S.built[p.id] && p.zone <= S.stage).length);
+B.vacancies = S => Math.max(0, B.slots(S) - S.staff.filter(w => w.site == null).length);
+const adShown = (S, p) => p.repeat === 'crew' ? p.zone === S.stage && B.vacancies(S) > 0
+  : p.zone < S.stage && S.built[B.SITE_PAD[p.zone]] && !S.staff.some(w => w.site === p.zone);
+B.padShown = (S, p) => p.repeat ? adShown(S, p) : !S.built[p.id] && S.stage >= p.zone && (p.after || []).every(a => S.built[a]) && !(p.kind === 'move' && p.zone !== S.stage);
 B.padLock = (S, p) => p.lv && S.level < p.lv ? 'Level ' + p.lv : p.rep && S.rep < p.rep ? 'Name ' + p.rep : p.kind === 'hire' && S.staff.filter(w => w.site == null).length >= B.STAGES[S.stage].staff ? 'No room' : '';
 B.carry = S => (S.built.trolley ? 24 : S.built.rack ? 16 : S.built.tray ? 10 : 6) + Math.floor(S.skills.hustle / 2);
 B.speed = S => 130 * (1 + 0.06 * S.skills.hustle);
@@ -411,7 +425,7 @@ function stepCustomers(S, z, dt, ev) {
   }
   let qi = 0;
   for (const c of T.cust) {
-    const slot = c.out ? -1 : qi++, tgt = c.out ? C.exit : C.q[Math.min(slot, C.q.length - 1)];
+    const slot = c.out ? -1 : qi++; c.slot = slot; const tgt = c.out ? C.exit : C.q[Math.min(slot, C.q.length - 1)];
     const dx = tgt[0] - c.x, dy = tgt[1] - c.y, dist = Math.hypot(dx, dy), sp = 95 * dt;
     c.walk = dist > 1; if (dist > sp) { c.x += dx / dist * sp; c.y += dy / dist * sp; c.face = dx < 0 ? -1 : 1; } else { c.x = tgt[0]; c.y = tgt[1]; }
     if (c.out) continue;
@@ -520,7 +534,8 @@ B.player = (S, dt, mv, ev) => {
   }
 };
 B.build = (S, p, ev) => {
-  S.built[p.id] = 1; S.paid[p.id] = 0; S.padLock = p.id;
+  if (!p.repeat) S.built[p.id] = 1;
+  S.paid[p.id] = 0; S.padLock = p.id;
   if (p.civic) S.rep = clamp(S.rep + p.civic + 1, 0, 100);
   if (p.kind === 'move') { S.stage++; S.strikes = 0; S.grace = 1; B.fix(S); }
   if (p.kind === 'hire') { S.hire = B.candidates(S, Math.random); S.hireSite = null; }
