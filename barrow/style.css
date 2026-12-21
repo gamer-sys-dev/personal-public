@@ -153,3 +153,12 @@ p.bad { color: #a02a1a; font-weight: 600; }
 .h-place span.ok { color: #9fe3b0; }
 .h-place span.warn { color: #ffcf7a; font-weight: 700; }
 .sums tr.bad td { color: #b8322a; font-weight: 700; }
+.tr.m { background: #fff1c2; color: #7a5200; font-weight: 700; }
+.stars { color: #d89a00; letter-spacing: 1px; }
+.sheet .fl.wrap { flex-wrap: wrap; margin-bottom: 6px; }
+.sheet .fl.wrap button { font-size: 15px; padding: 8px 12px; border-radius: 10px; background: #2e7d5a; color: #fff; font-weight: 700; }
+.sheet .fl.wrap button.ghost { background: #efe6d4; color: #4a3a2a; }
+.sheet .fl.wrap button:disabled:not(.ghost) { opacity: 1; }
+.sheet .fl.wrap button.ghost:disabled { opacity: .45; }
+.sheet h3 small { font-weight: 400; color: #8a7a6a; font-size: 12px; }
+b.g, p.g { color: #1e6a44; }

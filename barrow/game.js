@@ -134,7 +134,7 @@ function closeSheet() { document.querySelectorAll('.sheet-wrap').forEach(e => e.
 // ---------- save ----------
 function load() {
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
-  if (!S || S.v !== 2) S = null;
+  if (!S || !(S.v >= 2)) S = null;
   if (S) S = B.fix(Object.assign(B.newSave(), S));
 }
 function save() { if (!S) return; S.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -570,9 +570,11 @@ async function built(e) {
 async function endDay(e) {
   diary(`${B.dayName(e.day)}: sold ${e.sold}, took ${money(Math.round(e.take))}${e.lost ? ', ' + e.lost + ' walked off' : ''}.`, true);
   if (!e.week && !S.story.tin && S.intro >= 6) { S.story.tin = 1; nanSay('See the blue tin by the counter? That\u2019s for the bills. Stand on it to put money by, and Sunday comes out of there first. I\u2019ll pop a quarter of your takings in too. Tap the bar at the top to see what\u2019s due.', 12); diary('Started a bills tin.', true); save(); return; }
+  if (e.ready) e.ready.forEach(n => { diary(n + ' has three stars and could run a place. See Staff.', true); nanSay(n + '’s been grafting. Three stars. Make them a manager in Staff if you like.', 7); });
   if (!e.week) { toast(`${B.dayName(e.day)} done: sold ${e.sold}, took ${money(Math.round(e.take))}. ${B.dayName(S.day)} tomorrow, ${B.WEATHER[S.forecast].name.toLowerCase()}.`); if (B.daysToBills(S) <= 3 && billState() !== 'ok') { const d = B.daysToBills(S), short = B.due(S) - S.pot - S.bank; nanSay(short > 0 ? `Bills in ${d} day${d > 1 ? 's' : ''} and you\u2019re ${money(short)} short. Sell, and don\u2019t spend.` : `Bills in ${d} day${d > 1 ? 's' : ''}. The tin\u2019s ${money(B.tinShort(S))} short. Stand on it by the counter and top it up.`, 8); } save(); return; }
   const w = e.week; paused = true; save();
   if (w.lost) diary('Lost ' + w.lost.toLowerCase() + '. Couldn\u2019t pay two weeks running.', false);
+  if (w.quit) diary(w.quit.join(' and ') + ' walked out. The manager drove them too hard.', false);
   if (w.rival) diary('Crustco: ' + w.rival.t + ' ' + w.rival.fx, false);
   const r2 = v => money(Math.round(v));
   const p = sheet(`<h2>End of the week</h2>
@@ -584,6 +586,7 @@ async function endDay(e) {
     ${w.short ? `<tr class="bad"><td>Couldn\u2019t pay</td><td>${money(w.short)}</td></tr>` : ''}
     <tr class="tot"><td>In the bank</td><td>${r2(S.bank)}</td></tr></table>
     ${w.lost ? `<p class="bad">You owed ${money(w.due)} and only had ${money(w.due - w.short)} between the tin and the bank. That\u2019s two weeks running, so you\u2019ve lost ${esc(w.lost.toLowerCase())}.${w.left && w.left.length ? ' ' + esc(w.left.join(' and ')) + ' had to go.' : ''}</p>` : w.short ? `<p class="bad">You owed ${money(w.due)} and had ${money(w.due - w.short)}: ${money(w.short)} short. ${S.stage ? `Miss again next week and you lose ${esc(B.STAGES[S.stage].name.toLowerCase())}.` : ''}</p>` : ''}
+    ${w.quit ? `<p class="bad">${esc(w.quit.join(' and '))} walked out. Your Driver pushed too hard.</p>` : ''}
     ${w.nan ? '<p>Nan slipped you \u00a320 for flour.</p>' : ''}
     ${w.rival ? `<div class="rival"><span class="por"></span><p><b>${esc(w.rival.t)}</b> ${esc(w.rival.fx)}</p></div>` : ''}
     <p class="small">${esc(B.dayName(S.day))} tomorrow, ${esc(B.WEATHER[S.forecast].name.toLowerCase())}.</p>
@@ -640,24 +643,54 @@ function billsMenu() {
     resume();
   });
 }
+const placeName = z => z === 0 ? 'Nan\u2019s barrow' : z === 1 ? 'The stall' : 'The shop';
+const starsOf = w => '\u2605'.repeat(B.stars(w)) + '\u2606'.repeat(3 - B.stars(w));
 function staffMenu() {
   paused = true;
-  const cap = B.STAGES[S.stage].staff, crew = S.staff.filter(w => w.site == null), row = w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small>${money(w.wage)} a week${w.sick ? ' \u00b7 off sick' : ''}</small></div><button class="ghost" data-m="fire" data-v="${w.id}" data-keep="1">Let go</button></div>`;
-  const sites = [0, 1].filter(z => z < S.stage && S.staff.some(w => w.site === z)).map(z => {
-    const T = S.sites[z], steps = B.FLOAT_STEPS[z], i = steps.indexOf(T.target);
-    return `<h3>${z ? 'The stall' : 'Nan\u2019s barrow'}</h3><div class="list">${S.staff.filter(w => w.site === z).map(row).join('')}</div>
-      <div class="it"><div><b>Float ${money(T.float)}</b><small>Topped up to ${money(T.target)} from its takings. The rest waits on its pile for you.</small></div>
-      <span class="fl"><button class="ghost" data-m="fl" data-v="${z}:-1" data-keep="1" ${i <= 0 ? 'disabled' : ''}>\u2212</button> <button data-m="fl" data-v="${z}:1" data-keep="1" ${i >= steps.length - 1 ? 'disabled' : ''}>+</button></span></div>`;
-  }).join('');
+  const row = w => `<div class="it"><div><b>${esc(w.name)}</b>${w.mgr ? ` <span class="tr m">Manager \u00b7 ${esc(B.MGR[w.mgr].name)}</span>` : ''} ${traitChips(w)}<small><span class="stars">${starsOf(w)}</span> ${w.mgr ? '' : esc(B.ROLES[w.role || 'all'].name) + ' \u00b7 '}${money(B.wageOf(S, w))} a week${w.sick ? ' \u00b7 off sick' : ''}${B.stars(w) >= 3 && !w.mgr && !B.mgrOf(S, B.zoneOf(S, w)) ? ' \u00b7 <b class="g">ready to manage</b>' : ''}</small></div><button data-m="who" data-v="${w.id}" data-keep="1">Manage</button></div>`;
+  const places = [];
+  for (let z = S.stage; z >= 0; z--) {
+    const cap = B.placeCap(S, z), team = B.atPlace(S, z).sort((a, b) => (b.mgr ? 1 : 0) - (a.mgr ? 1 : 0)); if (!cap && !team.length) continue;
+    const T = S.sites[z], steps = B.FLOAT_STEPS[z], i = steps ? steps.indexOf(T.target) : -1, m = B.mgrOf(S, z);
+    places.push(`<h3>${esc(placeName(z))} <small>${team.length} of ${cap}</small></h3>
+      ${m ? `<p class="small g">${esc(m.name)} runs it: takings go straight to the bank.</p>` : ''}
+      <div class="list">${team.length ? team.map(row).join('') : '<p class="small">Nobody here.</p>'}</div>
+      ${z < S.stage && team.length ? `<div class="it"><div><b>Float ${money(T.float)}</b><small>What they buy ingredients with, topped up to ${money(T.target)} from its takings.${m ? '' : ' The rest waits on its pile for you.'}</small></div>
+      <span class="fl"><button class="ghost" data-m="fl" data-v="${z}:-1" data-keep="1" ${i <= 0 ? 'disabled' : ''}>\u2212</button> <button data-m="fl" data-v="${z}:1" data-keep="1" ${i >= steps.length - 1 ? 'disabled' : ''}>+</button></span></div>` : ''}`);
+  }
   const vac = B.vacancies(S), gone = [0, 1].filter(z => B.padShown(S, B.PAD['adsite' + z]));
-  sheet(`<h2>Staff</h2>${vac ? `<p class="bad">${vac} job${vac > 1 ? 's' : ''} going spare. Stand on the \u201cHire someone\u201d pad to fill ${vac > 1 ? 'them' : 'it'}.</p>` : ''}${gone.map(z => `<p class="bad">Nobody\u2019s minding ${z ? 'the stall' : 'Nan\u2019s barrow'}. There\u2019s a pad by it to put someone back on.</p>`).join('')}<p class="small">${B.slots(S)} job${B.slots(S) === 1 ? '' : 's'} here, room for ${cap} at most. More hire pads add more. Wages come out every Sunday. While you\u2019re away they keep trading for up to two days.</p>
-    <h3>${esc(B.STAGES[S.stage].name)}</h3>
-    <div class="list">${crew.length ? crew.map(row).join('') : '<p class="small">Nobody yet. It\u2019s just you.</p>'}</div>
-    ${sites}
+  sheet(`<h2>Staff</h2>${vac ? `<p class="bad">${vac} job${vac > 1 ? 's' : ''} going spare. Stand on the \u201cHire someone\u201d pad to fill ${vac > 1 ? 'them' : 'it'}.</p>` : ''}${gone.map(z => `<p class="bad">Nobody\u2019s minding ${z ? 'the stall' : 'Nan\u2019s barrow'}. Move someone there or use the pad by it.</p>`).join('')}
+    <p class="small">Tap Manage to give someone a job, move them to another place or make them a manager. Pay goes with the place: the barrow pays least. A star for days worked, and at three stars they can run a place. Wages come out every Sunday.</p>
+    ${places.join('')}
     <button class="big" data-m="close">Done</button>`).then(async r => {
     if (r.a === 'fl') { const [z, d] = r.v.split(':').map(Number), steps = B.FLOAT_STEPS[z], i = Math.max(0, steps.indexOf(S.sites[z].target)); B.setFloat(S, z, steps[Math.max(0, Math.min(steps.length - 1, i + d))]); save(); return staffMenu(); }
-    if (r.a === 'fire') { const w = S.staff.find(x => x.id === r.v); const q = await sheet(`<h2>Let ${esc(w.name)} go?</h2><p>No pay-off, but the pad to hire again stays built: you won\u2019t get another without paying for it.${w.site != null ? ' The float comes back to the bank.' : ''}</p><button class="wide" data-m="no">Keep them</button><button class="wide ghost" data-m="yes">Let them go</button>`); if (q.a === 'yes') { if (w.site != null) B.setFloat(S, w.site, 0); S.staff = S.staff.filter(x => x !== w); diary('Let ' + w.name + ' go.', false); save(); } return staffMenu(); }
+    if (r.a === 'who') return workerSheet(S.staff.find(x => x.id === r.v));
     resume();
+  });
+}
+function workerSheet(w) {
+  if (!w) return staffMenu();
+  const z = B.zoneOf(S, w), st = B.stars(w), m = B.mgrOf(S, z), next = B.STAR_DAYS[st];
+  const moves = [];
+  for (let to = S.stage; to >= 0; to--) { const cap = B.placeCap(S, to); if (!cap) continue; const full = B.atPlace(S, to).length >= cap, here = to === z;
+    moves.push(`<button class="${here ? '' : 'ghost'}" data-m="mv" data-v="${to}" data-keep="1" ${here || full || (w.mgr && B.mgrOf(S, to)) ? 'disabled' : ''}>${esc(placeName(to))}${full && !here ? ' (full)' : ''}</button>`); }
+  const mgrPart = w.mgr ? `<p><b>Manager \u00b7 ${esc(B.MGR[w.mgr].name)}</b>. ${esc(B.MGR[w.mgr].desc)}. They run ${esc(placeName(z).toLowerCase())} and bank its takings for you.</p><button class="wide ghost" data-m="down" data-keep="1">Step them down</button>`
+    : st < 3 ? `<p class="small">Three stars and they can manage a place. ${next - (w.days || 0)} more day${next - (w.days || 0) === 1 ? '' : 's'} to the next star.</p>`
+    : m ? `<p class="small">${esc(m.name)} already manages ${esc(placeName(z).toLowerCase())}. Move ${esc(w.name)} to another place to manage it.</p>`
+    : `<p class="small">Ready to run ${esc(placeName(z).toLowerCase())}. A manager costs half as much again, banks the takings, keeps it nearly as busy as where you are, and brings their own style:</p><div class="list">${Object.entries(B.MGR).map(([k, d]) => `<div class="it"><div><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></div><button data-m="up" data-v="${k}" data-keep="1">Promote</button></div>`).join('')}</div>`;
+  sheet(`<h2>${esc(w.name)}</h2><p>${traitChips(w)} <span class="stars">${starsOf(w)}</span></p>
+    <p class="small">${w.traits.map(t => esc(B.TRAITS[t].desc)).join(', ')}. ${w.days || 0} day${w.days === 1 ? '' : 's'} worked. ${money(B.wageOf(S, w))} a week at ${esc(placeName(z).toLowerCase())}.</p>
+    ${w.mgr ? '' : `<h3>Job</h3><div class="list">${Object.entries(B.ROLES).map(([k, d]) => `<div class="it"><div><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></div><button class="${(w.role || 'all') === k ? '' : 'ghost'}" data-m="role" data-v="${k}" data-keep="1">${(w.role || 'all') === k ? '\u2713' : 'Pick'}</button></div>`).join('')}</div>`}
+    <h3>Works at</h3><div class="fl wrap">${moves.join('')}</div>
+    <h3>Manager</h3>${mgrPart}
+    <button class="wide ghost" data-m="fire" data-keep="1">Let ${esc(w.name)} go</button>
+    <button class="big" data-m="back" data-keep="1">Back</button>`).then(async r => {
+    if (r.a === 'role') { w.role = r.v; save(); return workerSheet(w); }
+    if (r.a === 'mv') { const err = B.moveTo(S, w, +r.v); if (err) toast(err); else { diary(w.name + ' moved to ' + placeName(+r.v).toLowerCase() + '.', true); toast(w.name + ' is off to ' + placeName(+r.v).toLowerCase() + '.'); } save(); return workerSheet(w); }
+    if (r.a === 'up') { if (B.promote(S, w, r.v)) { sfx.up(); diary(w.name + ' now manages ' + placeName(z).toLowerCase() + ' (' + B.MGR[r.v].name + ').', true); toast(w.name + ' is the manager now.'); } save(); return workerSheet(w); }
+    if (r.a === 'down') { B.demote(S, w); diary(w.name + ' stepped down as manager.', false); save(); return workerSheet(w); }
+    if (r.a === 'fire') { const q = await sheet(`<h2>Let ${esc(w.name)} go?</h2><p>No pay-off, but the pad to hire again stays built: you won\u2019t get another without paying for it.${w.site != null && B.atPlace(S, w.site).length === 1 ? ' The float comes back to the bank.' : ''}</p><button class="wide" data-m="no">Keep them</button><button class="wide ghost" data-m="yes">Let them go</button>`); if (q.a === 'yes') { if (w.site != null && B.atPlace(S, w.site).length === 1) B.setFloat(S, w.site, 0); S.staff = S.staff.filter(x => x !== w); diary('Let ' + w.name + ' go.', false); save(); return staffMenu(); } return workerSheet(w); }
+    return staffMenu();
   });
 }
 function diaryMenu() {
