@@ -16,7 +16,7 @@ function fresh() {
   return { v: 2, money: 30, people: [], food: 8, milk: 8, snack: 0, bubbles: 2, cake: 0, bag: [], placed: [], owned: D.STARTER.slice(), walls: {}, signs: {}, lastPay: '', lastSeen: Date.now(), lastAge: 0, carColour: '#ff4f8b', sound: true, zoom: 0, sel: null, uid: 1 };
 }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.people)) return Object.assign(fresh(), d); } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.people)) { d.people.forEach(p => { if (p.at === 'walk') { p.at = 'home'; p.f = 0; } }); return Object.assign(fresh(), d); } } catch (e) {}
   return fresh();
 }
 let S = load();
@@ -65,6 +65,7 @@ const sfx = {
   coin: () => [988, 1318].forEach((n, i) => tone(n, n, 0.12, 'square', 0.05, i * 0.07)),
   beep: () => tone(1400, 1400, 0.08, 'square', 0.05), no: () => tone(300, 200, 0.2, 'sawtooth', 0.05),
   honk: () => [0, 0.2].forEach(d => tone(420, 400, 0.15, 'square', 0.06, d)),
+  jump: () => tone(380, 760, 0.14, 'sine', 0.08), boing: () => tone(220, 900, 0.35, 'triangle', 0.12), land: () => tone(160, 90, 0.12, 'sine', 0.1),
 };
 
 // ---------- little helpers ----------
@@ -170,11 +171,13 @@ let houseEls = null, Z = 1, sel = null, placing = null, follow = null;
 function render() {
   closeModal();
   stopTown();
+  stopWalk();
   if (!mum() && view.name !== 'editor') return welcome();
   if (view.name === 'editor') return editorScreen();
   if (view.name === 'town') return townScreen();
   if (view.name === 'place') return placeScreen();
   if (view.name === 'job') return jobScreen();
+  if (view.name === 'walk') return walkScreen();
   return houseScreen();
 }
 function go(v) { view = v; render(); }
@@ -187,6 +190,7 @@ function houseScreen() {
     <header class="hud">
       <div class="money">${money(S.money)}</div>
       <div class="hbtns">
+        <button class="btn pink" data-act="walk">\ud83d\udeb6 <span>Walk</span></button>
         <button class="btn" data-act="drive">\ud83d\ude97 <span>Go out</span></button>
         <button class="btn" data-act="bag">\ud83c\udf92 <span>Bag</span>${S.bag.length ? `<i class="dot">${S.bag.length}</i>` : ''}</button>
         <button class="btn" data-act="family">\ud83d\udc6a <span>Family</span></button>
@@ -606,7 +610,7 @@ function bagMenu() {
     <div class="row"><button class="btn" data-m="close">Close</button></div>`).then(res => { if (res.a === 'put') startPlacing(res.v); });
 }
 function familyMenu() {
-  const where = p => p.at === 'home' ? 'At home' : p.at === 'car' ? 'In the car' : 'At the ' + signName(p.at);
+  const where = p => p.at === 'home' ? 'At home' : p.at === 'car' ? 'In the car' : p.at === 'walk' ? 'Out for a walk' : 'At the ' + signName(p.at);
   modal(`<h2>\ud83d\udc6a My family</h2><div class="fam">${S.people.map(p => `<button class="fm" data-m="find" data-v="${p.id}"><span class="mini">${draw(p)}</span><b>${esc(p.name)}</b><small>${esc(ageText(p))}</small><small>${esc(where(p))}</small></button>`).join('')}</div>
     <div class="row"><button class="btn" data-m="close">Close</button></div>`).then(res => {
     if (res.a !== 'find') return;
@@ -738,13 +742,13 @@ function editorDone() {
 }
 
 // ---------- going out: the car ----------
-function tripStart(fromPlace) {
+function tripStart(fromPlace, onFoot) {
   const here = fromPlace ? S.people.filter(p => p.at === fromPlace) : S.people.filter(p => p.at === 'home');
   if (!here.length) { toast('Nobody here'); return; }
   const chosen = new Set(here.map(p => p.id));
-  const body = () => `<h2>\ud83d\ude97 Who's coming?</h2><p>Tap to choose. Anyone not chosen stays ${fromPlace ? 'here' : 'at home'}.</p>
+  const body = () => `<h2>${onFoot ? '\ud83d\udeb6' : '\ud83d\ude97'} Who's coming?</h2><p>Tap to choose. Anyone not chosen stays ${fromPlace ? 'here' : 'at home'}.</p>
     <div class="fam">${here.map(p => `<button class="fm${chosen.has(p.id) ? ' on' : ''}" data-m="tog" data-v="${p.id}" data-keep="1"><span class="mini">${draw(p)}</span><b>${esc(p.name)}</b><small>${chosen.has(p.id) ? '\u2714 coming' : 'staying'}</small></button>`).join('')}</div>
-    <div class="row"><button class="btn" data-m="close">Cancel</button><button class="btn pink big" data-m="go">Let's go! \ud83d\ude97</button></div>`;
+    <div class="row"><button class="btn" data-m="close">Cancel</button><button class="btn pink big" data-m="go">Let's go! ${onFoot ? '\ud83d\udeb6' : '\ud83d\ude97'}</button></div>`;
   const handle = res => {
     if (res.a === 'tog') {
       if (chosen.has(res.v)) chosen.delete(res.v); else chosen.add(res.v);
@@ -754,8 +758,12 @@ function tripStart(fromPlace) {
     if (res.a !== 'go') return;
     if (!chosen.size) { toast('Choose who is coming'); return; }
     const goers = here.filter(p => chosen.has(p.id));
-    if (!goers.some(grown)) { sfx.no(); toast('A grown-up needs to come to drive the car'); return; }
+    if (!goers.some(grown)) { sfx.no(); toast(onFoot ? 'A grown-up needs to come too' : 'A grown-up needs to come to drive the car'); return; }
     savePositions();
+    if (onFoot) {
+      for (const p of goers) { p.at = 'walk'; const r = rtOf(p); r.q = []; r.busy = null; r.pose = 'stand'; r.carriedBy = null; r.inLift = 0; }
+      save(); sfx.pop(); go({ name: 'walk', from: fromPlace || 'home' }); return;
+    }
     for (const p of goers) { p.at = 'car'; const r = rtOf(p); r.q = []; r.busy = null; r.pose = 'stand'; r.carriedBy = null; r.inLift = 0; }
     S.carAt = 'out'; save(); sfx.honk();
     go({ name: 'town', from: fromPlace || 'home' });
@@ -904,16 +912,83 @@ function drawTown(t, W, Hh, sc, cam) {
   if (t.finger) { g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 4; g.beginPath(); g.arc(t.finger.x, t.finger.y, 26, 0, 7); g.stroke(); }
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-function arrive(id) {
-  const inCar = S.people.filter(p => p.at === 'car');
+function arrive(id, from) {
+  const inCar = S.people.filter(p => p.at === (from || 'car'));
   for (const p of inCar) p.at = id;
   if (id === 'home') {
-    S.carAt = 'home';
+    if (!from) S.carAt = 'home';
     inCar.forEach((p, i) => { const r = rtOf(p); r.f = 0; r.x = D.HX0 + 40 + i * 36; r.q = []; r.pose = 'stand'; r.carriedBy = null; p.f = 0; p.x = r.x; });
     const b = inCar.find(isBaby); if (b) { const c = inCar.find(grown); if (c) rtOf(b).carriedBy = c.id; }
     save(); sfx.chime(); go({ name: 'house' }); toast('Home sweet home \ud83c\udfe0'); return;
   }
   save(); sfx.pop(); go({ name: 'place', id });
+}
+
+// ---------- walking round town in 3D (world.js) ----------
+let walking = false, walkRun = false, walkNear = null, walkEnd = null;
+function walkSpot(id) {
+  const q = D.PLACES.find(x => x.id === id) || D.PLACES[0];
+  // stand between the building and its car park, a few steps out of the door
+  const dx = q.park[0] - q.x, dz = q.park[1] - q.y, k = Math.abs(dx) > Math.abs(dz);
+  const s = 0.1, out = q.green ? 0 : (k ? (q.w || 280) : 200) * 0.85 / 2 * s + 4.5;
+  return k ? [q.x * s + Math.sign(dx) * out, q.y * s] : [q.x * s, q.y * s + Math.sign(dz) * out];
+}
+function walkFace(id) { const q = D.PLACES.find(x => x.id === id) || D.PLACES[0]; const dx = q.park[0] - q.x, dz = q.park[1] - q.y; return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? Math.PI / 2 : -Math.PI / 2) : (dz > 0 ? 0 : Math.PI); }
+function look(p) {
+  return { stage: stage(p), skin: P.SKINS[p.skin ?? 1], hair: (P.HAIRS.find(h => h.id === p.hairColour) || P.HAIRS[2]).hex, hairStyle: p.hairStyle || 'short',
+    top: p.top || '#ffb3cf', topStyle: p.topStyle || 'tee', bottom: p.bottom || '#2e4a8c', bottomStyle: p.bottomStyle || 'trousers', shoes: p.shoes || '#3b3640' };
+}
+function coinDay() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function walkScreen() {
+  const group = S.people.filter(p => p.at === 'walk');
+  if (!group.length) return go({ name: 'house' });
+  if (!S.walkCoins || S.walkCoins.day !== coinDay()) S.walkCoins = { day: coinDay(), got: [] };
+  app.innerHTML = `<div class="ws">
+    <header class="hud"><div class="money">${money(S.money)}</div><div class="carppl">${group.map(p => `<span class="mini">${draw(p)}</span>`).join('')}</div>
+      <div class="hbtns"><button class="btn round" data-act="whome" aria-label="Back to home's door">\ud83c\udfe0</button></div></header>
+    <div class="wwrap">
+      <div class="stick"><div class="knob"></div></div>
+      <p class="wtip">Left thumb to walk, push far to run. Drag on the right to look round. Jump on the blue trampolines!</p>
+      <button class="btn pink big goin" hidden data-act="wgoin"></button>
+      <button class="btn round wrun${walkRun ? ' on' : ''}" data-act="wrun" aria-label="Run">\ud83c\udfc3</button>
+      <button class="btn round wjump" data-act="wjump" aria-label="Jump">\u2b06\ufe0f</button>
+      <div class="wload">Loading the town\u2026</div>
+    </div>
+  </div>`;
+  const wrap = app.querySelector('.wwrap');
+  // the jump button reacts on touch down, not on release
+  const jb = wrap.querySelector('.wjump'); jb.addEventListener('pointerdown', e => { e.preventDefault(); window.Walk && window.Walk.jump(); });
+  const lead = group.find(p => p.mum) || group.find(grown) || group[0];
+  const ordered = [lead].concat(group.filter(p => p !== lead));
+  const from = view.from || 'home';
+  const startNow = () => {
+    if (view.name !== 'walk' || !app.contains(wrap)) return;
+    wrap.querySelector('.wload').remove();
+    walking = true;
+    window.Walk.start({
+      el: wrap, town: D.TOWN, places: D.PLACES, signName, night: night(),
+      people: ordered.map(p => ({ id: p.id, look: look(p) })),
+      at: view.at || walkSpot(from), yaw: view.yaw != null ? view.yaw : walkFace(from),
+      coinsGot: S.walkCoins.got, runOn: () => walkRun,
+      sound: k => sfx[k] && sfx[k](),
+      coin: i => { S.walkCoins.got.push(i); S.money += 1; sfx.coin(); const m = app.querySelector('.hud .money'); if (m) m.textContent = money(S.money); save(); },
+      nearDoor: d => { walkNear = d; const b = app.querySelector('.goin'); if (!b) return; b.hidden = !d; if (d) { b.textContent = (d.id === 'home' ? '\ud83c\udfe0 Go home' : d.icon + ' Go in: ' + d.name); sfx.tap(); } },
+    });
+  };
+  if (window.Walk && window.THREE) startNow();
+  else loadScripts(['three.min.js', 'world.js']).then(startNow, () => { const l = wrap.querySelector('.wload'); if (l) l.textContent = 'Could not load the town. Try again with signal once.'; });
+}
+function loadScripts(list) {
+  return list.reduce((p, src) => p.then(() => new Promise((ok, bad) => {
+    if (document.querySelector(`script[src="${src}"]`)) return ok();
+    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.body.appendChild(s);
+  })), Promise.resolve());
+}
+function stopWalk() { if (walking && window.Walk) { walkEnd = window.Walk.stop(); walking = false; } walkNear = null; }
+function walkIn() {
+  const d = walkNear; if (!d) return;
+  stopWalk();
+  arrive(d.id, 'walk');
 }
 
 // ---------- places in town ----------
@@ -957,7 +1032,7 @@ function placeScreen() {
     <p class="hi">${esc(info.hi)}</p>
     ${acts.length ? `<div class="row">${acts.join('')}</div>` : ''}
     ${body}
-    <div class="row"><button class="btn big" data-act="leave">\ud83d\ude97 Back to the car</button></div>
+    <div class="row"><button class="btn big" data-act="leave">\ud83d\ude97 Back to the car</button><button class="btn pink big" data-act="leave" data-v="walk">\ud83d\udeb6 Walk outside</button></div>
     ${RETAIL.includes(id) && view.carrier ? basketBar() : ''}
   </div>`;
 }
@@ -1182,6 +1257,11 @@ app.addEventListener('click', async e => {
     case 'zin': setZoom(Z * 1.25); break;
     case 'zout': setZoom(Z / 1.25); break;
     case 'drive': tripStart(); break;
+    case 'walk': tripStart(null, true); break;
+    case 'wgoin': walkIn(); break;
+    case 'wjump': window.Walk && window.Walk.jump(); break;
+    case 'wrun': walkRun = !walkRun; b.classList.toggle('on', walkRun); break;
+    case 'whome': { const d = walkSpot('home'); window.Walk && window.Walk.teleport(d[0], d[1]); sfx.pop(); break; }
     case 'bag': bagMenu(); break;
     case 'family': familyMenu(); break;
     case 'settings': settingsMenu(); break;
@@ -1233,7 +1313,7 @@ app.addEventListener('click', async e => {
       if (!here.some(grown)) {
         toast('Only children are here. They\u2019ll wait for a grown-up to come.');
       }
-      tripStart(id); break;
+      tripStart(id, b.dataset.v === 'walk'); break;
     }
   }
 });
@@ -1263,6 +1343,6 @@ render();
 msgs.forEach((x, i) => setTimeout(() => toast(x), 600 + i * 3000));
 setTimeout(birthdays, 800);
 requestAnimationFrame(frame);
-window.__fam = { get S() { return S; }, rt, go, get view() { return view; }, doAct, arrive, save };
+window.__fam = { get S() { return S; }, rt, go, get view() { return view; }, doAct, arrive, save, tripStart };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

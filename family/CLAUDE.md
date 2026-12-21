@@ -16,6 +16,7 @@ Version 2 (December 2026) was rebuilt from her feedback: move around, look after
 - data.js holds the house layout (5 floors, 17 rooms, lift in the middle), the town map and places, shop stock, clothes and the little SVG drawings for items.
 - house.js draws the house side on as two SVG layers: back (rooms, furniture, wall and shelf items) and front (bath fronts, duvets, cot bars, table, floor toys) so people can sit in baths and lie in beds.
 - app.js holds state, the house screen (people DOM layer, movement queues, lift rides, carrying babies, actions), menus, the editor, the town (canvas, drive with a finger or tap a place) and places, shops and the two jobs (burger builder, supermarket till).
+- world.js (window.Walk) is the 3D Walk about mode, built on three.min.js (Three.js r149, MIT, copied in so nothing loads from outside). Both load only when Walk opens. `window.Walk` has state, setStick, jump, look, teleport and coinAt for tests.
 - sw.js caches the files for offline use. Bump VERSION when files change.
 
 ## How it works
@@ -26,6 +27,7 @@ Version 2 (December 2026) was rebuilt from her feedback: move around, look after
 - Go out: pick who comes (a grown-up has to drive). Anyone left behind stays where they are. Children can be left at school and picked up later.
 - Hospital: mum has a new baby there.
 - Shops with a basket (RETAIL in app.js: toys, home shop, supermarket, bargain store, clothes): choose a basket (8) or trolley (30) at the door, tap to pick up, tap in the basket to put back, Pay at the till. Food places (burger, pizza, sweets, café) are tap to buy for everyone there. Every sign can be renamed, and the clothes shop's designer range has its own nameable label (S.signs.brand).
+- Walk (house screen, or Walk outside from any place): the town in 3D at a tenth of the 2D map's size (1 map px = 0.1 m). Left thumb is a floating stick (push far to run), drag on the right to look, big jump button, run toggle. Walkers have p.at = 'walk' and follow her trail; babies ride on mum. A Go in button shows by each door and opens the usual place screen (arrive(id, 'walk')). Trampolines by five shops bounce you on to the roofs. 25 £1 coins a day (S.walkCoins). Anyone still 'walk' when the game reopens is put back home.
 - Help: the ❓ button and tapping the money explain how to earn, with a Show me mode (tutTick) that highlights each button from the house to a burger shift.
 
 ## Decisions to revisit with her
@@ -36,4 +38,4 @@ Version 2 (December 2026) was rebuilt from her feedback: move around, look after
 ## Ideas for later
 
 - Pets, a dad or partner, holidays, more jobs.
-- She'd like to walk, run and jump round a world with a joystick, like a 3D game she plays (21 December 2026). Not started: needs a decision on a 3D engine.
+- 3D next steps: walk round inside the house and the shops in 3D, more things to climb and do in the park, swimming. Walk about stage 1 (the town outside) was built 21 December 2026.
