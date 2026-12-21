@@ -252,3 +252,23 @@ body.placing .hwrap { box-shadow: inset 0 0 0 5px var(--pink); }
 .btn.wrun { right: 116px; bottom: 30px; width: 62px; height: 62px; min-width: 0; font-size: 26px; opacity: .8; }
 .btn.wrun.on { background: #ff6f9f; opacity: 1; }
 .ws .goin { bottom: auto; top: 64px; }
+
+/* the house in 3D */
+.hwrap.h3 { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: #9fd8ff; }
+.h3 canvas.w3d { position: absolute; inset: 0; display: block; }
+.h3 .folk { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+.h3 .pp { height: 0; pointer-events: none; }
+.h3 .pp .body { display: none; }
+.h3 .pp .tag { bottom: auto; top: -26px; font-size: 12px; opacity: .9; }
+.h3 .pp.on .tag { background: #ff4f8b; box-shadow: 0 0 0 3px #fff; opacity: 1; }
+.h3 .pp .need { top: -62px; }
+.h3 .pp .say { top: -72px; }
+.h3 .pp .pfx.eat { top: -30px; left: 66px; }
+.h3 .pp .pfx.zzz { top: -40px; left: 64px; }
+.h3 .pp .pfx.bubbles { top: -20px; left: -40px; }
+.h3 .pp .pfx.hearts { top: -60px; }
+.zoom3 { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+.liftbar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 5px; z-index: 4; background: rgba(255,255,255,.85); padding: 6px 8px; border-radius: 22px; box-shadow: 0 3px 0 rgba(150,80,130,.18); }
+.liftbar[hidden] { display: none; }
+.liftbar .btn { padding: 6px 10px; min-height: 40px; }
+.liftbar span { font-size: 22px; }

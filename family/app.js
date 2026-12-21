@@ -16,7 +16,7 @@ function fresh() {
   return { v: 2, money: 30, people: [], food: 8, milk: 8, snack: 0, bubbles: 2, cake: 0, bag: [], placed: [], owned: D.STARTER.slice(), walls: {}, signs: {}, lastPay: '', lastSeen: Date.now(), lastAge: 0, carColour: '#ff4f8b', sound: true, zoom: 0, sel: null, uid: 1 };
 }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.people)) { d.people.forEach(p => { if (p.at === 'walk') { p.at = 'home'; p.f = 0; } }); return Object.assign(fresh(), d); } } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.people)) { d.people.forEach(p => { if (p.at === 'walk' || p.at === 'car') { p.at = 'home'; p.f = 0; } }); return Object.assign(fresh(), d); } } catch (e) {}
   return fresh();
 }
 let S = load();
@@ -172,6 +172,7 @@ function render() {
   closeModal();
   stopTown();
   stopWalk();
+  stopH3();
   if (!mum() && view.name !== 'editor') return welcome();
   if (view.name === 'editor') return editorScreen();
   if (view.name === 'town') return townScreen();
@@ -183,11 +184,7 @@ function render() {
 function go(v) { view = v; render(); }
 
 // ---------- the house screen ----------
-function houseScreen() {
-  const home = S.people.filter(p => p.at === 'home');
-  if (!sel || !byId(sel) || byId(sel).at !== 'home') sel = (home.find(p => p.mum) || home[0] || {}).id || null;
-  app.innerHTML = `<div class="hs">
-    <header class="hud">
+const hudHtml = () => `<header class="hud">
       <div class="money">${money(S.money)}</div>
       <div class="hbtns">
         <button class="btn pink" data-act="walk">\ud83d\udeb6 <span>Walk</span></button>
@@ -197,7 +194,15 @@ function houseScreen() {
         <button class="btn round" data-act="help" aria-label="Help">\u2753</button>
         <button class="btn round" data-act="settings" aria-label="Settings">\u2699\ufe0f</button>
       </div>
-    </header>
+    </header>`;
+let gl = null;
+const use3D = () => { if (S.flat) return false; if (gl === null) { try { const c = document.createElement('canvas'); gl = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { gl = false; } } return gl; };
+function houseScreen() {
+  const home = S.people.filter(p => p.at === 'home');
+  if (!sel || !byId(sel) || byId(sel).at !== 'home') sel = (home.find(p => p.mum) || home[0] || {}).id || null;
+  if (use3D()) return house3D();
+  app.innerHTML = `<div class="hs">
+    ${hudHtml()}
     <div class="hwrap"><div class="world"><div class="stage">
       <svg class="back" viewBox="0 0 ${D.WW} ${D.WH}" width="${D.WW}" height="${D.WH}"></svg>
       <div class="folk"></div>
@@ -217,9 +222,93 @@ function houseScreen() {
   syncFolk(); panel();
   const s = byId(sel); if (s) setTimeout(() => centreOn(rtOf(s)), 30);
 }
+// ---------- the house in 3D (house3d.js draws it, everything else here is the same game) ----------
+let h3on = false;
+function stopH3() { if (h3on && window.House3D) { S.zoom3 = window.House3D.stop(); h3on = false; } }
+function house3D() {
+  app.innerHTML = `<div class="hs">
+    ${hudHtml()}
+    <div class="hwrap h3">
+      <div class="folk"></div>
+      <div class="stick"><div class="knob"></div></div>
+      <div class="liftbar" hidden></div>
+      <div class="zoom3"><button class="btn round" data-act="zin" aria-label="Zoom in">+</button><button class="btn round" data-act="zout" aria-label="Zoom out">\u2212</button></div>
+      <button class="btn round wjump" data-act="hop" aria-label="Jump">\u2b06\ufe0f</button>
+      <div class="wload">Opening the house\u2026</div>
+    </div>
+    <section class="card selcard"></section>
+  </div>`;
+  const wrap = app.querySelector('.hwrap');
+  houseEls = { three: true, wrap, folk: wrap.querySelector('.folk'), fx: wrap.querySelector('.folk'), card: app.querySelector('.selcard'), people: {} };
+  syncFolk(); panel();
+  const mine = houseEls;
+  const start = () => {
+    if (houseEls !== mine || view.name !== 'house') return;
+    const l = wrap.querySelector('.wload'); if (l) l.remove();
+    try {
+      window.House3D.start({
+        el: wrap, D, dist: S.zoom3,
+        data: () => ({ D, H, night: night(), walls: S.walls, owners: owners(), placed: S.placed, carHome: !S.people.some(p => p.at !== 'home') || S.carAt === 'home', carColour: S.carColour, label: r => roomTitle(r), art: id => `<svg viewBox="0 0 100 100">${D.ART[id]()}</svg>` }),
+        list: () => S.people.filter(p => p.at === 'home').map(p => ({ id: p.id, r: rtOf(p), baby: isBaby(p), key: [stage(p), p.top, p.topStyle, p.bottom, p.bottomStyle, p.hairStyle, p.hairColour, p.skin, p.shoes].join('|'), get look() { return look(p); } })),
+        selected: () => { const p = byId(sel); return p && p.at === 'home' ? { id: p.id, r: rtOf(p) } : null; },
+        following: () => { const p = follow && byId(follow); if (!p || p.at !== 'home' || !rtOf(p).q.length) { follow = null; return null; } return { id: p.id, r: rtOf(p) }; },
+        speed: id => speedOf(byId(id)),
+        manualStart: id => { const p = byId(id); stopTask(p); rtOf(p).seat = undefined; follow = null; panel(); },
+        manualEnd: () => panel(),
+        lift: f => liftBar(f),
+        tapPerson: id => selectPerson(id),
+        tapFloor: (f, x, z) => floorTap(f, x, z),
+        tapThing: t => {
+          if (placing) return;
+          if (t.kind === 'car') tripStart();
+          else if (t.kind === 'sign') roomMenu(ROOM(t.id));
+          else if (t.kind === 'item') { const it = S.placed.find(q => q.u === t.u); if (it) itemMenu(it, ROOM(it.room)); }
+        },
+        after: () => {
+          if (!houseEls || !houseEls.three) return;
+          for (const id in houseEls.people) {
+            const h = houseEls.people[id], s = window.House3D.screen(id);
+            if (!s) { h.el.style.display = 'none'; continue; }
+            h.el.style.display = ''; h.el.style.transform = `translate(${s.x - 50}px, ${s.y}px)`; h.tag.style.display = '';
+          }
+        },
+      });
+      h3on = true;
+    } catch (e) { gl = false; render(); toast('The 3D house would not open here, so here is the flat one'); }
+  };
+  if (window.House3D && window.Walk && window.THREE) start();
+  else loadScripts(['three.min.js', 'world.js', 'house3d.js']).then(start, () => { gl = false; render(); });
+}
+function roomTitle(r) {
+  const o = owners()[r.id];
+  if (o && D.KID_ROOMS.includes(r.id)) return o.map(q => byId(q.id).name).join(' & ') + "'s room";
+  if (r.id === 'mum' && mum()) return (mum().name && mum().name !== 'Mum' ? mum().name + "'s" : 'My') + ' room';
+  return r.name;
+}
+function floorTap(f, x, z) {
+  const room = D.roomAt(f, x);
+  if (placing) {
+    if (!room) { toast('Tap the floor inside a room'); return; }
+    const i = S.bag.indexOf(placing); if (i >= 0) S.bag.splice(i, 1);
+    S.placed.push({ u: S.uid++, id: placing, room: room.id, x: Math.round(Math.max(room.x0 + 30, Math.min(room.x1 - 30, x))) });
+    placing = null; document.body.classList.remove('placing'); save(); drawHouse(); sfx.pop();
+    toast('Put in ' + roomLabel(room)); refreshHud(); return;
+  }
+  const p = byId(sel);
+  if (!p || p.at !== 'home') return;
+  if (f > 0 && (x < D.HX0 || x > D.HX1)) return;
+  sfx.tap();
+  if (bring(p, f, x, null)) rtOf(isBaby(p) && rtOf(p).carriedBy ? byId(rtOf(p).carriedBy) || p : p).tz = z;
+}
+const FLOORS = ['G \ud83c\udf7d\ufe0f', '1 \ud83e\uddf8', '2 \ud83d\udecf\ufe0f', '3 \ud83c\udfac', '4 \ud83d\udc51'];
+function liftBar(f) {
+  const b = app.querySelector('.liftbar'); if (!b) return;
+  b.hidden = f == null;
+  if (f != null) b.innerHTML = '<span>\ud83d\uded7</span>' + FLOORS.map((n, i) => `<button class="btn${i === f ? ' pink' : ''}" data-act="lift" data-v="${i}">${n}</button>`).join('');
+}
 function defaultZoom() { const w = app.clientWidth || innerWidth, h = innerHeight - 300; return Math.max(0.4, Math.min(1.1, Math.min(w / 1150, h / (2.3 * D.FH)))); }
 function setZoom(z, quiet) {
-  if (!houseEls) return;
+  if (!houseEls || houseEls.three) return;
   const w = houseEls.wrap, cx = (w.scrollLeft + w.clientWidth / 2) / Z, cy = (w.scrollTop + w.clientHeight / 2) / Z;
   const fit = w.clientWidth ? w.clientWidth / D.WW : 0.3;
   Z = Math.max(Math.max(0.3, fit), Math.min(1.6, z)); S.zoom = Z;
@@ -229,6 +318,7 @@ function setZoom(z, quiet) {
 }
 function centreOn(r) {
   if (!houseEls) return;
+  if (houseEls.three) { window.House3D && window.House3D.focus(); return; }
   const w = houseEls.wrap;
   w.scrollTo({ left: r.x * Z - w.clientWidth / 2, top: (D.floorY(r.f) - 150) * Z - w.clientHeight / 2, behavior: 'smooth' });
 }
@@ -244,6 +334,7 @@ function drawHouse() {
   const o = owners();
   for (const id of D.KID_ROOMS) if (o[id]) labels[id] = o[id].map(q => byId(q.id).name).join(' & ') + "'s room";
   if (mum()) labels.mum = (mum().name && mum().name !== 'Mum' ? mum().name + "'s" : 'My') + ' room';
+  if (houseEls.three) { if (h3on) window.House3D.rebuild(); return; }
   const st = { night: night(), walls: S.walls, owners: o, placed: S.placed, labels, carHome: !S.people.some(p => p.at !== 'home') || S.carAt === 'home', carColour: S.carColour };
   lastNight = st.night;
   houseEls.back.innerHTML = H.back(st);
@@ -277,7 +368,7 @@ function syncFolk() {
       h = houseEls.people[p.id] = { el, body: el.firstChild, tag: el.children[1], need: el.children[2], key: '' };
     }
     const k = personKey(p);
-    if (k !== h.key) { h.key = k; h.body.innerHTML = draw(p); }
+    if (k !== h.key) { h.key = k; if (!houseEls.three) h.body.innerHTML = draw(p); }
     h.tag.textContent = p.name;
     h.el.classList.toggle('on', p.id === sel);
     const low = NEEDS.filter(([n]) => p.needs[n] < 30).sort((a, b) => p.needs[a[0]] - p.needs[b[0]])[0];
@@ -290,6 +381,7 @@ function syncFolk() {
 // move the people elements to where they are
 function place() {
   if (!houseEls) return;
+  if (houseEls.three) { for (const p of S.people) { const r = rt[p.id]; if (r && r.carriedBy && rt[r.carriedBy]) { const c = rt[r.carriedBy]; r.f = c.f; r.x = c.x; } } return; }
   for (const p of S.people) {
     const h = houseEls.people[p.id]; if (!h) continue;
     const r = rtOf(p);
@@ -321,7 +413,7 @@ function routeFrom(from, f, x) {
   q.push({ t: 'walk', x });
   return q;
 }
-function stopTask(p) { const r = rtOf(p); r.q = []; r.busy = null; if (r.pose !== 'stand' && !r.carriedBy) r.pose = 'stand'; r.hop = 0; clearFx(p.id); }
+function stopTask(p) { const r = rtOf(p); r.q = []; r.busy = null; r.tz = undefined; if (r.pose !== 'stand' && !r.carriedBy) r.pose = 'stand'; r.hop = 0; clearFx(p.id); }
 function walkTo(p, f, x, then) {
   const r = rtOf(p); follow = p.id;
   stopTask(p);
@@ -375,7 +467,7 @@ function step(dt) {
 }
 // keep whoever is on the move in view
 function followCam(dt) {
-  const p = follow && byId(follow); if (!p || !houseEls) return;
+  const p = follow && byId(follow); if (!p || !houseEls || houseEls.three) return;
   const r = rtOf(p); if (!r.q.length) { follow = null; return; }
   const w = houseEls.wrap, x = r.x * Z, y = (D.floorY(r.f) - 120) * Z;
   const tx = x - w.clientWidth / 2, ty = y - w.clientHeight / 2;
@@ -443,13 +535,16 @@ function clearFx(id) { const h = houseEls && houseEls.people[id]; if (h) h.el.qu
 function panel() {
   if (!houseEls) return;
   const p = byId(sel), card = houseEls.card;
-  if (!p) { card.innerHTML = `<p class="small">Nobody is home. Tap the car to go and fetch them.</p>`; return; }
+  if (!p) {
+    const out = [...new Set(S.people.map(q => q.at).filter(a => a !== 'home' && placeOf(a)))];
+    card.innerHTML = `<p>Nobody is home.</p><div class="row">${out.map(a => `<button class="btn pink big" data-act="goplace" data-v="${a}">${placeOf(a).icon} Go to ${esc(signName(a))}</button>`).join('')}</div>`; return;
+  }
   const r = rtOf(p), room = D.roomAt(r.f, r.x);
   const acts = actionsFor(p, room);
   card.innerHTML = `<div class="who"><div class="mini">${draw(p)}</div><div class="wt"><h2>${esc(p.name)}</h2><p class="small">${esc(ageText(p))}${room ? ' \u00b7 ' + esc(room.name) : r.f === 0 && r.x < D.HX0 ? ' \u00b7 Garden' : ''}</p></div>
     <div class="needs">${NEEDS.map(([k, e, , c]) => `<div class="nd" title="${k}"><span>${e}</span><i><b style="width:${Math.round(p.needs[k])}%;background:${c}"></b></i></div>`).join('')}</div></div>
     <div class="acts">${acts.map(a => `<button class="act" data-act="do" data-a="${a.id}"${a.item ? ` data-u="${a.item}"` : ''}><span>${a.e}</span>${esc(a.label)}</button>`).join('')}</div>
-    <p class="small tip">Tap a room to send ${esc(p.name)} there.${isBaby(p) ? ' A grown-up will carry the baby.' : ''}</p>`;
+    <p class="small tip">${houseEls.three ? `Left thumb walks ${esc(p.name)} about. Tap the floor to send them somewhere, or tap someone to pick them.` : `Tap a room to send ${esc(p.name)} there.`}${isBaby(p) ? ' A grown-up will carry the baby.' : ''}</p>`;
 }
 function updateBars() {
   if (!houseEls) return;
@@ -600,7 +695,7 @@ function itemMenu(it, room) {
     }
   });
 }
-function startPlacing(id) { placing = id; document.body.classList.add('placing'); toast('Tap the room to put the ' + D.ALL_ITEMS[id].name.toLowerCase() + ' in'); }
+function startPlacing(id) { placing = id; document.body.classList.add('placing'); toast((houseEls && houseEls.three ? 'Tap the floor where the ' : 'Tap the room to put the ') + D.ALL_ITEMS[id].name.toLowerCase() + (houseEls && houseEls.three ? ' should go' : ' in')); }
 function bagMenu() {
   const counts = {}; S.bag.forEach(id => counts[id] = (counts[id] || 0) + 1);
   const stock = [['food', '\ud83c\udf71', 'meals'], ['milk', '\ud83c\udf7c', 'bottles'], ['snack', '\ud83c\udf4e', 'snacks'], ['bubbles', '\ud83e\udee7', 'bubble baths'], ['cake', '\ud83c\udf82', 'party cakes']];
@@ -621,11 +716,12 @@ function familyMenu() {
 }
 function settingsMenu() {
   modal(`<h2>\u2699\ufe0f Settings</h2>
-    <div class="row"><button class="btn" data-m="sound">${S.sound ? '\ud83d\udd0a Sound on' : '\ud83d\udd07 Sound off'}</button></div>
+    <div class="row"><button class="btn" data-m="sound">${S.sound ? '\ud83d\udd0a Sound on' : '\ud83d\udd07 Sound off'}</button><button class="btn" data-m="flat">${S.flat ? '\ud83d\uddbc\ufe0f Flat house' : '\ud83e\uddca 3D house'}</button></div>
     <p>Car colour</p><div class="swatches">${['#ff4f8b', '#b68cff', '#2f80ed', '#3ec4a0', '#ffd23f', '#ff5c5c', '#ffffff', '#3b3640'].map(c => `<button class="sw" style="background:${c}" data-m="car" data-v="${c}"></button>`).join('')}</div>
     <p>Name the shops</p><div class="choices">${D.PLACES.filter(q => q.id !== 'home').map(q => `<button class="btn" data-m="sign" data-v="${q.id}">${q.icon} ${esc(signName(q.id))}</button>`).join('')}</div>
     <div class="row"><button class="btn" data-m="reset">Start a new family</button><button class="btn pink" data-m="close">Done</button></div>`).then(async res => {
     if (res.a === 'sound') { S.sound = !S.sound; save(); settingsMenu(); }
+    else if (res.a === 'flat') { S.flat = !S.flat; save(); if (view.name === 'house') render(); settingsMenu(); }
     else if (res.a === 'car') { S.carColour = res.v; save(); drawHouse(); settingsMenu(); }
     else if (res.a === 'sign') { await renameSign(res.v); settingsMenu(); }
     else if (res.a === 'reset') {
@@ -744,7 +840,11 @@ function editorDone() {
 // ---------- going out: the car ----------
 function tripStart(fromPlace, onFoot) {
   const here = fromPlace ? S.people.filter(p => p.at === fromPlace) : S.people.filter(p => p.at === 'home');
-  if (!here.length) { toast('Nobody here'); return; }
+  if (!here.length) {
+    const away = !fromPlace && S.people.find(p => placeOf(p.at) && p.at !== 'home');
+    if (away) { toast('Everyone is at ' + signName(away.at)); go({ name: 'place', id: away.at }); return; }
+    toast('Nobody here'); return;
+  }
   const chosen = new Set(here.map(p => p.id));
   const body = () => `<h2>${onFoot ? '\ud83d\udeb6' : '\ud83d\ude97'} Who's coming?</h2><p>Tap to choose. Anyone not chosen stays ${fromPlace ? 'here' : 'at home'}.</p>
     <div class="fam">${here.map(p => `<button class="fm${chosen.has(p.id) ? ' on' : ''}" data-m="tog" data-v="${p.id}" data-keep="1"><span class="mini">${draw(p)}</span><b>${esc(p.name)}</b><small>${chosen.has(p.id) ? '\u2714 coming' : 'staying'}</small></button>`).join('')}</div>
@@ -1254,8 +1354,11 @@ app.addEventListener('click', async e => {
   switch (a) {
     case 'newmum': go({ name: 'editor', mode: 'mum' }); break;
     case 'import': importOld(); break;
-    case 'zin': setZoom(Z * 1.25); break;
-    case 'zout': setZoom(Z / 1.25); break;
+    case 'zin': if (houseEls && houseEls.three) window.House3D && window.House3D.zoom(1.25); else setZoom(Z * 1.25); break;
+    case 'zout': if (houseEls && houseEls.three) window.House3D && window.House3D.zoom(0.8); else setZoom(Z / 1.25); break;
+    case 'hop': { const p = byId(sel); if (p && p.at === 'home') { rtOf(p).hop = 0.5; sfx.jump(); } break; }
+    case 'lift': { const p = byId(sel); if (!p) break; const r = rtOf(p); stopTask(p); r.q = [{ t: 'lift', f: +b.dataset.v }]; follow = p.id; liftBar(null); break; }
+    case 'goplace': go({ name: 'place', id: b.dataset.v }); break;
     case 'drive': tripStart(); break;
     case 'walk': tripStart(null, true); break;
     case 'wgoin': walkIn(); break;
@@ -1339,10 +1442,11 @@ function frame(now) {
 document.addEventListener('visibilitychange', () => { if (document.hidden) { savePositions(); save(); } else { const m = catchUp(); m.forEach((x, i) => setTimeout(() => toast(x), i * 3000)); birthdays(); } });
 
 const msgs = catchUp();
+if (mum() && !S.people.some(p => p.at === 'home')) { const a = S.people.find(p => placeOf(p.at)); if (a) view = { name: 'place', id: a.at }; }
 render();
 msgs.forEach((x, i) => setTimeout(() => toast(x), 600 + i * 3000));
 setTimeout(birthdays, 800);
 requestAnimationFrame(frame);
-window.__fam = { get S() { return S; }, rt, go, get view() { return view; }, doAct, arrive, save, tripStart };
+window.__fam = { get S() { return S; }, rt, go, get view() { return view; }, doAct, arrive, save, tripStart, pick: id => selectPerson(id) };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

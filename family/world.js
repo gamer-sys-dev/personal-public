@@ -350,5 +350,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+// shared with house3d.js so the house uses the same people
+W.kit = () => { T = root.THREE; return { person, animate, box, ball, mat, tree }; };
 root.Walk = W;
 })(this);
