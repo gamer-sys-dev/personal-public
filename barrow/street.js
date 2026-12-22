@@ -90,7 +90,7 @@ B.unitRate = (S, u) => {
   const crust = U.type === 'pies' ? 1 - 0.05 * B.crustUnits(S).length : 1;
   const boss = S.where === 'street' && near(S.street.pos, ...B.door(u), 70) ? 1.25 : 1;
   return ty.base * foot * (U.fit ? B.FIT[U.fit - 1].k : 1) * Math.pow(1.3, U.crew) * style * traits * crust * (U.prob ? 0.5 : 1) * boss
-    * (S.street.built.bikes ? 1.1 : 1) * (S.street.built.lights ? 1.05 : 1) * (B.townFoot ? B.townFoot(S) : 1);
+    * (S.street.built.bikes ? 1.1 : 1) * (S.street.built.lights ? 1.05 : 1) * (B.townFoot ? B.townFoot(S) : 1) * (B.snapFoot ? B.snapFoot(S) : 1);
 };
 B.costShare = S => S.street && S.street.built.bakehouse ? 0.24 : 0.35;
 
@@ -196,6 +196,7 @@ B.sPadShown = (S, p) => {
   if (p.after && !p.after.every(a => T.built[a])) return false;
   if (p.kind === 'mgr') return mine.some(u => !T.units[u.id].mgr);
   if (p.kind === 'stand') return !!S.story.scandal && !T.mayor && !T.camp && !(T.retry && S.day < T.retry);
+  if (p.kind === 'app') return B.snapOn && B.snapOn(S) && !T.built.app;
   if (p.kind === 'office') return !!S.story.holt2 && !(S.town && S.town.region);
   if (p.kind === 'camp') return !!T.camp && (p.id === 'leaflets' ? !T.leaf : !T.camp.rally);
   return !T.built[p.id];

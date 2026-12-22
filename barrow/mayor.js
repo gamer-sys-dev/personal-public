@@ -14,6 +14,7 @@ const r2 = v => Math.round(v * 100) / 100;
 B.newTown = () => ({ budget: 5000, approval: 60, termStart: 0, weeks: 0, decided: {}, flags: {}, hall: null, region: null, hist: [], terms: 1 });
 B.fixTown = S => {
   if (S.street && S.street.mayor && !S.town) { S.town = B.newTown(); S.town.termStart = S.day; }
+  if (B.fixSnap) B.fixSnap(S);
   const T = S.town; if (!T) return;
   T.decided = T.decided || {}; T.flags = T.flags || {}; T.hist = T.hist || [];
   if (T.hall) { T.hall.built = T.hall.built || {}; T.hall.paid = T.hall.paid || {}; T.hall.pos = T.hall.pos || [210, 900]; }
@@ -93,6 +94,7 @@ B.CDEC = {}; for (const c of B.COUNCIL) B.CDEC[c.id] = c;
 B.nextDecision = (S, r) => {
   const T = S.town; if (!T.decided.market) return 'market';
   const left = B.COUNCIL.filter(c => !T.decided[c.id] && (!c.need || c.need(S)));
+  const urgent = left.find(c => c.id === 'dark' || c.id === 'riders'); if (urgent) return urgent.id;
   return left.length ? left[Math.floor(r() * left.length)].id : null;
 };
 B.decide = (S, id, i) => { const c = B.CDEC[id], o = c.opts[i] || c.opts[0]; o.fx(S); S.town.decided[id] = i + 1; S.town.hist.unshift({ d: S.day, t: c.t + ': ' + o.t }); return o; };
@@ -117,7 +119,6 @@ B.townWeek = (S, r, w) => {
     }
     if (B.isMayor(S)) w.council = B.nextDecision(S, r);
   }
-  if (T.region) B.regionWeek(S, r, w);
 };
 
 // ---------- the Market Hall ----------
@@ -226,7 +227,7 @@ B.regionCosts = S => S.town && S.town.region ? Object.values(S.town.region.towns
 B.shareTarget = (S, t, b) => {
   if (!b.lv || !b.mgr) return 0;
   const style = b.mgr.mgr === 'driver' ? 6 : b.mgr.mgr === 'sharp' ? 4 : 2;
-  return clamp(12 + b.lv * 14 + b.push + style + (S.rep - 50) * 0.2 - t.size * 4, 0, 90);
+  return clamp(12 + b.lv * 14 + b.push + style + (S.rep - 50) * 0.2 - t.size * 4 - (b.snap || 0) * 0.4 + (S.street && S.street.built.app ? 5 : 0), 0, 90);
 };
 B.regionWeek = (S, r, w) => {
   const R = S.town.region, out = { income: 0, rent: 0, towns: [] };
@@ -254,7 +255,7 @@ B.ahead = S => S.town && S.town.region ? B.TOWNS.filter(t => { const b = S.town.
 B.CRUSTCO_PRICE = 60000;
 // buying Crustco: their street units come to you empty and cheap, their towns are yours
 B.buyCrustco = S => {
-  S.bank = r2(S.bank - B.CRUSTCO_PRICE); S.crustSold = 1;
+  S.bank = r2(S.bank - B.CRUSTCO_PRICE); S.crustSold = 1; S.crustDay = S.day;
   if (S.street) for (const u of B.UNITS) { const U = S.street.units[u.id]; if (U.owner === 'crustco') { U.owner = 'empty'; U.price = Math.round(u.cost * 0.4); U.bid = 0; } }
   if (S.town.region) for (const t of B.TOWNS) { const b = S.town.region.towns[t.id]; b.crust = 0; }
 };

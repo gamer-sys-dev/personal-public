@@ -1,12 +1,13 @@
 # Barrow to Mayor (barrow folder)
 
-A walk-about tycoon played like the Emberwake farm. You steer the lad with a thumb joystick, buy flour and fillings at the crates, feed the oven, carry the pies on your back to the counter and scoop the cash. Stand on a price pad to pour money into the next thing. Starts at Nan's barrow by the clock in Kettlewick, then a market stall, then a shop on Cobbler's Lane, then the High Street (units run by managers), the race for mayor, the mayor's term with the Market Hall, branches in six towns and buying Crustco. Modern, its own world.
+A walk-about tycoon played like the Emberwake farm. You steer the lad with a thumb joystick, buy flour and fillings at the crates, feed the oven, carry the pies on your back to the counter and scoop the cash. Stand on a price pad to pour money into the next thing. Starts at Nan's barrow by the clock in Kettlewick, then a market stall, then a shop on Cobbler's Lane, then the High Street (units run by managers), the race for mayor, the mayor's term with the Market Hall, branches in six towns, buying Crustco and seeing off Snapbite. Modern, its own world.
 
 ## Files
 
 - rules.js (window.B) holds every number and rule and runs in node for bot sims: the map and zones, crates, ovens, pies, pads, stages, staff AI and traits, weather, the day clock, bills and strikes, the Crustco rival and the away events.
 - street.js (adds to B, node too: require('./street.js')) is the High Street: units, unit types, managers, problems, street pads, Crustco's street moves and the election.
 - mayor.js (adds to B, node too: require('./mayor.js') loads all three) is everything after the election: the town (budget, approval, council decisions, re-election), the Market Hall and the region.
+- snap.js (adds to B; require('./snap.js') loads everything) is Snapbite, the rival after Crustco.
 - game.js draws the canvas world with a camera on the lad, the HUD, Nan's tips, story cards and menus. `window.__bar` is there for tests.
 - sw.js caches the files for offline. Bump VERSION when files change.
 - Save is localStorage key barrow.v2.
@@ -48,10 +49,18 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - Winning makes S.town (B.newTown): a town budget (business rates per occupied unit, market hall rents, less B.UPKEEP), approval, and a vote every B.TERM (6) weeks (approval plus a little luck, over 50% keeps you). Lose and the stand pad comes back after 14 days; Pryce again.
 - The mayor's office is the top of the Town Hall steps (B.OFFICE). One decision a week (B.COUNCIL, picked in townWeek, held in S.town.pending). The first is always the market hall. Each option changes the budget, approval, good name or flags (bus and parking add footfall, potholes cost it, grit stops snow emptying the street). The budget can go negative; that costs approval every week.
 - The Market Hall (S.where 'hall', B.HW 420, B.HH 1000): door on the left of the square (B.HALL_DOOR). Town pads (roof, lights, floor, tables, the food festival) pay from the town budget and need you to be mayor. Ten pitches: stand on an empty one to pick from three traders (rent, a quirk). Nan's old pitch is your money: she sells on her own and piles it for you to scoop. A full hall lifts approval and footfall.
-- The region: Holt's second visit (holt2, two weeks in) shows the regional office pad in the car park. Its door opens the region sheet: six towns (B.TOWNS), each with a branch (three sizes), a manager (from Kettlewick or an agency), marketing pushes and a share that moves halfway to B.shareTarget each week. Crustco lose what you win and fight back for a while where it's close. Branch takings and rent settle on Sunday; branch managers go on the wages.
+- The region: Holt's second visit (holt2, two weeks in) shows the regional office pad in the car park. Its door opens the region sheet: six towns (B.TOWNS), each with a branch (three sizes), a manager (from Kettlewick or an agency), marketing pushes and a share that moves halfway to B.shareTarget each week. Crustco lose what you win and fight back for a while where it's close. Branch takings and rent land on Sunday before the bills (regionWeek runs at the top of endWeek); branch managers go on the wages.
 - Lead in four towns and the board story plays; Buy Crustco (B.CRUSTCO_PRICE) on the region sheet. Their street units come up empty and cheap, rival moves stop, the title becomes Owner of Crustco. The game carries on.
 - Pacing (scratchpad arc sim, a careless bot): about 20 game weeks from mayor to buying Crustco. Careless spending can lose the vote.
 
+## Snapbite (snap.js)
+
+- Two weeks after buying Crustco (B.SNAP_START, S.crustDay), Marcus Vale's delivery app arrives (S.snap) in the two towns where you're weakest. No shops: dark kitchens, riders and investors' money (runway B.SNAP_RUNWAY).
+- Each week (B.snapWeek, which takes over w.rival once Crustco is yours): their share moves toward a target in each town they're in (cut by your share, pushes and your app), their Kettlewick share (S.snap.ket) eats street trade (B.snapFoot), they burn money (base, per town, more per town where you beat them) and make one move: a dark kitchen in a new town, poaching a manager with share options (not Kind or honest), half price week, fake reviews, adverts against the mayor. If you kept Crane on, he sometimes heads a move off.
+- Counters: your own delivery app (pad in the car park, B.SNAP_PAD), branch upgrades and pushes, and two council decisions (refuse the dark kitchen licence, fine the riders).
+- Runway gone: one top-up from the investors (B.SNAP_TOPUP) if they're still ahead in two more towns than you beat them in, otherwise they fold. Then you can buy their app for B.SNAP_APP. Title: Pie baron.
+- Pacing (arc sim, bot fights hard): Snapbite fold 9 to 13 weeks after they arrive. By then the bot has £150,000 or more and nothing to spend it on.
+
 ## Next
 
-- Things to spend on once Crustco is yours (Crustco's frozen plant, the old shop units, a new rival), Nan's festival contests, a second market day.
+- Money sinks for the late game: the bot ends very rich. Crustco's frozen plant turned into a proper bakery, a second Market Hall, Nan's festival contests.

@@ -49,6 +49,7 @@ const LOOKS = {
   frankie: { skin: '#eebf95', hair: '#b4472a', style: 'short', coat: '#5a7f9f', legs: '#2b3550', hat: 'none', glasses: 1, h: 66 },
   asha: { skin: '#a8693f', hair: '#1e1e1e', style: 'long', coat: '#2e7d5a', legs: '#2a1e3a', hat: 'none', scarf: '#c9a227', h: 64 },
   okafor: { skin: '#5a3620', hair: '#d4d4d4', style: 'bald', coat: '#f5efe2', legs: '#3b3b3b', hat: 'none', glasses: 1, h: 66 },
+  vale: { skin: '#d9a77c', hair: '#2a2a2a', style: 'slick', coat: '#7a3ac0', legs: '#1e1e2a', hat: 'none', glasses: 1, h: 72 },
   holt: { skin: '#f1cfb2', hair: '#e3c27a', style: 'bun', coat: '#4b2a6b', legs: '#2a1e3a', hat: 'none', h: 70 },
 };
 // feet at (x, y). facing: 1 front, 0 back. walk: phase for swinging legs
@@ -112,7 +113,7 @@ function portrait(who, mood) {
   const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1), s = 96;
   c.width = c.height = s * d; c.style.width = c.style.height = s + 'px';
   const x = c.getContext('2d'); x.scale(d, d);
-  x.fillStyle = { nan: '#f6e1ea', crane: '#e6dcf2', mayor: '#dfe7f2', mo: '#f6efcf', lad: '#e3f1e6', frankie: '#e2ecf4', asha: '#e1f2e8', okafor: '#f3ece0', holt: '#ece0f4' }[who] || '#eee'; x.beginPath(); x.arc(48, 48, 48, 0, 7); x.fill();
+  x.fillStyle = { nan: '#f6e1ea', crane: '#e6dcf2', mayor: '#dfe7f2', mo: '#f6efcf', lad: '#e3f1e6', frankie: '#e2ecf4', asha: '#e1f2e8', okafor: '#f3ece0', holt: '#ece0f4', vale: '#efe2fa' }[who] || '#eee'; x.beginPath(); x.arc(48, 48, 48, 0, 7); x.fill();
   x.save(); x.beginPath(); x.arc(48, 48, 46, 0, 7); x.clip();
   drawPerson(x, 48, 150, Object.assign({}, LOOKS[who], { h: 150 }), { front: 1, mood });
   x.restore();
@@ -585,6 +586,9 @@ function drawStreetPeople(dt, t) {
   const ppl = [];
   for (const w of walkers) { w.y += w.v * dt; if (w.y < B.BAND[0] - 20 || w.y > B.BAND[1] + 20) { w.v = -w.v; } ppl.push([w.y, () => person(w.x, w.y, lookOf(w.look), w.v < 0 ? -1 : 1, true, t)]); }
   for (const u of B.mine(S)) { const U = S.street.units[u.id]; if (!U.mgr || U.sick) continue; const [dx, dy] = B.door(u), mx = dx + (u.side < 0 ? -26 : 26); ppl.push([dy - 20, () => { person(mx, dy - 20, U.mgr.look || (U.mgr.look = lookOf(Math.floor(rnd() * 1e6))), -u.side, false, t); }]); }
+  if (B.snapOn(S)) { const n = 2 + Math.round(S.snap.ket / 8);
+    while (riders.length < n) riders.push({ y: B.BAND[0] + rnd() * (B.BAND[1] - B.BAND[0]), v: (rnd() < 0.5 ? -1 : 1) * (90 + rnd() * 40) }); riders.length = n;
+    for (const q of riders) { q.y += q.v * dt; if (q.y < B.BAND[0] - 40 || q.y > B.BAND[1] + 30) q.v = -q.v; const x = q.v < 0 ? 186 : 234; ppl.push([q.y, () => { g.fillStyle = '#222'; g.fillRect(x - 2, q.y - 10, 4, 22); g.fillStyle = '#7a3ac0'; rr(x - 7, q.y - 14, 14, 12, 2); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 6px system-ui'; g.textAlign = 'center'; g.fillText('S', x, q.y - 6); g.fillStyle = '#3a3a3a'; g.beginPath(); g.arc(x, q.y - 18, 4, 0, 7); g.fill(); }]); } }
   const P = S.street.pos; ppl.push([P[1], () => person(P[0], P[1], LAD, S.face, !!(mv[0] || mv[1]), t)]);
   ppl.sort((a, b) => a[0] - b[0]).forEach(p => p[1]());
   for (const c of cars) { c.y += c.v * dt; if (c.y < -60) c.y = B.SH + 40; if (c.y > B.SH + 60) c.y = 300; if (c.y > B.BAND[0] - 30 && c.y < B.BAND[1]) { const x = c.v < 0 ? 192 : 228; g.fillStyle = 'rgba(0,0,0,.25)'; rr(x - 11, c.y - 18, 24, 40, 6); g.fill(); g.fillStyle = c.c; rr(x - 12, c.y - 20, 24, 40, 6); g.fill(); g.fillStyle = 'rgba(200,230,255,.8)'; g.fillRect(x - 8, c.y + (c.v < 0 ? -14 : 6), 16, 8); } }
@@ -696,7 +700,7 @@ async function beats(dt) {
 
 // ---------- the mayor: the Market Hall, the office, the region ----------
 const NANP = { skin: '#f3d0b5', hair: '#e2e2e2', coat: '#8f4f7f', hat: null, h: 0.95 };
-let hallPpl = [];
+let hallPpl = [], riders = [];
 function hallCam(dt) {
   const vw = cw / k, vh = ch / k, P = S.town.hall.pos;
   cam[0] += (P[0] - cam[0]) * Math.min(1, dt * 5); cam[1] += (P[1] - 40 - cam[1]) * Math.min(1, dt * 5);
@@ -821,7 +825,7 @@ async function pitchSheet(i) {
 // the region: six towns, Crustco in all of them
 function regionMap() {
   const R = S.town.region;
-  const dots = B.TOWNS.map(t => { const b = R.towns[t.id], you = b.lv ? b.you : 0, col = !b.lv ? '#9a9a9a' : b.you > b.crust ? '#2e7d5a' : '#c9a227';
+  const dots = B.TOWNS.map(t => { const b = R.towns[t.id], you = b.lv ? b.you : 0, col = b.snap > Math.max(b.you, b.crust) && B.snapOn(S) ? '#7a3ac0' : !b.lv ? '#9a9a9a' : b.you > b.crust ? '#2e7d5a' : '#c9a227';
     return `<line x1="${B.HOME.x}" y1="${B.HOME.y}" x2="${t.x}" y2="${t.y}" stroke="#c8bca4" stroke-width="3"/><circle cx="${t.x}" cy="${t.y}" r="${10 + t.size * 8}" fill="${col}" stroke="#fff" stroke-width="2"/><text x="${t.x}" y="${t.y + 26 + t.size * 6}" text-anchor="middle" font-size="12" font-weight="700" fill="#3a2a1a">${esc(t.name)}</text>${b.lv ? `<text x="${t.x}" y="${t.y + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${Math.round(you)}%</text>` : ''}`; }).join('');
   return `<svg viewBox="0 0 360 380" width="100%" style="max-height:260px;background:#e6ecd8;border-radius:12px">${dots}<circle cx="${B.HOME.x}" cy="${B.HOME.y}" r="16" fill="#8f4f7f" stroke="#fff" stroke-width="2"/><text x="${B.HOME.x}" y="${B.HOME.y + 32}" text-anchor="middle" font-size="12" font-weight="700" fill="#3a2a1a">Kettlewick</text></svg>`;
 }
@@ -831,8 +835,8 @@ async function regionSheet() {
     const ahead = B.ahead(S), canBuy = ahead >= 4 && !S.crustSold;
     const rows = B.TOWNS.map(t => { const b = R.towns[t.id];
       const act = !b.lv ? `<button data-m="open" data-v="${t.id}" data-keep="1">${money(B.branchCost(t, 0))}</button>` : !b.mgr ? `<button data-m="mgr" data-v="${t.id}" data-keep="1">Manager</button>` : `<button data-m="town" data-v="${t.id}" data-keep="1">Manage</button>`;
-      return `<div class="it"><div><b>${esc(t.name)}</b> <small>${b.lv ? esc(['', 'Branch', 'Bigger shop', 'Flagship'][b.lv]) : 'No branch yet'}${b.mgr ? ' \u00b7 ' + esc(b.mgr.name) : b.lv ? ' \u00b7 <b class="bad">needs a manager</b>' : ''}</small><small>You ${Math.round(b.you)}% \u00b7 Crustco ${Math.round(b.crust)}%${b.take ? ' \u00b7 ' + money(b.take) + ' last week' : ''}</small></div>${act}</div>`; }).join('');
-    const r = await sheet(`<h2>The region</h2>${regionMap()}<p class="small">Open a branch, put a manager in, and win the town off Crustco. Green is yours. Ahead in ${ahead} of 6.${S.crustSold ? ' Crustco is yours.' : ' Lead in four and Crustco\u2019s board will talk.'}</p>
+      return `<div class="it"><div><b>${esc(t.name)}</b> <small>${b.lv ? esc(['', 'Branch', 'Bigger shop', 'Flagship'][b.lv]) : 'No branch yet'}${b.mgr ? ' \u00b7 ' + esc(b.mgr.name) : b.lv ? ' \u00b7 <b class="bad">needs a manager</b>' : ''}</small><small>You ${Math.round(b.you)}%${S.crustSold ? '' : ' \u00b7 Crustco ' + Math.round(b.crust) + '%'}${b.snap && B.snapOn(S) ? ' \u00b7 <b style="color:#7a3ac0">Snapbite ' + Math.round(b.snap) + '%</b>' : ''}${b.take ? ' \u00b7 ' + money(b.take) + ' last week' : ''}</small></div>${act}</div>`; }).join('');
+    const r = await sheet(`<h2>The region</h2>${regionMap()}${B.snapOn(S) ? `<p class="small"><b style="color:#7a3ac0">Snapbite</b> have ${money(Math.max(0, S.snap.runway))} left and burnt ${money(S.snap.burn || 0)} last week. They burn faster in every town where you beat them. Purple towns are theirs.</p>` : ''}<p class="small">Open a branch, put a manager in, and win the town off Crustco. Green is yours. Ahead in ${ahead} of 6.${S.crustSold ? ' Crustco is yours.' : ' Lead in four and Crustco\u2019s board will talk.'}</p>
       <div class="list">${rows}</div>${canBuy ? `<button class="wide" data-m="buy" data-keep="1">Buy Crustco: ${money(B.CRUSTCO_PRICE)}</button>` : ''}<button class="big" data-m="close">Done</button>`);
     if (r.a === 'open') { const t = B.TOWN[r.v], c = B.branchCost(t, 0); if (S.bank < c) { toast('You need ' + money(c) + ' in the bank.'); continue; } S.bank -= c; R.towns[t.id].lv = 1; diary('Opened a branch in ' + t.name + '.', true); sfx.up(); if (!S.story.branch1) { S.story.ctx = t.name; closeSheet(); await story('branch1'); } await branchMgr(t); continue; }
     if (r.a === 'mgr') { await branchMgr(B.TOWN[r.v]); continue; }
@@ -877,7 +881,7 @@ function hud() {
   set('.h-bank', money(S.bank));
   set('.h-carry', `\ud83e\udd67 ${S.stack.length}/${B.carry(S)}`);
   set('.h-place', `<b>${esc(S.where === 'hall' ? 'The Market Hall' : S.where === 'street' ? 'The High Street' : st.name)}</b><span class="${cover}">${S.grace && !bill ? 'First week free' : `${S.grace ? 'Wages' : esc(st.billName) + (S.staff.length ? ' + wages' : '')}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''} \u00b7 tin ${money(S.pot)}`}${S.strikes ? ' \u00b7 1 missed' : ''}</span>`);
-  set('.h-lv', `<b>Lv ${S.level}</b> ${esc(S.crustSold ? 'Owner of Crustco' : S.street && S.street.mayor ? 'Mayor' : S.street && B.mine(S).length ? 'High street trader' : st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
+  set('.h-lv', `<b>Lv ${S.level}</b> ${esc(S.snap && S.snap.gone ? 'Pie baron' : S.crustSold ? 'Owner of Crustco' : S.street && S.street.mayor ? 'Mayor' : S.street && B.mine(S).length ? 'High street trader' : st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
   set('.h-chain', S.street && S.street.camp ? `\ud83d\uddf3\ufe0f Polls ${B.poll(S)}% \u00b7 day ${S.street.camp.day + 1} of ${B.CAMP_DAYS}` : S.street && S.street.mayor ? (S.town ? `\ud83c\udfc5 Approval ${Math.round(S.town.approval)}% \u00b7 town ${money(Math.round(S.town.budget))}` : '\ud83c\udfc5 Mayor of Kettlewick') : `\ud83c\udfc5 Mayor\u2019s chain ${B.chain(S)}%`);
   set('.h-day', `${B.dayName(S.day).slice(0, 3)} ${(hh > 12 ? hh - 12 : hh)}:${String(mm).padStart(2, '0')}${hh >= 12 ? 'pm' : 'am'} \u00b7 ${esc(B.WEATHER[S.forecast].name)} \u00b7 \u2764\ufe0f ${Math.round(S.rep)}`);
   const sk = ui.querySelector('[data-a=skills] .dot'); if (sk) sk.hidden = !S.sp;
@@ -990,7 +994,7 @@ async function endDay(e) {
   const w = e.week; paused = true; save();
   if (w.lost) diary('Lost ' + w.lost.toLowerCase() + '. Couldn\u2019t pay two weeks running.', false);
   if (w.quit) diary(w.quit.join(' and ') + ' walked out. The manager drove them too hard.', false);
-  if (w.rival) diary('Crustco: ' + w.rival.t + ' ' + w.rival.fx, false);
+  if (w.rival) diary((w.rival.who === 'vale' ? 'Snapbite: ' : w.rival.who ? '' : 'Crustco: ') + w.rival.t + ' ' + w.rival.fx, w.rival.who === 'crane');
   const r2 = v => money(Math.round(v));
   const p = sheet(`<h2>End of the week</h2>
     <table class="sums"><tr><td>Taken this week</td><td>${r2(w.take)}</td></tr><tr><td>Spent on ingredients</td><td>\u2212${r2(w.spent)}</td></tr>
@@ -1002,18 +1006,23 @@ async function endDay(e) {
     <tr class="tot"><td>In the bank</td><td>${r2(S.bank)}</td></tr></table>
     ${w.lost ? `<p class="bad">You owed ${money(w.due)} and only had ${money(w.due - w.short)} between the tin and the bank. That\u2019s two weeks running, so you\u2019ve lost ${esc(w.lost.toLowerCase())}.${w.left && w.left.length ? ' ' + esc(w.left.join(' and ')) + ' had to go.' : ''}</p>` : w.short ? `<p class="bad">You owed ${money(w.due)} and had ${money(w.due - w.short)}: ${money(w.short)} short. ${S.stage ? `Miss again next week and you lose ${esc(B.STAGES[S.stage].name.toLowerCase())}.` : ''}</p>` : ''}
     ${w.quit ? `<p class="bad">${esc(w.quit.join(' and '))} walked out. Your Driver pushed too hard.</p>` : ''}
-    ${w.region ? `<table class="sums"><tr><td>Branches took</td><td>${r2(w.region.income)}</td></tr><tr><td>Branch rent</td><td>\u2212${r2(w.region.rent)}</td></tr></table>${w.region.towns.length ? `<p>You\u2019re ahead of Crustco in ${esc(w.region.towns.join(' and '))}!</p>` : ''}${w.region.fight ? `<p class="bad">Crustco fought back in ${esc(w.region.fight)}.</p>` : ''}` : ''}
+    ${w.region ? `<table class="sums"><tr><td>Branches took</td><td>${r2(w.region.income)}</td></tr><tr><td>Branch rent</td><td>\u2212${r2(w.region.rent)}</td></tr></table>${w.region.towns.length && !S.crustSold ? `<p>You\u2019re ahead of Crustco in ${esc(w.region.towns.join(' and '))}!</p>` : ''}${w.region.fight ? `<p class="bad">Crustco fought back in ${esc(w.region.fight)}.</p>` : ''}` : ''}
+    ${w.snap ? `<h3>Snapbite</h3><table class="sums"><tr><td>Their money left</td><td>${w.snap.runway > 0 ? r2(w.snap.runway) : 'none'}</td></tr><tr><td>Burnt this week</td><td>${r2(w.snap.burn)}</td></tr><tr><td>Towns where you beat them</td><td>${w.snap.lead} of ${w.snap.theirs}</td></tr><tr><td>Their share of Kettlewick</td><td>${w.snap.ket}%</td></tr></table>` : ''}
     ${w.town ? `<h3>The town</h3><table class="sums"><tr><td>Business rates</td><td>${r2(w.town.rates)}</td></tr>${w.town.hallRent ? `<tr><td>Market hall rents</td><td>${r2(w.town.hallRent)}</td></tr>` : ''}<tr><td>Running the town</td><td>\u2212${r2(w.town.upkeep)}</td></tr><tr class="tot"><td>Town budget</td><td>${r2(w.town.budget)}</td></tr><tr><td>Approval</td><td>${Math.round(S.town.approval)}%</td></tr></table>` : ''}
     ${w.nan ? '<p>Nan slipped you \u00a320 for flour.</p>' : ''}
     ${w.rival ? `<div class="rival"><span class="por"></span><p><b>${esc(w.rival.t)}</b> ${esc(w.rival.fx)}</p></div>` : ''}
     <p class="small">${esc(B.dayName(S.day))} tomorrow, ${esc(B.WEATHER[S.forecast].name.toLowerCase())}.</p>
     <button class="big" data-m="ok">Back to work</button>`, 'eve');
-  const por = document.querySelector('.eve .rival .por'); if (por) por.appendChild(portrait('crane', 'smug'));
+  const por = document.querySelector('.eve .rival .por'); if (por) por.appendChild(portrait(w.rival && w.rival.who || 'crane', w.rival && w.rival.who === 'crane' ? 'happy' : 'smug'));
   await p;
   if (w.rival && !S.story.rival && !S.street) await story('rival');
   if (w.rival && w.rival.bid && !S.story.crustbid) { S.story.ctx = B.UNIT[w.rival.bid].name; await story('crustbid'); }
   if (w.rival && w.rival.out && !S.story.crustout) { S.story.ctx = w.rival.t.replace(/^Crustco (have pulled out of|shut) /, '').replace(/\.$/, ''); await story('crustout'); }
   if (w.lost && !w.lostUnit) await story('lost');
+  if (w.snapStart) { await story('snap1'); await storyLines(S.craneKept ? [['crane', 'I know the type. They don\u2019t make money, they spend it. Make them spend it faster.']] : [['nan', 'Funny. Your grandad said the same about Crustco in 1998.']]); }
+  if (w.rival && w.rival.mgr && !S.story.snapmgr) { S.story.snapmgr = 1; nanSay('Kind managers and honest ones won\u2019t go to Snapbite. Remember that when you hire.', 8); }
+  if (w.snapTopup) await story('snapB');
+  if (w.snapGone) await story('snapfold');
   if (w.council && S.town && !S.town.pending) { S.town.pending = w.council; nanSay('There\u2019s a decision waiting in your office on the Town Hall steps.', 7); }
   if (w.reelect) { diary(w.reelect.won ? 'Re-elected mayor with ' + w.reelect.share + '% of the vote.' : 'Voted out: ' + w.reelect.share + '% of the vote.', w.reelect.won);
     await sheet(`<h2>Election week</h2><p>Kettlewick voted on your time as mayor.</p><table class="sums"><tr><td>${esc(S.name || 'You')}</td><td>${w.reelect.share}%</td></tr><tr><td>Mayor Pryce</td><td>${100 - w.reelect.share}%</td></tr></table><button class="big" data-m="ok">${w.reelect.won ? 'Another term' : 'Right'}</button>`);
@@ -1264,18 +1273,36 @@ const STORY = {
     ['holt', 'Signed. Crustco is yours. Their units on the high street are empty and cheap, if you want them.'],
     ['crane', 'So. Do I... still have a job?'],
     ['choice', [
-      { t: 'Yes. Make proper pies this time', then: [['crane', 'Proper pies. Right. I\u2019ll need to learn what those are.']] },
+      { t: 'Yes. Make proper pies this time', fx: S => { S.craneKept = 1; }, then: [['crane', 'Proper pies. Right. I\u2019ll need to learn what those are.']] },
       { t: 'No. Nothing personal', then: [['crane', 'I suppose I earned that.']] },
     ]],
     ['nan', 'Thirty quid, my oven and a barrow. Look at you now.'],
     ['nan', 'Your grandad would be proud. He\u2019d also be asking why you\u2019re not eating properly.'],
     ['lad', 'You own Crustco. The game carries on: keep trading, keep the town happy and fill every pitch.'],
   ],
+  snap1: [
+    ['vale', 'Mayor! Love the chain. Very retro. Marcus Vale, Snapbite.'],
+    ['vale', 'We don\u2019t do shops. Shops are a cost. We do kitchens nobody sees, riders everybody sees and an app on every phone in the north.'],
+    ['vale', 'We\u2019ve raised a lot of money and we\u2019ll lose most of it making food cheaper than you can. Then we own the towns and the prices go up. It\u2019s called a strategy.'],
+    ['frankie', 'Snapbite have opened dark kitchens in two of your towns already.'],
+    ['lad', 'Snapbite burn their investors\u2019 money every week. Beat them in the towns and keep Kettlewick yours and they burn faster. When it runs out, they\u2019re gone. Your own delivery app is on a pad in the car park.'],
+  ],
+  snapB: [['frankie', 'Snapbite have raised another \u00a3140,000. The investors think they\u2019re winning.'], ['vale', 'Series B, baby.'], ['nan', 'Then show them they\u2019re not.']],
+  snapfold: [
+    ['frankie', 'Snapbite have gone bust. The riders found out from a group chat.'],
+    ['vale', 'It\u2019s not a failure. It\u2019s a pivot. I\u2019m pivoting to... something else.'],
+    ['vale', 'The app\u2019s for sale, by the way. Ten grand. Make me an offer. Actually, don\u2019t, just pay the ten grand.'],
+    ['choice', [
+      { t: 'Buy their app for \u00a310,000', fx: S => { if (S.bank >= B.SNAP_APP) { B.buySnapApp(S); diary('Bought the Snapbite app.', true); } else toast('Not enough in the bank. A bank in Leeds bought it instead.'); }, then: [['nan', 'Our pies on everyone\u2019s phone. Your grandad would have hated it. He\u2019d also have checked the orders every five minutes.']] },
+      { t: 'Let it go', then: [['nan', 'Good riddance.']] },
+    ]],
+    ['lad', 'Snapbite are gone. Every town is yours to win. Keep trading, keep Kettlewick happy.'],
+  ],
   reelected: [['asha', '{u}%. Another six weeks, Mayor.'], ['mayor', 'I\u2019ll be back.'], ['nan', 'He won\u2019t.']],
   ousted: [['mayor', 'The people of Kettlewick have come to their senses. {u}% for my opponent. The chain, please.'], ['asha', 'Two weeks and you can stand again. The steps are where they always were.'], ['nan', 'Your grandad lost the lot twice. Off you go.']],
   lost: [['crane', 'Told you. Nothing personal.'], ['nan', 'Chin up. Your grandad lost the lot twice and built it back both times.']],
 };
-const WHO = { nan: 'Nan', crane: 'Giles Crane', mayor: 'Mayor Pryce', mo: 'Mo', lad: () => S.name || 'You', frankie: 'Frankie Doyle, the Gazette', asha: 'Councillor Asha Begum', okafor: 'Mr Okafor', holt: 'Vivienne Holt, Crustco' };
+const WHO = { nan: 'Nan', crane: 'Giles Crane', mayor: 'Mayor Pryce', mo: 'Mo', lad: () => S.name || 'You', frankie: 'Frankie Doyle, the Gazette', asha: 'Councillor Asha Begum', okafor: 'Mr Okafor', holt: 'Vivienne Holt, Crustco', vale: 'Marcus Vale, Snapbite' };
 // a story is lines of [who, text]. ['choice', [{ t, fx, then }]] asks; ['fx', fn] just happens. {name} and {u} fill in.
 const fill = t => t.replace(/\{name\}/g, S.name || 'love').replace(/\{u\}/g, S.story.ctx || 'that unit');
 async function storyLines(lines) {
@@ -1287,7 +1314,7 @@ async function storyLines(lines) {
     }
     const [who, t] = L;
     const p = sheet(`<div class="story"><div class="por"></div><div><b>${esc(typeof WHO[who] === 'function' ? WHO[who]() : WHO[who])}</b><p>${esc(fill(t))}</p></div></div><button class="big" data-m="next">Next</button>`, 'storyw');
-    const por = document.querySelector('.storyw .por'); if (por) por.appendChild(portrait(who, who === 'crane' || who === 'holt' ? 'smug' : 'happy'));
+    const por = document.querySelector('.storyw .por'); if (por) por.appendChild(portrait(who, who === 'crane' || who === 'holt' || who === 'vale' ? 'smug' : 'happy'));
     await p;
   }
 }

@@ -631,6 +631,8 @@ B.endDay = (S, r, ev) => {
 };
 B.endWeek = (S, r) => {
   const w = { grace: !!S.grace, bill: S.grace ? 0 : B.billOf(S), wages: B.wages(S), take: S.week.take, spent: S.week.spent, sold: S.week.sold, lost: false, warned: false, stage: S.stage, rival: null, skim: 0 };
+  // branch takings land before the bills
+  if (S.town && S.town.region && B.regionWeek) { B.regionWeek(S, r, w); w.take = S.week.take; }
   // light fingers
   for (const s of S.staff) if (s.traits.includes('sticky')) w.skim += Math.round(S.week.take * 0.06);
   const due = w.bill + w.wages + w.skim;
@@ -668,6 +670,7 @@ B.endWeek = (S, r) => {
     const q = team[Math.floor(r() * team.length)]; S.staff = S.staff.filter(x => x !== q); (w.quit = w.quit || []).push(q.name);
   }
   w.rival = S.crustSold ? null : S.street && B.streetRival ? B.streetRival(S, r) : B.rivalMove(S, r);
+  if (S.crustSold && B.snapWeek) w.rival = B.snapWeek(S, r, w);
   if (S.town && B.townWeek) B.townWeek(S, r, w);
   S.week = { take: 0, spent: 0, sold: 0, lost: 0 };
   return w;
