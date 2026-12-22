@@ -463,6 +463,7 @@ function guideTarget() {
   const C = B.COUNTERS[S.stage];
   if (S.intro < 6) return [[B.CRATES[0].at, B.CRATES[1].at][S.intro === 0 ? 0 : 1], null, B.OVENS[0].in, B.OVENS[0].out, C.drop, C.cash][S.intro] || null;
   if (B.daysToBills(S) <= 2 && B.tinShort(S) > 0 && S.bank >= 1) return B.TINS[S.stage];
+  if (S.street && !S.story.street) return B.VAN_HOME;
   const mvp = B.PADS.find(p => p.kind === 'move' && B.padShown(S, p) && !B.padLock(S, p) && S.bank >= p.cost - (S.paid[p.id] || 0));
   if (mvp) return mvp.at;
   const p = B.PADS.filter(p => B.padShown(S, p) && !B.padLock(S, p) && p.kind !== 'move' && S.bank >= p.cost - (S.paid[p.id] || 0)).sort((a, b) => a.cost - b.cost)[0];
@@ -1001,7 +1002,7 @@ function playScreen() {
     <div class="hud">
       <div class="row1"><div class="pill money h-bank"></div><div class="pill h-lv"></div><div class="pill h-carry"></div></div>
       <div class="h-place" data-a="bills"></div>
-      <div class="row2"><div class="h-day"></div><div class="pill gold h-chain"></div></div>
+      <div class="row2"><div class="h-day"></div><div class="pill gold h-chain" data-a="chain"></div></div>
     </div>
     <div class="nan" hidden></div>
     <div class="bar-bottom">
@@ -1172,6 +1173,14 @@ function skillsMenu() {
 function billState() {
   const due = B.due(S); if (!due || S.pot >= due - 0.001) return 'ok';
   return S.bank + S.pot >= due ? (B.daysToBills(S) <= 2 ? 'warn' : '') : 'bad';
+}
+function chainMenu() {
+  paused = true; const T = S.street, civ = B.PADS.filter(p => p.civic && S.built[p.id]).reduce((a, p) => a + p.civic, 0);
+  const rows = [[B.STAGES[S.stage].name, B.STAGES[S.stage].chain], ['Civic pads in Kettlewick', civ], ['Your good name', Math.floor(S.rep / 20)]];
+  if (T && B.streetChain) rows.push(['The High Street (units and civic pads)', B.streetChain(S)]);
+  const next = T && T.mayor ? 'You\u2019re the mayor.' : T ? (B.chain(S) >= 60 ? 'Stand for mayor on the Town Hall steps.' : 'Buy units on the High Street (4% each) and pay for its civic pads. At 60% you can stand for mayor.')
+    : S.built.van ? 'Stand by the van at the top of Cobbler\u2019s Lane and drive to the High Street.' : S.stage < 2 ? 'Move up to the next place, and pay for the civic pads (the ones with a star).' : 'The shop tops out around 30%. Buy the old van (top of Cobbler\u2019s Lane): the High Street is where the chain grows.';
+  sheet(`<h2>The mayor\u2019s chain</h2><p class="small">How close you are to standing for mayor.</p><table class="sums">${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}%</td></tr>`).join('')}<tr class="tot"><td>Chain</td><td>${B.chain(S)}%</td></tr></table><p><b>Next:</b> ${esc(next)}</p><button class="big" data-m="ok">Right</button>`).then(resume);
 }
 function billsMenu() {
   paused = true;
@@ -1502,7 +1511,8 @@ ui.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a; sfx.tap();
   if (a === 'new') return newGame();
-  if (a === 'continue') { playScreen(); return awayCheck(); }
+  if (a === 'continue') { playScreen(); return (async () => { await awayCheck(); if (S.street && !S.story.van) { paused = true; await story('van'); resume(); } })(); }
+  if (a === 'chain') return chainMenu();
   if (a === 'skills') return skillsMenu();
   if (a === 'staff') return staffMenu();
   if (a === 'bills') return billsMenu();

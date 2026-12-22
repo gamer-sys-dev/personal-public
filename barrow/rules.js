@@ -296,6 +296,8 @@ B.fix = S => {
   if (S.shelf || S.pile) { const T = S.sites[S.stage]; T.shelf = S.shelf || T.shelf; T.pile = r2(T.pile + (S.pile || 0)); }
   delete S.shelf; delete S.cust; delete S.pile;
   if (S.pot == null) S.pot = 0; if (S.aside == null) S.aside = 0.25;
+  // saves that bought the van before the High Street existed never got one
+  if (S.built.van && !S.street && B.newStreet) S.street = B.newStreet();
   if (!S.where) S.where = 'town'; if (S.street && B.fixStreet) B.fixStreet(S); if (B.fixTown) B.fixTown(S); if (B.fixPlant) B.fixPlant(S);
   for (const w of S.staff) { if (w.base == null) w.base = Math.round((w.wage || 70) / (1 + 0.6 * B.zoneOf(S, w))); if (w.days == null) w.days = 0; if (!w.role) w.role = 'all'; }
   // one manager a place (dropping back a stage can bring two together)
