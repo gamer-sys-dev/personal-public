@@ -20,7 +20,7 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - A day is 120 seconds of play. Bills come every Sunday (first week after a move is free). Short twice at the stall or shop and you lose it and drop a stage.
 - Staff fetch, bake and stock on their own and cost wages. Traits cut both ways. Each works one place. If no oven can take what they hold they take it back to the crate; if the shelf is full they put spare pies back on an oven tray.
 - Staff claim jobs: nobody heads for pies another worker is already fetching, or an oven another is feeding, and they leave alone an oven you're standing at. Each has a job (B.ROLES: all-rounder, baker, runner). Idle staff wait by their station, not in a heap.
-- Pay goes with the place (B.GRADE, barrow lowest): w.base times the grade, half as much again for a manager (B.wageOf). Move anyone between places in Staff (B.moveTo); old places hold B.OLD_CAP once their site pad is built.
+- Pay goes with the place (B.GRADE, barrow lowest): w.base times the grade, half as much again for a manager (B.wageOf). Move anyone between places in Staff (B.moveTo); old places hold B.OLD_CAP (3 at the barrow, 4 at the stall) once their site pad is built. adsite0/1 stay up at an old place until it's full, so you can hire straight onto it.
 - Stars for days worked (B.STAR_DAYS 2, 5, 9). At three stars, promote to manager of their place (one each). A manager banks that place's takings (a share to the tin), keeps an old place nearly as busy as yours, and has a style (B.MGR): Sharp (ovens quicker, more patience), Kind (no quits or poaching, idlers work), Driver (team faster, 15% chance a week someone walks out).
 - Saves carry v: 3 and load() accepts v 2 or above (a v 2 check lost every new game on reopen from d7eacf4 until 21 December 2026).
 - Old places keep trading once you hire someone onto them (the barrow and stall pads). Each place has its own shelf, queue and cash pile (S.sites). Its worker buys only from that area's crates and pays from its float, set in Staff. Takings top the float up first, the rest waits on that place's pile for you to collect.
@@ -32,6 +32,7 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - Pies wear coloured name tags (PIE_TAG in game.js) on shelves and in bubbles. Shelves go amber when low and pulse red when empty and wanted.
 - Away: staff trade for up to two days of play with the clock frozen, then one luck roll per 4 hours.
 - Skills: luck, charm, hustle, baking, nous. One point a level.
+- The shop holds six staff (hire5, hire6). Later shop pads keep it moving: pie of the week board (+10% shop prices), catering orders (big orders three times as often), a delivery bike (+15% people). Every pad bought gives XP (cost / 8). The van needs level 12, good name 65 and £4,000 (was 14, 70 and £5,000: players stalled at the shop for over an hour).
 - Bot sim (sharp play): stall about 30 minutes, shop about 2.5 hours. Then the High Street to mayor.
 
 ## The High Street (street.js)

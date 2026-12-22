@@ -1151,11 +1151,13 @@ function traitChips(w) { return w.traits.map(t => `<span class="tr ${B.TRAITS[t]
 async function hireSheet() {
   if (!S.hire) S.hire = B.candidates(S, rnd);
   const site = S.hireSite != null;
-  const r = await sheet(`<h2>Who do you take on?</h2><p class="small">${site ? `They run ${S.hireSite ? 'the stall' : 'Nan\u2019s barrow'} on their own: buy, bake, serve. They pay for ingredients out of its float and leave the rest of the takings on the pile for you to collect.` : 'They fetch ingredients, feed the ovens and fill the shelves.'} Wages come out every Sunday.</p>
+  const others = site ? B.atPlace(S, S.hireSite).map(w => w.name) : [];
+  const r = await sheet(`<h2>Who do you take on?</h2><p class="small">${site && others.length ? `They join ${esc(others.join(' and '))} at ${S.hireSite ? 'the stall' : 'Nan\u2019s barrow'}, at ${S.hireSite ? 'stall' : 'barrow'} pay. More hands, more sold there.` : site ? `They run ${S.hireSite ? 'the stall' : 'Nan\u2019s barrow'} on their own: buy, bake, serve. They pay for ingredients out of its float and leave the rest of the takings on the pile for you to collect.` : 'They fetch ingredients, feed the ovens and fill the shelves.'} Wages come out every Sunday.</p>
     <div class="list">${S.hire.map(w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small>${w.traits.map(t => esc(B.TRAITS[t].desc)).join(', ')} \u00b7 ${money(w.wage)} a week</small></div><button data-m="hire" data-v="${w.id}">Hire</button></div>`).join('')}</div>`);
   const w = S.hire.find(x => x.id === r.v) || S.hire[0];
-  const z = S.hireSite; B.hire(S, w, z); S.hire = null; S.hireSite = null;
-  if (z != null) { B.setFloat(S, z, B.FLOAT[z]); diary(w.name + ' is running ' + (z ? 'the stall' : 'Nan\u2019s barrow') + '.', true); toast(w.name + ' starts now with a ' + money(B.site(S, z).float) + ' float. Set it in Staff.'); }
+  const z = S.hireSite, first = z != null && !B.atPlace(S, z).length; B.hire(S, w, z); S.hire = null; S.hireSite = null;
+  if (z != null && !first) { diary(w.name + ' joined the team at ' + (z ? 'the stall' : 'Nan\u2019s barrow') + '.', true); toast(w.name + ' starts at ' + (z ? 'the stall' : 'the barrow') + ' now.'); }
+  else if (z != null) { B.setFloat(S, z, B.FLOAT[z]); diary(w.name + ' is running ' + (z ? 'the stall' : 'Nan\u2019s barrow') + '.', true); toast(w.name + ' starts now with a ' + money(B.site(S, z).float) + ' float. Set it in Staff.'); }
   else { diary('Took on ' + w.name + '.', true); toast(w.name + ' starts now.'); }
   save();
 }

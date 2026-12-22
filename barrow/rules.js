@@ -23,7 +23,7 @@ B.ZONES = [
 B.STAGES = [
   { id: 'barrow', name: "Nan's barrow", title: 'Stall boy', bill: 30, billName: 'Street licence', staff: 1, gap: 4.2, queue: 4, price: 1, chain: 1 },
   { id: 'stall', name: 'The market stall', title: 'Market trader', bill: 160, billName: 'Pitch fee', staff: 2, gap: 2.6, queue: 5, price: 1.15, chain: 6 },
-  { id: 'shop', name: 'The pie shop', title: 'Shop owner', bill: 900, billName: 'Rent', staff: 4, gap: 1.7, queue: 7, price: 1.3, chain: 15 },
+  { id: 'shop', name: 'The pie shop', title: 'Shop owner', bill: 900, billName: 'Rent', staff: 6, gap: 1.7, queue: 7, price: 1.3, chain: 15 },
 ];
 // a counter per stage: where pies go, where the cash lands, where the queue stands
 const Q = (x0, y) => [[x0, y], [x0 + 40, y - 8], [x0 + 80, y - 14], [x0 + 120, y - 18], [x0 + 160, y - 22], [x0 + 196, y - 24], [x0 + 230, y - 26], [x0 + 260, y - 28]];
@@ -134,7 +134,12 @@ B.PADS = [
   { id: 'till', name: 'A proper till', desc: 'Takings bank themselves', cost: 1500, zone: 2, at: [50, 250], after: ['window'], icon: 'coin' },
   { id: 'stalllad', name: 'Keep the stall going', desc: 'Someone runs the stall with its own float', cost: 1000, zone: 1, at: [50, 540], after: ['move2'], icon: 'hand', kind: 'site' },
   { id: 'park', name: 'Mend the park benches', desc: 'Good name +8, the mayor notices', cost: 1800, zone: 2, at: [370, 40], after: ['cafe'], icon: 'civic', civic: 6 },
-  { id: 'van', name: 'The old van', desc: 'The high street is next', cost: 5000, zone: 2, at: [210, 40], after: ['till', 'cafe'], lv: 14, rep: 70, icon: 'van', kind: 'end' },
+  { id: 'pieweek', name: 'Pie of the week board', desc: 'Shop prices 10% higher', cost: 1000, zone: 2, at: [210, 250], after: ['window'], icon: 'board' },
+  { id: 'hire5', name: 'Hire a helper', desc: 'Five behind the counter', cost: 1600, zone: 2, at: [120, 250], after: ['hire4', 'till'], icon: 'hand', kind: 'hire' },
+  { id: 'catering', name: 'Catering orders', desc: 'Big orders three times as often', cost: 1400, zone: 2, at: [330, 230], after: ['cafe'], icon: 'cup' },
+  { id: 'deliv', name: 'A delivery bike', desc: '15% more people at the shop', cost: 2000, zone: 2, at: [210, 380], after: ['trolley', 'till'], icon: 'van' },
+  { id: 'hire6', name: 'Hire a helper', desc: 'A team of six', cost: 2200, zone: 2, at: [120, 250], after: ['hire5', 'catering'], icon: 'hand', kind: 'hire' },
+  { id: 'van', name: 'The old van', desc: 'The high street is next', cost: 4000, zone: 2, at: [210, 40], after: ['till', 'cafe'], lv: 12, rep: 65, icon: 'van', kind: 'end' },
 ];
 // job adverts: these come back whenever a job's empty (someone poached, quit or let go). ad0 to ad2 fill your crew where
 // you are, up to the jobs you've built hire pads for. adsite0/1 put someone back on the barrow or the stall.
@@ -142,15 +147,15 @@ B.PADS.push(
   { id: 'ad0', name: 'Hire someone', desc: 'Fill an empty job', cost: 40, zone: 0, at: [56, 1010], icon: 'hand', kind: 'hire', repeat: 'crew' },
   { id: 'ad1', name: 'Hire someone', desc: 'Fill an empty job', cost: 100, zone: 1, at: [50, 540], icon: 'hand', kind: 'hire', repeat: 'crew' },
   { id: 'ad2', name: 'Hire someone', desc: 'Fill an empty job', cost: 250, zone: 2, at: [250, 455], icon: 'hand', kind: 'hire', repeat: 'crew' },
-  { id: 'adsite0', name: 'Someone for the barrow', desc: 'Nobody\u2019s minding it', cost: 60, zone: 0, at: [56, 1010], icon: 'hand', kind: 'site', repeat: 'site' },
-  { id: 'adsite1', name: 'Someone for the stall', desc: 'Nobody\u2019s minding it', cost: 200, zone: 1, at: [50, 540], icon: 'hand', kind: 'site', repeat: 'site' },
+  { id: 'adsite0', name: 'Hire for the barrow', desc: 'Up to 3 can work it', cost: 60, zone: 0, at: [56, 1010], icon: 'hand', kind: 'site', repeat: 'site' },
+  { id: 'adsite1', name: 'Hire for the stall', desc: 'Up to 4 can work it', cost: 200, zone: 1, at: [50, 540], icon: 'hand', kind: 'site', repeat: 'site' },
 );
 B.PAD = {}; for (const p of B.PADS) B.PAD[p.id] = p;
 // jobs you've paid for where you are: one per hire pad built up to here, capped by the place
 B.slots = S => Math.min(B.STAGES[S.stage].staff, B.PADS.filter(p => p.kind === 'hire' && !p.repeat && S.built[p.id] && p.zone <= S.stage).length);
 B.vacancies = S => Math.max(0, B.slots(S) - S.staff.filter(w => w.site == null).length);
 const adShown = (S, p) => p.repeat === 'crew' ? p.zone === S.stage && B.vacancies(S) > 0
-  : p.zone < S.stage && S.built[B.SITE_PAD[p.zone]] && !S.staff.some(w => w.site === p.zone);
+  : p.zone < S.stage && S.built[B.SITE_PAD[p.zone]] && S.staff.filter(w => w.site === p.zone).length < B.OLD_CAP[p.zone];
 B.padShown = (S, p) => p.repeat ? adShown(S, p) : !S.built[p.id] && S.stage >= p.zone && (p.after || []).every(a => S.built[a]) && !(p.kind === 'move' && p.zone !== S.stage);
 B.padLock = (S, p) => p.lv && S.level < p.lv ? 'Level ' + p.lv : p.rep && S.rep < p.rep ? 'Name ' + p.rep : p.kind === 'hire' && S.staff.filter(w => w.site == null).length >= B.STAGES[S.stage].staff ? 'No room' : '';
 B.carry = S => (S.built.trolley ? 24 : S.built.rack ? 16 : S.built.tray ? 10 : 6) + Math.floor(S.skills.hustle / 2);
@@ -204,7 +209,7 @@ B.MGR = {
 B.mgrOf = (S, z) => S.staff.find(w => w.mgr && B.zoneOf(S, w) === z);
 B.mgrAt = (S, z) => { const m = B.mgrOf(S, z); return m && !m.sick ? m.mgr : null; };
 // how many can work each place: where you are, the hire pads you've built; an old place once someone's minding it
-B.OLD_CAP = [2, 3];
+B.OLD_CAP = [3, 4];
 B.placeCap = (S, z) => z === S.stage ? B.slots(S) : z < S.stage && S.built[B.SITE_PAD[z]] ? B.OLD_CAP[z] : 0;
 B.atPlace = (S, z) => S.staff.filter(w => B.zoneOf(S, w) === z);
 B.moveTo = (S, w, z) => {
@@ -310,10 +315,10 @@ B.gap = (S, z) => {
   const shelter = z === 2 ? 1 : (z === 1 && S.built.awning) ? 0.85 : (w.wet && S.built.umbrella) ? 0.5 : 0;
   const wf = w.foot < 1 ? 1 - (1 - w.foot) * (1 - shelter) : w.foot;
   const h = B.hour(S), lunch = h >= 11.5 && h < 14 ? 1.35 : h >= 16.5 ? 0.8 : 1;
-  const foot = wf * B.DAY_FOOT[(S.day - 1) % 7] * (0.7 + S.rep / 100 * 0.5) * lunch * (S.built.bell ? 1.1 : 1) * (S.built.sign ? 1.15 : 1) * (S.built.window ? 1.2 : 1) * B.mod(S, 'foot');
+  const foot = wf * B.DAY_FOOT[(S.day - 1) % 7] * (0.7 + S.rep / 100 * 0.5) * lunch * (S.built.bell ? 1.1 : 1) * (S.built.sign ? 1.15 : 1) * (S.built.window ? 1.2 : 1) * (z === 2 && S.built.deliv ? 1.15 : 1) * B.mod(S, 'foot');
   return st.gap / foot * (z === S.stage ? 1 : B.mgrAt(S, z) ? 1.1 : 1.3);
 };
-B.priceOf = (S, k, z) => Math.round(B.PIES[k].price * B.STAGES[z == null ? S.stage : z].price * (1 + 0.02 * S.skills.baking) * 10) / 10;
+B.priceOf = (S, k, z) => { if (z == null) z = S.stage; return Math.round(B.PIES[k].price * B.STAGES[z].price * (1 + 0.02 * S.skills.baking) * (z === 2 && S.built.pieweek ? 1.1 : 1) * 10) / 10; };
 
 function sell(S, z, c, n, ev) {
   const T = S.sites[z];
@@ -490,7 +495,7 @@ function stepCustomers(S, z, dt, ev) {
     const wt = k => (B.PIES[k].meat ? w.meat : 1) * (B.PIES[k].sweet ? w.sweet : 1);
     let k = stocked.length && Math.random() < 0.7 ? pickW(Math.random, stocked, wt) : pickW(Math.random, kinds, wt);
     if (main && S.intro < 6) k = 'steak';
-    const order = main && S.day > 2 && Math.random() < 0.03 + 0.01 * S.skills.luck;
+    const order = main && S.day > 2 && Math.random() < (0.03 + 0.01 * S.skills.luck) * (z === 2 && S.built.catering ? 3 : 1);
     T.cust.push({ x: C.enter[0], y: C.enter[1], k, n: order ? 4 + Math.floor(Math.random() * (3 + z * 2)) : 1 + (Math.random() < 0.3 ? 1 : 0), wait: 0, order, look: Math.floor(Math.random() * 1e6), pat: patience(S) * (order ? 1.6 : 1) * (B.mgrAt(S, z) === 'sharp' ? 1.15 : 1) });
   }
   let qi = 0;
@@ -610,6 +615,7 @@ B.build = (S, p, ev) => {
   if (!p.repeat) S.built[p.id] = 1;
   S.paid[p.id] = 0; S.padLock = p.id;
   if (p.civic) S.rep = clamp(S.rep + p.civic + 1, 0, 100);
+  if (!p.repeat) { S.xp += Math.round(p.cost / 8); while (S.xp >= B.levelXP(S.level)) { S.xp -= B.levelXP(S.level); S.level++; S.sp++; ev.push({ t: 'level', lv: S.level }); } }
   if (p.kind === 'move') { S.stage++; S.strikes = 0; S.grace = 1; B.fix(S); }
   if (p.kind === 'end' && B.newStreet && !S.street) S.street = B.newStreet();
   if (p.kind === 'hire') { S.hire = B.candidates(S, Math.random); S.hireSite = null; }
