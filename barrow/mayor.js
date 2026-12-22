@@ -227,7 +227,7 @@ B.regionCosts = S => S.town && S.town.region ? Object.values(S.town.region.towns
 B.shareTarget = (S, t, b) => {
   if (!b.lv || !b.mgr) return 0;
   const style = b.mgr.mgr === 'driver' ? 6 : b.mgr.mgr === 'sharp' ? 4 : 2;
-  return clamp(12 + b.lv * 14 + b.push + style + (S.rep - 50) * 0.2 - t.size * 4 - (b.snap || 0) * 0.4 + (S.street && S.street.built.app ? 5 : 0), 0, 90);
+  return clamp(12 + b.lv * 14 + b.push + style + (S.rep - 50) * 0.2 - t.size * 4 - (b.snap || 0) * 0.4 + (S.street && S.street.built.app ? 5 : 0) + (S.plant && S.plant.built.evans ? 4 : 0), 0, 90);
 };
 B.regionWeek = (S, r, w) => {
   const R = S.town.region, out = { income: 0, rent: 0, towns: [] };
@@ -236,7 +236,7 @@ B.regionWeek = (S, r, w) => {
     if (b.lv && b.mgr) {
       const tgt = B.shareTarget(S, t, b);
       b.you = clamp(b.you + (tgt - b.you) * 0.5, 0, 95);
-      const take = Math.round(t.size * b.you * 90), rent = B.branchRent(t, b.lv);
+      const take = Math.round(t.size * b.you * 90 * (B.plantRegion ? B.plantRegion(S) : 1)), rent = B.branchRent(t, b.lv);
       b.take = take; out.income += take; out.rent += rent;
       if (b.you > b.crust && !b.ahead) { b.ahead = 1; out.towns.push(t.name); }
     } else if (b.lv && !b.mgr) b.you = Math.max(0, b.you - 3);
@@ -255,6 +255,7 @@ B.ahead = S => S.town && S.town.region ? B.TOWNS.filter(t => { const b = S.town.
 B.CRUSTCO_PRICE = 60000;
 // buying Crustco: their street units come to you empty and cheap, their towns are yours
 B.buyCrustco = S => {
+  if (B.newPlant && !S.plant) S.plant = B.newPlant();
   S.bank = r2(S.bank - B.CRUSTCO_PRICE); S.crustSold = 1; S.crustDay = S.day;
   if (S.street) for (const u of B.UNITS) { const U = S.street.units[u.id]; if (U.owner === 'crustco') { U.owner = 'empty'; U.price = Math.round(u.cost * 0.4); U.bid = 0; } }
   if (S.town.region) for (const t of B.TOWNS) { const b = S.town.region.towns[t.id]; b.crust = 0; }

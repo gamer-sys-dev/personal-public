@@ -90,7 +90,7 @@ B.unitRate = (S, u) => {
   const crust = U.type === 'pies' ? 1 - 0.05 * B.crustUnits(S).length : 1;
   const boss = S.where === 'street' && near(S.street.pos, ...B.door(u), 70) ? 1.25 : 1;
   return ty.base * foot * (U.fit ? B.FIT[U.fit - 1].k : 1) * Math.pow(1.3, U.crew) * style * traits * crust * (U.prob ? 0.5 : 1) * boss
-    * (S.street.built.bikes ? 1.1 : 1) * (S.street.built.lights ? 1.05 : 1) * (B.townFoot ? B.townFoot(S) : 1) * (B.snapFoot ? B.snapFoot(S) : 1);
+    * (S.street.built.bikes ? 1.1 : 1) * (S.street.built.lights ? 1.05 : 1) * (B.townFoot ? B.townFoot(S) : 1) * (B.snapFoot ? B.snapFoot(S) : 1) * (B.plantBoost ? B.plantBoost(S, U.type) : 1);
 };
 B.costShare = S => S.street && S.street.built.bakehouse ? 0.24 : 0.35;
 
@@ -255,7 +255,7 @@ B.streetPlayer = (S, dt, mv, ev) => {
   // the hall, the mayor's office, the regional office (mayor.js)
   if (T.offLock && !near(P, ...(B.OFFICE || [0, 0]), 34)) T.offLock = 0;
   if (T.regLock && !near(P, ...(B.OFFICE_PAD ? B.OFFICE_PAD.at : [0, 0]), 34)) T.regLock = 0;
-  if (B.hallDoor && (B.hallDoor(S, ev, wait) || B.officeDoor(S, ev, wait) || B.regionDoor(S, ev, wait))) return;
+  if (B.hallDoor && (B.hallDoor(S, ev, wait) || B.officeDoor(S, ev, wait) || B.regionDoor(S, ev, wait) || (B.plantDoor && B.plantDoor(S, ev, wait)))) return;
   // the van home
   if (near(P, ...B.VAN_AT, 26)) { if (!wait('van', 1, ...B.VAN_AT)) return; S.dwell = null; ev.push({ t: 'drive', to: 'town' }); return; }
   // at a door: sort the problem, then scoop the pile

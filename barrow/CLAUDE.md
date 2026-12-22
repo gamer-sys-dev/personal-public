@@ -1,6 +1,6 @@
 # Barrow to Mayor (barrow folder)
 
-A walk-about tycoon played like the Emberwake farm. You steer the lad with a thumb joystick, buy flour and fillings at the crates, feed the oven, carry the pies on your back to the counter and scoop the cash. Stand on a price pad to pour money into the next thing. Starts at Nan's barrow by the clock in Kettlewick, then a market stall, then a shop on Cobbler's Lane, then the High Street (units run by managers), the race for mayor, the mayor's term with the Market Hall, branches in six towns, buying Crustco and seeing off Snapbite. Modern, its own world.
+A walk-about tycoon played like the Emberwake farm. You steer the lad with a thumb joystick, buy flour and fillings at the crates, feed the oven, carry the pies on your back to the counter and scoop the cash. Stand on a price pad to pour money into the next thing. Starts at Nan's barrow by the clock in Kettlewick, then a market stall, then a shop on Cobbler's Lane, then the High Street (units run by managers), the race for mayor, the mayor's term with the Market Hall, branches in six towns, buying Crustco, seeing off Snapbite and turning Crustco's plant into a proper bakery. Modern, its own world.
 
 ## Files
 
@@ -8,6 +8,7 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - street.js (adds to B, node too: require('./street.js')) is the High Street: units, unit types, managers, problems, street pads, Crustco's street moves and the election.
 - mayor.js (adds to B, node too: require('./mayor.js') loads all three) is everything after the election: the town (budget, approval, council decisions, re-election), the Market Hall and the region.
 - snap.js (adds to B; require('./snap.js') loads everything) is Snapbite, the rival after Crustco.
+- plant.js (adds to B; require('./plant.js') loads everything) is the old Crustco plant, turned into your bakery.
 - game.js draws the canvas world with a camera on the lad, the HUD, Nan's tips, story cards and menus. `window.__bar` is there for tests.
 - sw.js caches the files for offline. Bump VERSION when files change.
 - Save is localStorage key barrow.v2.
@@ -61,6 +62,16 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - Runway gone: one top-up from the investors (B.SNAP_TOPUP) if they're still ahead in two more towns than you beat them in, otherwise they fold. Then you can buy their app for B.SNAP_APP. Title: Pie baron.
 - Pacing (arc sim, bot fights hard): Snapbite fold 9 to 13 weeks after they arrive. By then the bot has £150,000 or more and nothing to spend it on.
 
+## The plant (plant.js)
+
+- Buying Crustco makes S.plant. A bus in the High Street car park (B.PLANT_DOOR) goes there; S.where 'plant', its own map (B.PW 420, B.PH 1100). The first visit names the company (S.brand: Grandad's Pies, The Kettlewick Pie Company or Barrow Bakeries).
+- Four lines (B.LINES: pies, bread, pastry, fillings), each level 0 (still frozen) to 3, paid on the pad at the left of the line (B.LINE_COST 12k, 22k, 38k). Each level of a line lifts the street units it feeds by 6% (B.plantBoost) and every branch by 3% (B.plantRegion). Running costs go on the wages (B.plantCosts, halved by solar).
+- A plant manager (pad, from Kettlewick or new) sets output: none 0.7, Kind 1.05, Sharp 1.15 and fewer breakdowns, Driver 1.25 and more. Old machines break (10% a line a day, 5% with the maintenance crew): half output and no boost until you stand at the red marker and pay.
+- Contracts board in the old office: three offers a week (B.BUYERS), take any the line has room for. They pay every Sunday before the bills if the line can make them; short means no pay and good name -2.
+- Other pads: canteen, maintenance crew, factory shop (cash pile daily), solar, apprentices (good name and approval), electric vans (branch share).
+- Stories: plantnote, plant1 (the name), line1, plantopen (all four running), award (every line at 3 and 12 contracts done: Best Bakery in the North, title Master baker).
+- Pacing (plantsim in the scratchpad): about 10 to 12 weeks and £200,000 of spending to the award. Contracts bring about £7,000 a week once it's full.
+
 ## Next
 
-- Money sinks for the late game: the bot ends very rich. Crustco's frozen plant turned into a proper bakery, a second Market Hall, Nan's festival contests.
+- A second Market Hall or market day, Nan's festival contests, a third rival or a national chain.

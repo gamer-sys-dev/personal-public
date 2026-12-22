@@ -186,7 +186,7 @@ B.hire = (S, w, z) => { if (z == null) z = S.stage; const c = B.COUNTERS[z]; S.s
 B.GRADE = [1, 1.4, 1.8];
 B.MGR_PAY = 1.5;
 B.wageOf = (S, w) => Math.round(w.base * B.GRADE[B.zoneOf(S, w)] * (w.mgr ? B.MGR_PAY : 1));
-B.wages = S => S.staff.reduce((a, w) => a + B.wageOf(S, w), 0) + (S.street && B.streetWages ? B.streetWages(S) : 0) + (S.town && B.regionCosts ? B.regionCosts(S) : 0);
+B.wages = S => S.staff.reduce((a, w) => a + B.wageOf(S, w), 0) + (S.street && B.streetWages ? B.streetWages(S) : 0) + (S.town && B.regionCosts ? B.regionCosts(S) : 0) + (S.plant && B.plantCosts ? B.plantCosts(S) : 0);
 // a star for days worked; three stars and they can be made a manager
 B.STAR_DAYS = [2, 5, 9];
 B.stars = w => B.STAR_DAYS.filter(d => (w.days || 0) >= d).length;
@@ -290,7 +290,7 @@ B.fix = S => {
   if (S.shelf || S.pile) { const T = S.sites[S.stage]; T.shelf = S.shelf || T.shelf; T.pile = r2(T.pile + (S.pile || 0)); }
   delete S.shelf; delete S.cust; delete S.pile;
   if (S.pot == null) S.pot = 0; if (S.aside == null) S.aside = 0.25;
-  if (!S.where) S.where = 'town'; if (S.street && B.fixStreet) B.fixStreet(S); if (B.fixTown) B.fixTown(S);
+  if (!S.where) S.where = 'town'; if (S.street && B.fixStreet) B.fixStreet(S); if (B.fixTown) B.fixTown(S); if (B.fixPlant) B.fixPlant(S);
   for (const w of S.staff) { if (w.base == null) w.base = Math.round((w.wage || 70) / (1 + 0.6 * B.zoneOf(S, w))); if (w.days == null) w.days = 0; if (!w.role) w.role = 'all'; }
   // one manager a place (dropping back a stage can bring two together)
   for (let z = 0; z < 3; z++) B.atPlace(S, z).filter(w => w.mgr).slice(1).forEach(w => { delete w.mgr; });
@@ -623,6 +623,7 @@ B.endDay = (S, r, ev) => {
   S.mods.forEach(m => m.days--); S.mods = S.mods.filter(m => m.days > 0);
   S.staff.forEach(w => { if (w.sick > 0) { w.sick--; return; } const s0 = B.stars(w); w.days = (w.days || 0) + 1; if (B.stars(w) === 3 && s0 < 3 && !w.mgr) (out.ready = out.ready || []).push(w.name); });
   if (S.street && B.streetDay) B.streetDay(S, r, out);
+  if (S.plant && B.plantDay) B.plantDay(S, r, out);
   S.today = { take: 0, sold: 0, lost: 0 };
   if (S.day % 7 === 0) out.week = B.endWeek(S, r);
   S.day++; S.forecast = B.weatherRoll(r);
@@ -633,6 +634,7 @@ B.endWeek = (S, r) => {
   const w = { grace: !!S.grace, bill: S.grace ? 0 : B.billOf(S), wages: B.wages(S), take: S.week.take, spent: S.week.spent, sold: S.week.sold, lost: false, warned: false, stage: S.stage, rival: null, skim: 0 };
   // branch takings land before the bills
   if (S.town && S.town.region && B.regionWeek) { B.regionWeek(S, r, w); w.take = S.week.take; }
+  if (S.plant && B.plantWeek) { B.plantWeek(S, r, w); w.take = S.week.take; }
   // light fingers
   for (const s of S.staff) if (s.traits.includes('sticky')) w.skim += Math.round(S.week.take * 0.06);
   const due = w.bill + w.wages + w.skim;

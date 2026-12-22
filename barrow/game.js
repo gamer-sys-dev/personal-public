@@ -407,6 +407,7 @@ const fx = { floats: [], flies: [], drops: [] };
 function float(t, x, y, col, size) { fx.floats.push({ t, x, y, col, a: 0, size: size || 13 }); }
 let mv = [0, 0], joy = null, paused = false, lastT = performance.now(), saveT = 0, wkPending = null;
 function render(dt, t) {
+  if (S.where === 'plant' && S.plant) return renderPlant(dt, t);
   if (S.where === 'hall' && S.town && S.town.hall) return renderHall(dt, t);
   if (S.where === 'street' && S.street) return renderStreet(dt, t);
   // camera: follow the lad, keep inside the open part of town
@@ -526,6 +527,7 @@ function drawStreetGround(t) {
   // the van home
   van(B.VAN_AT[0], B.VAN_AT[1]); label('Drive back to Cobbler\u2019s Lane', B.VAN_AT[0], B.VAN_AT[1] + 26, '#fff', 8);
   drawMayorSquare(t);
+  drawPlantDoor(t);
 }
 function van(x, y) {
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 10, 34, 8, 0, 0, 7); g.fill();
@@ -666,13 +668,16 @@ async function jobCentre() {
 async function drive(to) {
   paused = true; closeSheet();
   const from = S.where;
-  if (to === 'hall') { S.where = 'hall'; S.town.hall.pos = [B.HALL_EXIT[0], B.HALL_EXIT[1] - 60]; }
+  if (to === 'plant') { S.where = 'plant'; S.plant.pos = [B.PLANT_EXIT[0], B.PLANT_EXIT[1] - 40]; }
+  else if (to === 'street' && from === 'plant') { S.where = 'street'; S.street.pos = [300, 1500]; }
+  else if (to === 'hall') { S.where = 'hall'; S.town.hall.pos = [B.HALL_EXIT[0], B.HALL_EXIT[1] - 60]; }
   else if (to === 'street' && from === 'hall') { S.where = 'street'; S.street.pos = [B.HALL_DOOR[0] + 34, B.HALL_DOOR[1] - 5]; }
   else if (to === 'street') { S.where = 'street'; S.street.pos = [B.VAN_AT[0], B.VAN_AT[1] - 60]; }
   else { S.where = 'town'; S.pos = [B.VAN_HOME[0], B.VAN_HOME[1] + 60]; }
-  const P = to === 'hall' ? S.town.hall.pos : to === 'street' ? S.street.pos : S.pos; cam[0] = P[0]; cam[1] = P[1];
-  playScreen(); toast(to === 'hall' ? 'The Market Hall' : to === 'street' ? (from === 'hall' ? 'The Town Hall square' : 'The High Street') : 'Back on Cobbler\u2019s Lane');
+  const P = to === 'plant' ? S.plant.pos : to === 'hall' ? S.town.hall.pos : to === 'street' ? S.street.pos : S.pos; cam[0] = P[0]; cam[1] = P[1];
+  playScreen(); toast(to === 'plant' ? (S.brand ? S.brand + ', Moor Lane' : 'The old Crustco plant') : to === 'hall' ? 'The Market Hall' : to === 'street' ? (from === 'hall' ? 'The Town Hall square' : 'The High Street') : 'Back on Cobbler\u2019s Lane');
   if (to === 'hall') await enterHall();
+  if (to === 'plant' && !S.story.plant1) await story('plant1');
   if (to === 'street' && !S.story.street) await story('street');
   save(); resume();
 }
@@ -694,6 +699,8 @@ async function beats(dt) {
   else if (S.town && T.mayor && !st.holt2 && S.town.weeks >= 2 && S.town.decided.market) key = 'holt2';
   else if (S.town && T.mayor && st.holt2 && !st.pryce2 && S.town.weeks >= 4) key = 'pryce2';
   else if (S.town && S.town.region && !S.crustSold && B.ahead(S) >= 4 && !st.board) key = 'board';
+  else if (S.plant && st.plant1 && !st.plantopen && B.LINES.every(l => S.plant.lines[l.id] >= 1)) key = 'plantopen';
+  else if (B.awardReady && B.awardReady(S) && !st.award) key = 'award';
   if (!key) return;
   beating = true; paused = true; await story(key); beating = false; resume();
 }
@@ -871,6 +878,108 @@ async function townSheet(t) {
   save();
 }
 
+// ---------- the plant ----------
+let plantPpl = [];
+function plantCam(dt) {
+  const vw = cw / k, vh = ch / k, P = S.plant.pos;
+  cam[0] += (P[0] - cam[0]) * Math.min(1, dt * 5); cam[1] += (P[1] - 40 - cam[1]) * Math.min(1, dt * 5);
+  const cx = vw >= B.PW ? B.PW / 2 : Math.max(vw / 2, Math.min(B.PW - vw / 2, cam[0]));
+  const cy = Math.max(vh / 2 - 60, Math.min(B.PH - vh / 2 + 110, cam[1]));
+  return [cw / 2 - cx * k, ch / 2 - cy * k];
+}
+function drawPlantGround(t) {
+  const P = S.plant;
+  g.fillStyle = '#6a6a72'; g.fillRect(0, 0, B.PW, B.PH);
+  g.fillStyle = '#9a9aa2'; g.fillRect(10, 90, B.PW - 20, B.PH - 100);
+  g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 1; for (let y = 90; y < B.PH; y += 40) { g.beginPath(); g.moveTo(10, y); g.lineTo(B.PW - 10, y); g.stroke(); }
+  g.fillStyle = '#efe6d2'; g.font = 'bold 15px Georgia,serif'; g.textAlign = 'center';
+  g.fillText(B.lineLv(S) ? (S.brand || 'Your bakery').toUpperCase() : 'CRUSTCO FROZEN PASTRY PLANT', 210, 50);
+  g.font = 'italic 10px Georgia,serif'; g.fillText(B.lineLv(S) ? 'Proper food, made here' : 'Unit 4, Moor Lane Industrial Estate', 210, 68);
+  if (P.built.solar) { g.fillStyle = '#2a3a5a'; for (let x = 20; x < 400; x += 34) g.fillRect(x, 6, 30, 14); }
+  // the old office with the contracts board
+  g.fillStyle = '#c9c0ae'; g.fillRect(150, 100, 120, 50); g.fillStyle = '#7a5232'; g.fillRect(170, 108, 80, 32);
+  for (let i = 0; i < 6; i++) { g.fillStyle = ['#f2ead8', '#fff6c8', '#e8f0ff'][i % 3]; g.fillRect(174 + (i % 3) * 25, 111 + Math.floor(i / 3) * 14, 20, 11); }
+  label('Contracts', 210, 166, P.offers.some(o => B.canTake(S, o)) ? '#ffd84d' : '#fff', 9);
+  // the lines
+  for (const l of B.LINES) {
+    const lv = P.lines[l.id], y = l.y, br = P.broke[l.id];
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(110, y - 34, 260, 76);
+    if (!lv) {
+      for (let x = 120; x < 360; x += 48) { g.fillStyle = '#e8eef2'; rr(x, y - 26, 42, 56, 4); g.fill(); g.fillStyle = '#b8c8d4'; g.fillRect(x + 4, y - 20, 34, 4); }
+      label('CRUSTCO FROZEN', 240, y + 2, '#7aa0c0', 9);
+    } else {
+      // the belt
+      g.fillStyle = '#2a2a30'; g.fillRect(120, y - 6, 180, 14);
+      g.fillStyle = '#4a4a52'; for (let x = 120 + ((t * (br ? 0 : 40)) % 16); x < 300; x += 16) g.fillRect(x, y - 6, 2, 14);
+      if (!br) for (let x = 120 + ((t * 40) % 30); x < 296; x += 30) { g.fillStyle = l.col; g.beginPath(); g.ellipse(x, y, 7, 4, 0, 0, 7); g.fill(); }
+      for (let i = 0; i < lv; i++) { const ox = 310 + i * 0; g.fillStyle = '#a0502a'; rr(ox, y - 30 + i * 22, 50, 20, 3); g.fill(); g.fillStyle = br ? '#333' : `rgba(255,${150 + 60 * Math.sin(t * 6 + i)},60,.9)`; g.fillRect(ox + 8, y - 25 + i * 22, 34, 10); }
+      for (let i = 0; i < lv + 1; i++) person(140 + i * 44, y - 22, lookOf(l.id.length * 977 + i * 31), 1, false, t);
+    }
+    label(l.name + (lv ? ' \u00b7 ' + ['', 'converted', 'proper ovens', 'best in the north'][lv] : ''), 240, y + 46, '#fff', 9);
+    if (lv) label(B.lineUsed(S, l.id) + ' of ' + B.lineCap(S, l.id) + ' a week on contracts', 240, y + 58, '#ffe08a', 8);
+    if (br) { const [fx2, fy] = B.fixAt(l); g.fillStyle = `rgba(200,50,30,${0.5 + 0.4 * Math.sin(t * 6)})`; g.beginPath(); g.arc(fx2, fy - 40, 10, 0, 7); g.fill(); label('!', fx2, fy - 40, '#fff', 12);
+      g.fillStyle = 'rgba(80,80,80,.5)'; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(fx2 - 6 + i * 6, fy - 58 - ((t * 20 + i * 9) % 24), 6, 0, 7); g.fill(); }
+      label('Broken: stand here (' + money(300 * lv) + ')', fx2 - 40, fy + 24, '#ffb0a0', 8); }
+  }
+  if (P.built.canteen) label('Canteen open', 80, 950, '#9fe3b0', 8);
+  if (P.built.evans) { for (const x of [300, 350]) { g.fillStyle = '#2e7d5a'; rr(x - 20, 920, 40, 22, 4); g.fill(); } label('Electric vans', 325, 912, '#fff', 8); }
+  if (P.built.shop) { const [x, y] = B.PPAD.shop.at; g.fillStyle = '#7a5232'; rr(x - 34, y - 14, 68, 24, 4); g.fill(); label('Factory shop', x, y - 22, '#fff', 8); if (P.pile > 0) { item('note', x, y + 34, 0.7); label(money(Math.round(P.pile)), x, y + 48, '#9fe3b0', 9); } }
+  if (P.mgr) label(P.mgr.name + ' runs the plant \u00b7 ' + B.MGR[P.mgr.mgr].name, 210, 955, '#fff', 8);
+  else label('Nobody runs it: every line makes 30% less', 210, 955, '#ffb0a0', 8);
+  g.fillStyle = '#2a2a30'; rr(180, B.PH - 26, 60, 26, 6); g.fill(); label('Bus back to town', 210, B.PH - 34, '#fff', 8);
+}
+function renderPlant(dt, t) {
+  const [ox, oy] = plantCam(dt); view.ox = ox; view.oy = oy; const P = S.plant;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#2b2a33'; g.fillRect(0, 0, cw, ch);
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
+  drawPlantGround(t);
+  for (const p of B.allPPads(S)) drawPadAt(p, '', P.paid[p.id] || 0, t);
+  drawDwell();
+  person(P.pos[0], P.pos[1], LAD, S.face, !!(mv[0] || mv[1]), t);
+  for (const f of fx.flies) { f.t += dt * 2.2; const q = Math.min(1, f.t); item(f.k || 'coin', f.x0 + (f.x1 - f.x0) * q, f.y0 + (f.y1 - f.y0) * q - Math.sin(q * Math.PI) * 30, 0.8); }
+  fx.flies = fx.flies.filter(f => f.t < 1);
+  for (const f of fx.floats) { f.a += dt; g.globalAlpha = Math.max(0, 1 - f.a / 1.3); label(f.t, f.x, f.y - f.a * 26, f.col, f.size); g.globalAlpha = 1; }
+  fx.floats = fx.floats.filter(f => f.a < 1.3);
+  // the arrow: a broken line first, then the cheapest thing you can afford
+  const brk = B.LINES.find(l => P.broke[l.id] && S.bank >= 300 * P.lines[l.id]);
+  const pad = B.allPPads(S).filter(p => S.bank >= p.cost - (P.paid[p.id] || 0) + 2000).sort((a, b) => a.cost - b.cost)[0];
+  const tg = brk ? B.fixAt(brk) : P.offers.some(o => B.canTake(S, o)) ? B.BOARD : pad ? pad.at : null;
+  if (tg) { const [x, y] = tg, b = Math.abs(Math.sin(t * 4)) * 8; g.fillStyle = '#ffd34a'; g.strokeStyle = '#7a4a10'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 30 - b); g.lineTo(x - 9, y - 46 - b); g.lineTo(x - 4, y - 46 - b); g.lineTo(x - 4, y - 58 - b); g.lineTo(x + 4, y - 58 - b); g.lineTo(x + 4, y - 46 - b); g.lineTo(x + 9, y - 46 - b); g.closePath(); g.fill(); g.stroke(); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawJoy();
+}
+function drawPlantDoor(t) {
+  if (!B.plantOn(S)) return;
+  const [x, y] = B.PLANT_DOOR.at;
+  g.fillStyle = '#c9a227'; rr(x - 26, y - 22, 52, 26, 5); g.fill(); g.fillStyle = '#bfe0f0'; for (let i = 0; i < 3; i++) g.fillRect(x - 22 + i * 15, y - 18, 11, 9);
+  g.fillStyle = '#222'; g.beginPath(); g.arc(x - 14, y + 5, 4, 0, 7); g.arc(x + 14, y + 5, 4, 0, 7); g.fill();
+  label('Bus to the plant', x, y + 18, '#fff', 8);
+}
+async function dealsSheet() {
+  paused = true; const P = S.plant;
+  for (;;) {
+    const cap = B.LINES.map(l => `<tr><td>${esc(l.short)}</td><td>${P.lines[l.id] ? B.lineUsed(S, l.id) + ' of ' + B.lineCap(S, l.id) : 'still frozen'}</td></tr>`).join('');
+    const r = await sheet(`<h2>Contracts</h2><p class="small">Buyers who want regular orders. They pay every Sunday while the line can make them. Fall short and they don\u2019t pay, and your name takes a knock.</p>
+      <table class="sums">${cap}</table>
+      <h3>On offer this week</h3><div class="list">${P.offers.length ? P.offers.map(o => `<div class="it"><div><b>${esc(o.name)}</b> <small>${o.qty} a week from ${esc(B.LINE[o.line].short.toLowerCase())} \u00b7 ${o.weeks} weeks</small><small>${money(o.pay)} a week</small></div>${B.canTake(S, o) ? `<button data-m="take" data-v="${o.id}" data-keep="1">Take it</button>` : `<small>${P.lines[o.line] ? 'No room' : 'Line not ready'}</small>`}</div>`).join('') : '<p class="small">New offers come in on Monday.</p>'}</div>
+      ${P.deals.length ? `<h3>Running</h3><div class="list">${P.deals.map(d => `<div class="it"><div><b>${esc(d.name)}</b> <small>${d.qty} a week \u00b7 ${money(d.pay)} \u00b7 ${d.left} week${d.left === 1 ? '' : 's'} left</small></div></div>`).join('')}</div>` : ''}
+      <button class="big" data-m="close">Done</button>`);
+    if (r.a === 'take') { const o = P.offers.find(x => x.id === r.v); if (o) { B.takeDeal(S, o); diary('Signed a contract with ' + o.name + ': ' + money(o.pay) + ' a week.', true); sfx.up(); } continue; }
+    break;
+  }
+  save(); resume();
+}
+async function plantMgr() {
+  paused = true; const ready = mgrReady(), c = B.mgrCandidates(S, rnd), wage = w => Math.round(w.base * B.REGION_GRADE * 1.5);
+  const r = await sheet(`<h2>Who runs the plant?</h2><p class="small">Sharp: fewer breakdowns and 15% more. Driver: 25% more and more breakdowns. Kind: steady.</p>
+    ${ready.length ? `<h3>From Kettlewick</h3><div class="list">${ready.map(w => `<div class="it"><div><b>${esc(w.name)}</b> ${traitChips(w)}<small>${w.mgr ? esc(B.MGR[w.mgr].name) + ' \u00b7 ' : ''}${money(wage(w))} a week</small></div><button data-m="send" data-v="${w.id}">Send</button></div>`).join('')}</div>` : ''}
+    <h3>New</h3><div class="list">${c.map(w => `<div class="it"><div><b>${esc(w.name)}</b> <span class="tr m">${esc(B.MGR[w.mgr].name)}</span> ${traitChips(w)}<small>${money(wage(w))} a week</small></div><button data-m="h" data-v="${w.id}">Hire</button></div>`).join('')}</div>`);
+  let w = r.a === 'send' ? S.staff.find(x => x.id === r.v) : c.find(x => x.id === r.v) || c[0];
+  if (r.a === 'send' && w) { if (!w.mgr) w.mgr = 'sharp'; S.staff = S.staff.filter(x => x !== w); }
+  S.plant.mgr = w; diary(w.name + ' runs the plant now.', true); toast(w.name + ' runs the plant.'); sfx.up();
+  save(); resume();
+}
+
 // ---------- HUD ----------
 const view = { name: 'title' };
 function hud() {
@@ -880,8 +989,8 @@ function hud() {
   const set = (sel, html) => { const el = ui.querySelector(sel); if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } };
   set('.h-bank', money(S.bank));
   set('.h-carry', `\ud83e\udd67 ${S.stack.length}/${B.carry(S)}`);
-  set('.h-place', `<b>${esc(S.where === 'hall' ? 'The Market Hall' : S.where === 'street' ? 'The High Street' : st.name)}</b><span class="${cover}">${S.grace && !bill ? 'First week free' : `${S.grace ? 'Wages' : esc(st.billName) + (S.staff.length ? ' + wages' : '')}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''} \u00b7 tin ${money(S.pot)}`}${S.strikes ? ' \u00b7 1 missed' : ''}</span>`);
-  set('.h-lv', `<b>Lv ${S.level}</b> ${esc(S.snap && S.snap.gone ? 'Pie baron' : S.crustSold ? 'Owner of Crustco' : S.street && S.street.mayor ? 'Mayor' : S.street && B.mine(S).length ? 'High street trader' : st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
+  set('.h-place', `<b>${esc(S.where === 'plant' ? (S.brand || 'The plant') : S.where === 'hall' ? 'The Market Hall' : S.where === 'street' ? 'The High Street' : st.name)}</b><span class="${cover}">${S.grace && !bill ? 'First week free' : `${S.grace ? 'Wages' : esc(st.billName) + (S.staff.length ? ' + wages' : '')}: ${money(bill)} in ${due} day${due > 1 ? 's' : ''} \u00b7 tin ${money(S.pot)}`}${S.strikes ? ' \u00b7 1 missed' : ''}</span>`);
+  set('.h-lv', `<b>Lv ${S.level}</b> ${esc(S.story.award ? 'Master baker' : S.snap && S.snap.gone ? 'Pie baron' : S.crustSold ? 'Owner of Crustco' : S.street && S.street.mayor ? 'Mayor' : S.street && B.mine(S).length ? 'High street trader' : st.title)}<i class="bar"><b style="width:${Math.round(S.xp / B.levelXP(S.level) * 100)}%"></b></i>`);
   set('.h-chain', S.street && S.street.camp ? `\ud83d\uddf3\ufe0f Polls ${B.poll(S)}% \u00b7 day ${S.street.camp.day + 1} of ${B.CAMP_DAYS}` : S.street && S.street.mayor ? (S.town ? `\ud83c\udfc5 Approval ${Math.round(S.town.approval)}% \u00b7 town ${money(Math.round(S.town.budget))}` : '\ud83c\udfc5 Mayor of Kettlewick') : `\ud83c\udfc5 Mayor\u2019s chain ${B.chain(S)}%`);
   set('.h-day', `${B.dayName(S.day).slice(0, 3)} ${(hh > 12 ? hh - 12 : hh)}:${String(mm).padStart(2, '0')}${hh >= 12 ? 'pm' : 'am'} \u00b7 ${esc(B.WEATHER[S.forecast].name)} \u00b7 \u2764\ufe0f ${Math.round(S.rep)}`);
   const sk = ui.querySelector('[data-a=skills] .dot'); if (sk) sk.hidden = !S.sp;
@@ -951,6 +1060,10 @@ function handle(ev) {
     else if (e.t === 'fixed') { sfx.coin(); float('Sorted!', e.x, e.y - 40, '#9fe3b0', 13); diary('Sorted out ' + e.name.toLowerCase() + ' at ' + B.UNIT[e.u].name + ' (' + money(Math.round(e.cost)) + ').', true); }
     else if (e.t === 'drive') drive(e.to);
     else if (e.t === 'office') officeSheet();
+    else if (e.t === 'deals') dealsSheet();
+    else if (e.t === 'pmgr') plantMgr();
+    else if (e.t === 'pfixed') { sfx.coin(); float('Fixed!', e.x, e.y - 40, '#9fe3b0', 13); diary('Fixed ' + e.name.toLowerCase() + ' (' + money(e.cost) + ').', true); }
+    else if (e.t === 'pbuilt') { sfx.up(); buzz([30, 30, 80]); float((e.line ? e.name + ' ' + ['', 'converted', 'upgraded', 'at its best'][e.lv] : e.name).toUpperCase() + '!', e.x + 100, e.y - 40, '#ffd84d', 12); diary(e.line ? e.name + ': ' + ['', 'freezers out, ovens in', 'proper ovens in', 'best in the north'][e.lv] + '.' : 'At the plant: ' + e.name.toLowerCase() + '.', true); if (e.line && !S.story.line1) { paused = true; story('line1').then(resume); } save(); }
     else if (e.t === 'region') regionSheet();
     else if (e.t === 'pitch') pitchSheet(e.i);
     else if (e.t === 'nansale') { if (S.where === 'hall' && rnd() < 0.4) float('+' + money(e.n), B.NAN_PITCH[0], B.NAN_PITCH[1] - 50, '#9fe3b0', 10); }
@@ -979,6 +1092,7 @@ async function endDay(e) {
     if (st.probs.length && S.where === 'street') nanSay('Trouble at ' + st.probs[0].split(':')[0] + '. Go and stand by the door to sort it.', 7);
     for (const n of st.took) { diary('Crustco took ' + n + '.', false); if (!S.story.crusttook) { S.story.ctx = n; paused = true; await story('crusttook'); resume(); } }
   }
+  if (e.plant && e.plant.broke) { e.plant.broke.forEach(n => diary('At the plant: ' + n.toLowerCase() + ' broke down.', false)); nanSay(e.plant.broke[0] + ' has broken down at the plant. It makes half till you fix it.', 7); }
   if (e.camp) {
     if (e.camp.vote) {
       paused = true; S.story.ctx = String(e.camp.vote.share);
@@ -1007,6 +1121,7 @@ async function endDay(e) {
     ${w.lost ? `<p class="bad">You owed ${money(w.due)} and only had ${money(w.due - w.short)} between the tin and the bank. That\u2019s two weeks running, so you\u2019ve lost ${esc(w.lost.toLowerCase())}.${w.left && w.left.length ? ' ' + esc(w.left.join(' and ')) + ' had to go.' : ''}</p>` : w.short ? `<p class="bad">You owed ${money(w.due)} and had ${money(w.due - w.short)}: ${money(w.short)} short. ${S.stage ? `Miss again next week and you lose ${esc(B.STAGES[S.stage].name.toLowerCase())}.` : ''}</p>` : ''}
     ${w.quit ? `<p class="bad">${esc(w.quit.join(' and '))} walked out. Your Driver pushed too hard.</p>` : ''}
     ${w.region ? `<table class="sums"><tr><td>Branches took</td><td>${r2(w.region.income)}</td></tr><tr><td>Branch rent</td><td>\u2212${r2(w.region.rent)}</td></tr></table>${w.region.towns.length && !S.crustSold ? `<p>You\u2019re ahead of Crustco in ${esc(w.region.towns.join(' and '))}!</p>` : ''}${w.region.fight ? `<p class="bad">Crustco fought back in ${esc(w.region.fight)}.</p>` : ''}` : ''}
+    ${w.plant && (w.plant.pay || w.plant.short.length) ? `<h3>The plant</h3><table class="sums"><tr><td>Contracts paid</td><td>${r2(w.plant.pay)}</td></tr><tr><td>Running the plant</td><td>in the wages</td></tr></table>${w.plant.short.length ? `<p class="bad">Couldn\u2019t make enough for ${esc(w.plant.short.join(' and '))}. No pay, and they told people.</p>` : ''}` : ''}
     ${w.snap ? `<h3>Snapbite</h3><table class="sums"><tr><td>Their money left</td><td>${w.snap.runway > 0 ? r2(w.snap.runway) : 'none'}</td></tr><tr><td>Burnt this week</td><td>${r2(w.snap.burn)}</td></tr><tr><td>Towns where you beat them</td><td>${w.snap.lead} of ${w.snap.theirs}</td></tr><tr><td>Their share of Kettlewick</td><td>${w.snap.ket}%</td></tr></table>` : ''}
     ${w.town ? `<h3>The town</h3><table class="sums"><tr><td>Business rates</td><td>${r2(w.town.rates)}</td></tr>${w.town.hallRent ? `<tr><td>Market hall rents</td><td>${r2(w.town.hallRent)}</td></tr>` : ''}<tr><td>Running the town</td><td>\u2212${r2(w.town.upkeep)}</td></tr><tr class="tot"><td>Town budget</td><td>${r2(w.town.budget)}</td></tr><tr><td>Approval</td><td>${Math.round(S.town.approval)}%</td></tr></table>` : ''}
     ${w.nan ? '<p>Nan slipped you \u00a320 for flour.</p>' : ''}
@@ -1023,6 +1138,7 @@ async function endDay(e) {
   if (w.rival && w.rival.mgr && !S.story.snapmgr) { S.story.snapmgr = 1; nanSay('Kind managers and honest ones won\u2019t go to Snapbite. Remember that when you hire.', 8); }
   if (w.snapTopup) await story('snapB');
   if (w.snapGone) await story('snapfold');
+  if (S.plant && !S.story.plantnote && S.crustSold) { S.story.plantnote = 1; await story('plantnote'); }
   if (w.council && S.town && !S.town.pending) { S.town.pending = w.council; nanSay('There\u2019s a decision waiting in your office on the Town Hall steps.', 7); }
   if (w.reelect) { diary(w.reelect.won ? 'Re-elected mayor with ' + w.reelect.share + '% of the vote.' : 'Voted out: ' + w.reelect.share + '% of the vote.', w.reelect.won);
     await sheet(`<h2>Election week</h2><p>Kettlewick voted on your time as mayor.</p><table class="sums"><tr><td>${esc(S.name || 'You')}</td><td>${w.reelect.share}%</td></tr><tr><td>Mayor Pryce</td><td>${100 - w.reelect.share}%</td></tr></table><button class="big" data-m="ok">${w.reelect.won ? 'Another term' : 'Right'}</button>`);
@@ -1298,13 +1414,36 @@ const STORY = {
     ]],
     ['lad', 'Snapbite are gone. Every town is yours to win. Keep trading, keep Kettlewick happy.'],
   ],
+  plantnote: [['frankie', 'Crustco came with a frozen pastry plant on Moor Lane. Forty freezers and not a rolling pin.'], ['lad', 'There\u2019s a bus to the plant in the High Street car park. Turn its lines into a proper bakery, line by line.']],
+  plant1: [
+    ['nan', 'Forty freezers. Not one rolling pin. Your grandad would have set fire to it.'],
+    ['nan', 'Four lines: pies, bread, pastry and the fillings. Rip the freezers out one at a time and put proper ovens in.'],
+    ['nan', 'Every line feeds your shops on the high street and your branches. And the contracts board in the office is where the real money is.'],
+    ['nan', 'First things first. It needs a proper name. Crustco is going on the skip.'],
+    ['choice', [
+      { t: 'Grandad\u2019s Pies', fx: S => { S.brand = 'Grandad\u2019s Pies'; }, then: [['nan', 'Oh, love. He\u2019d have pretended to hate that.']] },
+      { t: 'The Kettlewick Pie Company', fx: S => { S.brand = 'The Kettlewick Pie Company'; }, then: [['asha', 'Good for the town, that. Put Kettlewick on the map.']] },
+      { t: 'Barrow Bakeries', fx: S => { S.brand = 'Barrow Bakeries'; }, then: [['nan', 'Where it started. I like that.']] },
+    ]],
+    ['fx', S => { diary('Renamed the old Crustco plant ' + S.brand + '.', true); }],
+  ],
+  line1: [['nan', 'Now that\u2019s an oven. Get the bus here every so often: these old machines will break, and the line makes half till you\u2019re here to sort it.'], ['nan', 'And find someone to run it. Without a manager every line makes less.']],
+  plantopen: [['asha', 'All four lines running. Sixty jobs at {brand}, and every one of them local.'], ['frankie', 'Front page: FROM BARROW TO BAKERY. The photo of your Nan in the hairnet is going to haunt her.'], ['nan', 'It\u2019s a good hairnet.'], ['fx', S => { S.rep = Math.min(100, S.rep + 5); if (S.town) S.town.approval = Math.min(100, S.town.approval + 5); }]],
+  award: [
+    ['frankie', 'You\u2019ll want to sit down. {brand} has won Best Bakery in the North.'],
+    ['asha', 'There\u2019s a dinner in Leeds. Black tie. Nan has already bought a hat.'],
+    ['nan', 'It\u2019s a very big hat.'],
+    ['crane', 'I hear congratulations are in order. I was wrong about frozen pastry. I was wrong about a lot of things.'],
+    ['nan', 'Thirty quid, my oven and a barrow, love. Your grandad would be beside himself.'],
+    ['lad', 'Best Bakery in the North. You\u2019re a master baker. The game carries on: keep the lines running and the contracts coming.'],
+  ],
   reelected: [['asha', '{u}%. Another six weeks, Mayor.'], ['mayor', 'I\u2019ll be back.'], ['nan', 'He won\u2019t.']],
   ousted: [['mayor', 'The people of Kettlewick have come to their senses. {u}% for my opponent. The chain, please.'], ['asha', 'Two weeks and you can stand again. The steps are where they always were.'], ['nan', 'Your grandad lost the lot twice. Off you go.']],
   lost: [['crane', 'Told you. Nothing personal.'], ['nan', 'Chin up. Your grandad lost the lot twice and built it back both times.']],
 };
 const WHO = { nan: 'Nan', crane: 'Giles Crane', mayor: 'Mayor Pryce', mo: 'Mo', lad: () => S.name || 'You', frankie: 'Frankie Doyle, the Gazette', asha: 'Councillor Asha Begum', okafor: 'Mr Okafor', holt: 'Vivienne Holt, Crustco', vale: 'Marcus Vale, Snapbite' };
 // a story is lines of [who, text]. ['choice', [{ t, fx, then }]] asks; ['fx', fn] just happens. {name} and {u} fill in.
-const fill = t => t.replace(/\{name\}/g, S.name || 'love').replace(/\{u\}/g, S.story.ctx || 'that unit');
+const fill = t => t.replace(/\{brand\}/g, S.brand || 'the bakery').replace(/\{name\}/g, S.name || 'love').replace(/\{u\}/g, S.story.ctx || 'that unit');
 async function storyLines(lines) {
   for (const L of lines) {
     if (L[0] === 'fx') { L[1](S); continue; }
@@ -1392,7 +1531,8 @@ function frame(now) {
       const ev = [];
       let m = mv; if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) m = [(keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)];
       B.step(S, dt, ev, true);
-      if (S.where === 'hall' && S.town && S.town.hall) B.hallPlayer(S, dt, (m[0] || m[1]) ? m : null, ev);
+      if (S.where === 'plant' && S.plant) B.plantPlayer(S, dt, (m[0] || m[1]) ? m : null, ev);
+      else if (S.where === 'hall' && S.town && S.town.hall) B.hallPlayer(S, dt, (m[0] || m[1]) ? m : null, ev);
       else if (S.where === 'street' && S.street) B.streetPlayer(S, dt, (m[0] || m[1]) ? m : null, ev); else B.player(S, dt, (m[0] || m[1]) ? m : null, ev);
       handle(ev);
       crossT -= dt; brokeT -= dt; fullT -= dt; lockT -= dt; if (nanT > 0) { nanT -= dt; if (nanT <= 0) nanTip(); }
