@@ -69,7 +69,8 @@ B.CRATES = [
   { id: 'apple3', item: 'apples', zone: 2, at: [140, 440], name: 'Greengrocer', need: 'apple' },
 ];
 B.crateOpen = (S, c) => S.stage >= c.zone && (!c.need || S.built[c.need]);
-B.crateCap = S => 8 + (S.built.deal2 ? 6 : 0) + S.stage * 2;
+// every pie needs flour, so the flour sacks hold twice as much and come three times as fast as a filling
+B.crateCap = (S, c) => (8 + (S.built.deal2 ? 6 : 0) + S.stage * 2) * (c && c.item === 'flour' ? 2 : 1);
 B.costOf = (S, item) => B.COST[item] * (1 - 0.04 * S.skills.nous) * (item === 'meat' && S.built.deal ? 0.75 : 1) * B.mod(S, 'cost');
 
 // ovens: one flour and one filling bake into two pies
@@ -286,7 +287,7 @@ B.setFloat = (S, z, target) => {
 };
 const OLD_FILL = { cheese: 'dairy', chicken: 'poultry', apple: 'apples', potato: 'spuds' };
 B.fix = S => {
-  for (const c of B.CRATES) if (S.crates[c.id] == null) S.crates[c.id] = B.crateCap(S);
+  for (const c of B.CRATES) if (S.crates[c.id] == null) S.crates[c.id] = B.crateCap(S, c);
   for (const o of B.OVENS) if (!S.ovens[o.id]) S.ovens[o.id] = { flour: 0, fill: [], t: 0, out: [] };
   // older saves used the pie's name for its filling too
   for (const id in S.ovens) S.ovens[id].fill = S.ovens[id].fill.map(f => OLD_FILL[f] || f);
@@ -523,8 +524,8 @@ function stepCustomers(S, z, dt, ev) {
 B.step = (S, dt, ev, live, clock) => {
   // deliveries top up the crates
   S.tm = S.tm || {}; S.tm.crate = (S.tm.crate || 0) + dt;
-  const cc = B.crateCap(S);
-  while (S.tm.crate >= 2.5) { S.tm.crate -= 2.5; for (const c of B.CRATES) if (S.crates[c.id] < cc) S.crates[c.id]++; }
+
+  while (S.tm.crate >= 2.5) { S.tm.crate -= 2.5; for (const c of B.CRATES) { const cc = B.crateCap(S, c); if (S.crates[c.id] < cc) S.crates[c.id] = Math.min(cc, S.crates[c.id] + (c.item === 'flour' ? 3 : 1)); } }
   for (const o of B.OVENS) stepOven(S, o, S.ovens[o.id], dt, ev);
   if (!live) return;
   // the clock
