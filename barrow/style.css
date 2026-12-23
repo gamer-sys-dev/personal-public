@@ -165,3 +165,13 @@ b.g, p.g { color: #1e6a44; }
 .story.choice { display: block; }
 .story.choice .wide { margin-top: 8px; text-align: left; }
 b.bad { color: #a8321e; }
+.pe-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.pe-row b { width: 52px; font-size: 13px; }
+.pe-bar { flex: 1; height: 14px; background: rgba(0,0,0,.12); border-radius: 7px; overflow: hidden; }
+.pe-bar i { display: block; height: 100%; width: 0; background: #2f8f4f; }
+.pe-bar .pe-them { background: #c0392b; }
+.pe-row span { width: 28px; text-align: right; font-weight: bold; }
+.pe-pie { display: block; margin: 14px auto 4px; width: 120px; height: 120px; border-radius: 50%; border: 0; background: #ffe7b0; font-size: 64px; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.pe-pie.chomp { animation: chomp .12s; }
+@keyframes chomp { 50% { transform: scale(.9); } }
+.pe-say { text-align: center; }

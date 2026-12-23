@@ -256,6 +256,7 @@ B.streetPlayer = (S, dt, mv, ev) => {
   if (T.offLock && !near(P, ...(B.OFFICE || [0, 0]), 34)) T.offLock = 0;
   if (T.regLock && !near(P, ...(B.OFFICE_PAD ? B.OFFICE_PAD.at : [0, 0]), 34)) T.regLock = 0;
   if (B.hallDoor && (B.hallDoor(S, ev, wait) || B.officeDoor(S, ev, wait) || B.regionDoor(S, ev, wait) || (B.plantDoor && B.plantDoor(S, ev, wait)))) return;
+  if (B.jobHere && B.jobHere(S, 'street', P, ev, wait)) return;
   // the van home
   if (near(P, ...B.VAN_AT, 26)) { if (!wait('van', 1, ...B.VAN_AT)) return; S.dwell = null; ev.push({ t: 'drive', to: 'town' }); return; }
   // at a door: sort the problem, then scoop the pile

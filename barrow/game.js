@@ -605,6 +605,7 @@ function renderStreet(dt, t) {
   const T = S.street;
   for (const p of B.allSPads(S)) drawPadAt(p, B.sPadLock(S, p), T.paid[p.id] || 0, t);
   drawTin(...B.STIN);
+  drawJobs('street', t);
   drawDwell();
   drawStreetPeople(dt, t);
   for (const f of fx.flies) { f.t += dt * 2.2; const q = Math.min(1, f.t); item(f.k || 'coin', f.x0 + (f.x1 - f.x0) * q, f.y0 + (f.y1 - f.y0) * q - Math.sin(q * Math.PI) * 30, 0.8); }
@@ -764,8 +765,9 @@ function renderHall(dt, t) {
   g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
   drawHallGround(t);
   for (const p of B.HPADS) if (B.hPadShown(S, p)) drawPadAt(p, B.hPadLock(S, p), H.paid[p.id] || 0, t, p.town ? S.town.budget : S.bank);
+  drawContests(t); drawJobs('hall', t);
   drawDwell();
-  const want = H.built.roof ? 4 + B.hallLet(S) * 2 + (H.fest === S.day ? 12 : 0) : 0;
+  const want = H.built.roof ? 4 + B.hallLet(S) * 2 + (H.fest === S.day ? 12 : 0) + (B.isMarketDay(S) ? 10 : 0) : 0;
   while (hallPpl.length < want) hallPpl.push({ x: 140 + rnd() * 140, y: 120 + rnd() * 760, v: (rnd() < 0.5 ? -1 : 1) * (20 + rnd() * 16), look: Math.floor(rnd() * 1e6) });
   if (hallPpl.length > want) hallPpl.length = want;
   const ppl = hallPpl.map(w => { w.y += w.v * dt; if (w.y < 120 || w.y > 900) w.v = -w.v; return [w.y, () => person(w.x, w.y, lookOf(w.look), w.v < 0 ? -1 : 1, true, t)]; });
@@ -781,6 +783,28 @@ function renderHall(dt, t) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (B.hour(S) > 16.5) { g.fillStyle = `rgba(40,30,80,${(B.hour(S) - 16.5) / 1.5 * 0.18})`; g.fillRect(0, 0, cw, ch); }
   drawJoy();
+}
+// the mayor's walkabout: little jobs about town, stand on one to sort it
+function drawJobs(where, t) {
+  const T = S.town; if (!T || !T.jobs || !B.isMayor(S)) return;
+  for (const j of T.jobs) if (j.where === where) {
+    const K = B.JOBK[j.k], [x, y] = j.at, b = Math.sin(t * 4 + x) * 2;
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 8, 14, 5, 0, 0, 7); g.fill();
+    g.fillStyle = K.col; g.beginPath(); g.arc(x, y + b, 10, 0, 7); g.fill();
+    g.strokeStyle = '#ffd34a'; g.lineWidth = 2; g.beginPath(); g.arc(x, y + b, 13 + Math.sin(t * 5) * 1.5, 0, 7); g.stroke();
+    label('!', x, y + b, '#fff', 12);
+    label(K.name + (K.cost ? ' \u00b7 ' + money(K.cost) : ''), x, y + 22, '#ffe08a', 8);
+  }
+}
+// contests in the hall on market day and festival days
+function drawContests(t) {
+  if (B.isMarketDay(S)) label('MARKET DAY', 210, 118, '#ffd84d', 13);
+  for (const id of B.contestsToday(S)) {
+    const c = B.CPADS.find(x => x.id === id), [x, y] = c.at, p = 0.6 + 0.3 * Math.sin(t * 4);
+    g.fillStyle = `rgba(255,211,74,${p})`; g.beginPath(); g.ellipse(x, y, 26, 11, 0, 0, 7); g.fill();
+    g.fillStyle = '#c0392b'; g.fillRect(x - 22, y - 34, 44, 18); label(id === 'pieeat' ? 'EAT!' : 'BAKE', x, y - 25, '#fff', 10);
+    label(c.name, x, y + 20, '#fff', 8);
+  }
 }
 // bits of the square once you're mayor
 function drawMayorSquare(t) {
@@ -814,11 +838,66 @@ async function officeSheet() {
     save(); resume(); return;
   }
   const left = Math.max(0, B.TERM - (T.weeks % B.TERM));
-  await sheet(`<h2>The mayor\u2019s office</h2><table class="sums"><tr><td>Town budget</td><td>${money(Math.round(T.budget))}</td></tr><tr><td>Approval</td><td>${Math.round(T.approval)}%</td></tr><tr><td>Next election</td><td>${left} week${left === 1 ? '' : 's'}</td></tr><tr><td>Terms won</td><td>${T.terms}</td></tr></table>
+  await sheet(`<h2>The mayor\u2019s office</h2><table class="sums"><tr><td>Town budget</td><td>${money(Math.round(T.budget))}</td></tr><tr><td>Approval</td><td>${Math.round(T.approval)}%</td></tr><tr><td>Next election</td><td>${left} week${left === 1 ? '' : 's'}</td></tr><tr><td>Terms won</td><td>${T.terms}</td></tr>${T.pryce && T.pryce.on ? `<tr class="bad"><td>Pryce\u2019s campaign</td><td>\u2212${B.pryceDrag(S)}% on the vote</td></tr>` : ''}<tr><td>Jobs sorted round town</td><td>${T.sorted || 0}</td></tr><tr><td>Trophies</td><td>${S.trophies || 0}</td></tr></table>${T.pryce && T.pryce.on ? '<p class="small">Pryce is running again. Sort jobs round town, win contests and do well in the debate to knock him back.</p>' : ''}
     <p class="small">The budget comes from business rates and market hall rents, less ${money(B.UPKEEP)} a week to run the town. It pays for the hall and the town\u2019s choices, never your bills. Over 50% approval on election week keeps you in.</p>
     ${T.hist.length ? `<h3>What you\u2019ve decided</h3><div class="list">${T.hist.slice(0, 8).map(h => `<div class="it"><div><small>${esc(B.dayName(h.d))} \u00b7 ${esc(h.t)}</small></div></div>`).join('')}</div>` : ''}
     <button class="big" data-m="ok">Back to it</button>`);
   resume();
+}
+// a scandal at the Town Hall: two ways to play it, and some come back to bite
+async function scandalSheet(id) {
+  const c = B.SCAND[id];
+  const r = await sheet(`<h2>Trouble at the Town Hall</h2><p class="small">Approval ${Math.round(S.town.approval)}% \u00b7 town budget ${money(Math.round(S.town.budget))}</p><p>${esc(c.t)}</p>${c.opts.map((o, i) => `<button class="wide" data-m="o" data-v="${i}">${esc(o.t)}</button>`).join('')}`);
+  const o = B.scandal(S, id, +r.v || 0); diary(c.t + ' ' + o.t + '.', !o.later);
+  if (o.say) await storyLines([o.say]);
+  save();
+}
+// the pie-eating contest: tap as fast as you can
+function pieEat() {
+  paused = true;
+  return new Promise(done => {
+    const tgt = B.pieTarget(S), who = B.pieRival(S), secs = 8;
+    const w = document.createElement('div'); w.className = 'sheet-wrap';
+    w.innerHTML = `<div class="sheet pe"><h2>The pie-eating contest</h2><p class="small">You against ${esc(who)}. Tap the pie as fast as you can for ${secs} seconds. ${esc(who)} usually gets through about ${tgt}.</p>
+      <div class="pe-row"><b>You</b><div class="pe-bar"><i class="pe-you"></i></div><span class="pe-n">0</span></div>
+      <div class="pe-row"><b>${esc(who.replace('Mayor ', ''))}</b><div class="pe-bar"><i class="pe-them"></i></div><span class="pe-m">0</span></div>
+      <button class="pe-pie" type="button">\ud83e\udd67</button><p class="pe-say small">Tap the pie to start</p></div>`;
+    document.body.appendChild(w);
+    const $ = q => w.querySelector(q), max = tgt * 1.5;
+    let n = 0, t0 = 0, over = false, iv = 0;
+    const draw = el => { const them = el >= secs ? tgt : Math.min(tgt, Math.round(tgt * el / secs * (0.9 + 0.1 * Math.sin(el * 3)))); $('.pe-you').style.width = Math.min(100, n / max * 100) + '%'; $('.pe-them').style.width = Math.min(100, them / max * 100) + '%'; $('.pe-n').textContent = n; $('.pe-m').textContent = them; $('.pe-say').textContent = el < secs ? (secs - el).toFixed(1) + ' seconds' : ''; };
+    const finish = () => {
+      over = true; clearInterval(iv); draw(secs);
+      const win = B.pieResult(S, n);
+      diary(win ? 'Won the pie-eating contest: ' + n + ' to ' + tgt + '.' : 'Lost the pie-eating contest to ' + who + ', ' + n + ' to ' + tgt + '.', win);
+      if (win) { sfx.up(); buzz([40, 40, 120]); } else sfx.no();
+      $('.pe-pie').remove();
+      $('.pe-say').innerHTML = (win ? `<b>You win!</b> ${n} to ${tgt}. Approval up 3, good name up 2 and a trophy for the office.` : `${esc(who)} wins, ${tgt} to ${n}. The crowd liked you having a go.`) + `<button class="big" data-m="ok">Right</button>`;
+      $('[data-m=ok]').onclick = () => { w.remove(); save(); resume(); done(); };
+    };
+    $('.pe-pie').addEventListener('pointerdown', e => {
+      e.preventDefault(); if (over) return;
+      if (!t0) { t0 = performance.now(); iv = setInterval(() => { const el = (performance.now() - t0) / 1000; if (el >= secs) finish(); else draw(el); }, 50); }
+      n++; tone(500 + (n % 8) * 40, 0.03, 'square', 0.03); const b = $('.pe-pie'); b.classList.remove('chomp'); void b.offsetWidth; b.classList.add('chomp');
+      draw((performance.now() - t0) / 1000);
+    });
+  });
+}
+// the bake-off: read the judge, pick a pie and a trick
+async function bakeOff() {
+  paused = true; const J = B.judgeOf(S), kinds = B.PIE_IDS.filter(k => !B.PIES[k].need || S.built[B.PIES[k].need]);
+  const a = await sheet(`<h2>The bake-off</h2><p>${esc(J.hint)}</p><p class="small">Which pie do you enter?</p>${kinds.map(k => `<button class="wide" data-m="p" data-v="${k}">${esc(B.PIES[k].name)}</button>`).join('')}`);
+  const pie = a.v || kinds[0];
+  const b = await sheet(`<h2>The bake-off</h2><p>${esc(B.PIES[pie].name)} it is. One trick of your own?</p>${Object.keys(B.TECHS).map(k => `<button class="wide" data-m="t" data-v="${k}">${esc(B.TECHS[k])}</button>`).join('')}`);
+  const R = B.bakeScore(S, rnd, pie, b.v);
+  diary(R.place === 1 ? 'Won the bake-off with a ' + B.PIES[pie].name.toLowerCase() + ' pie.' : 'Came ' + ['', 'first', 'second', 'third'][R.place] + ' in the bake-off.', R.place === 1);
+  if (R.place === 1) { sfx.up(); buzz([40, 40, 120]); } else sfx.no();
+  await sheet(`<h2>${R.place === 1 ? 'You won the bake-off!' : R.place === 2 ? 'Second place' : 'Third place'}</h2><p class="small">${esc(J.name)} judged.</p>
+    <table class="sums">${R.field.map(f => `<tr${f[0] === 'You' ? ' class="tot"' : ''}><td>${esc(f[0])}</td><td>${f[1]}</td></tr>`).join('')}</table>
+    <p>${R.liked ? 'The judge loved the filling.' : 'The judge wanted something else in it.'} ${R.tech ? 'And your trick was just what they were after.' : 'Your trick didn\u2019t do much for them.'}</p>
+    ${R.place === 1 ? '<p>Approval up 3, good name up 4, a trophy, and the high street\u2019s busier for three days.</p>' : ''}
+    <button class="big" data-m="ok">Right</button>`);
+  save(); resume();
 }
 async function pitchSheet(i) {
   paused = true;
@@ -1067,6 +1146,8 @@ function handle(ev) {
     else if (e.t === 'pbuilt') { sfx.up(); buzz([30, 30, 80]); float((e.line ? e.name + ' ' + ['', 'converted', 'upgraded', 'at its best'][e.lv] : e.name).toUpperCase() + '!', e.x + 100, e.y - 40, '#ffd84d', 12); diary(e.line ? e.name + ': ' + ['', 'freezers out, ovens in', 'proper ovens in', 'best in the north'][e.lv] + '.' : 'At the plant: ' + e.name.toLowerCase() + '.', true); if (e.line && !S.story.line1) { paused = true; story('line1').then(resume); } save(); }
     else if (e.t === 'region') regionSheet();
     else if (e.t === 'pitch') pitchSheet(e.i);
+    else if (e.t === 'tjob') { sfx.coin(); buzz(20); float('Sorted! Approval up', e.x, e.y - 40, '#9fe3b0', 12); if (e.cost) float('\u2212' + money(e.cost) + ' town', e.x, e.y - 22, '#ffcf9a', 10); }
+    else if (e.t === 'contest') { if (e.id === 'pieeat') pieEat(); else bakeOff(); }
     else if (e.t === 'nansale') { if (S.where === 'hall' && rnd() < 0.4) float('+' + money(e.n), B.NAN_PITCH[0], B.NAN_PITCH[1] - 50, '#9fe3b0', 10); }
     else if (e.t === 'hbuilt') { sfx.up(); buzz([30, 30, 80]); float(e.name.toUpperCase() + '!', e.x, e.y - 50, '#ffd84d', 14); diary(e.id === 'fest' ? 'Called a food festival for tomorrow.' : e.id === 'nanpitch' ? 'Nan\u2019s back on her old pitch in the market hall.' : 'Market hall: ' + e.name.toLowerCase() + '.', true); if (e.id === 'roof') nanSay('Dry at last. Stand on an empty pitch to let it to a trader.', 7); if (e.id === 'nanpitch') { paused = true; story('nanback').then(resume); } save(); }
     else if (e.t === 'mgrhire') jobCentre();
@@ -1092,6 +1173,10 @@ async function endDay(e) {
     st.probs.forEach(p => diary('Trouble on the high street. ' + p + '.', false));
     if (st.probs.length && S.where === 'street') nanSay('Trouble at ' + st.probs[0].split(':')[0] + '. Go and stand by the door to sort it.', 7);
     for (const n of st.took) { diary('Crustco took ' + n + '.', false); if (!S.story.crusttook) { S.story.ctx = n; paused = true; await story('crusttook'); resume(); } }
+  }
+  if (e.life && S.town && B.isMayor(S)) {
+    if (!S.story.walk && S.town.jobs.length) { paused = true; await story('walk'); resume(); }
+    else if (B.isMarketDay(S) && !e.week) { if (!S.story.market) { paused = true; await story('market'); resume(); } else nanSay('It\u2019s market day. The hall\u2019s heaving: sort the jobs in there and have a go at today\u2019s contest.', 8); }
   }
   if (e.plant && e.plant.broke) { e.plant.broke.forEach(n => diary('At the plant: ' + n.toLowerCase() + ' broke down.', false)); nanSay(e.plant.broke[0] + ' has broken down at the plant. It makes half till you fix it.', 7); }
   if (e.camp) {
@@ -1124,7 +1209,7 @@ async function endDay(e) {
     ${w.region ? `<table class="sums"><tr><td>Branches took</td><td>${r2(w.region.income)}</td></tr><tr><td>Branch rent</td><td>\u2212${r2(w.region.rent)}</td></tr></table>${w.region.towns.length && !S.crustSold ? `<p>You\u2019re ahead of Crustco in ${esc(w.region.towns.join(' and '))}!</p>` : ''}${w.region.fight ? `<p class="bad">Crustco fought back in ${esc(w.region.fight)}.</p>` : ''}` : ''}
     ${w.plant && (w.plant.pay || w.plant.short.length) ? `<h3>The plant</h3><table class="sums"><tr><td>Contracts paid</td><td>${r2(w.plant.pay)}</td></tr><tr><td>Running the plant</td><td>in the wages</td></tr></table>${w.plant.short.length ? `<p class="bad">Couldn\u2019t make enough for ${esc(w.plant.short.join(' and '))}. No pay, and they told people.</p>` : ''}` : ''}
     ${w.snap ? `<h3>Snapbite</h3><table class="sums"><tr><td>Their money left</td><td>${w.snap.runway > 0 ? r2(w.snap.runway) : 'none'}</td></tr><tr><td>Burnt this week</td><td>${r2(w.snap.burn)}</td></tr><tr><td>Towns where you beat them</td><td>${w.snap.lead} of ${w.snap.theirs}</td></tr><tr><td>Their share of Kettlewick</td><td>${w.snap.ket}%</td></tr></table>` : ''}
-    ${w.town ? `<h3>The town</h3><table class="sums"><tr><td>Business rates</td><td>${r2(w.town.rates)}</td></tr>${w.town.hallRent ? `<tr><td>Market hall rents</td><td>${r2(w.town.hallRent)}</td></tr>` : ''}<tr><td>Running the town</td><td>\u2212${r2(w.town.upkeep)}</td></tr><tr class="tot"><td>Town budget</td><td>${r2(w.town.budget)}</td></tr><tr><td>Approval</td><td>${Math.round(S.town.approval)}%</td></tr></table>` : ''}
+    ${w.town ? `<h3>The town</h3><table class="sums"><tr><td>Business rates</td><td>${r2(w.town.rates)}</td></tr>${w.town.hallRent ? `<tr><td>Market hall rents</td><td>${r2(w.town.hallRent)}</td></tr>` : ''}<tr><td>Running the town</td><td>\u2212${r2(w.town.upkeep)}</td></tr><tr class="tot"><td>Town budget</td><td>${r2(w.town.budget)}</td></tr><tr><td>Approval</td><td>${Math.round(S.town.approval)}%</td></tr>${S.town.pryce && S.town.pryce.on ? `<tr class="bad"><td>Pryce\u2019s campaign</td><td>\u2212${B.pryceDrag(S)}% on the vote</td></tr>` : ''}</table>${w.pryce ? `<p class="bad">${esc(w.pryce.t)} ${esc(w.pryce.fx)}</p>` : ''}` : ''}
     ${w.nan ? '<p>Nan slipped you \u00a320 for flour.</p>' : ''}
     ${w.rival ? `<div class="rival"><span class="por"></span><p><b>${esc(w.rival.t)}</b> ${esc(w.rival.fx)}</p></div>` : ''}
     <p class="small">${esc(B.dayName(S.day))} tomorrow, ${esc(B.WEATHER[S.forecast].name.toLowerCase())}.</p>
@@ -1141,9 +1226,14 @@ async function endDay(e) {
   if (w.snapGone) await story('snapfold');
   if (S.plant && !S.story.plantnote && S.crustSold) { S.story.plantnote = 1; await story('plantnote'); }
   if (w.council && S.town && !S.town.pending) { S.town.pending = w.council; nanSay('There\u2019s a decision waiting in your office on the Town Hall steps.', 7); }
+  if (w.bites) for (const b of w.bites) { diary(b, false); await storyLines([['frankie', b]]); }
+  if (w.scandal) await scandalSheet(w.scandal);
+  if (w.pryceStart) await story(w.pryceStart > 1 ? 'pryceagain' : 'pryceback');
+  if (w.debate) await storyLines([['frankie', 'It\u2019s the Gazette debate tonight. You and Pryce in the Town Hall, half of Kettlewick watching. The vote\u2019s next week.'], ['mayor', 'This town was fine before the pie people took it over.'], ['choice', B.DEBATE.map(d => ({ t: d.t, fx: d.fx, then: d.then }))]]);
   if (w.reelect) { diary(w.reelect.won ? 'Re-elected mayor with ' + w.reelect.share + '% of the vote.' : 'Voted out: ' + w.reelect.share + '% of the vote.', w.reelect.won);
     await sheet(`<h2>Election week</h2><p>Kettlewick voted on your time as mayor.</p><table class="sums"><tr><td>${esc(S.name || 'You')}</td><td>${w.reelect.share}%</td></tr><tr><td>Mayor Pryce</td><td>${100 - w.reelect.share}%</td></tr></table><button class="big" data-m="ok">${w.reelect.won ? 'Another term' : 'Right'}</button>`);
-    S.story.ctx = String(w.reelect.share); await storyLines(STORY[w.reelect.won ? 'reelected' : 'ousted']); }
+    S.story.ctx = String(w.reelect.share); await storyLines(STORY[w.reelect.won ? 'reelected' : 'ousted']);
+    if (w.pryceBeat) { diary('Saw off Pryce\u2019s comeback.', true); await story('prycebeat'); } }
   paused = false; lastT = performance.now(); save();
 }
 
@@ -1448,11 +1538,16 @@ const STORY = {
     ['nan', 'Thirty quid, my oven and a barrow, love. Your grandad would be beside himself.'],
     ['lad', 'Best Bakery in the North. You\u2019re a master baker. The game carries on: keep the lines running and the contracts coming.'],
   ],
+  walk: [['asha', 'A mayor who walks the town gets noticed, Mayor. Litter, potholes, a lost dog. People notice who sorts it.'], ['asha', 'Look for the yellow rings on the street and the square. Stand on one to sort it. Some cost the town budget.'], ['nan', 'Leave them and folk grumble. Not much, but they grumble.']],
+  market: [['nan', 'Saturday! Market day. The hall\u2019s full and my pitch sells double.'], ['nan', 'There\u2019s a contest every Saturday: the pie-eating one week, the bake-off the next. Both on a festival day.'], ['nan', 'And there\u2019s always something going wrong in there on a Saturday. Go and sort it.']],
+  pryceback: [['frankie', 'Guess who\u2019s back. Pryce has started Kettlewick First and he\u2019s going for your chain at the next vote.'], ['mayor', 'This town needs a proper mayor. Not a pie shop with a chain on.'], ['nan', 'He couldn\u2019t run a bath.'], ['asha', 'He\u2019ll knock a few points off your vote. Walk the town, win the contests, and beat him in the debate the week before.']],
+  pryceagain: [['frankie', 'Pryce is having another go. Kettlewick First, round two.'], ['mayor', 'Third time lucky, Mayor. Or is it fourth?'], ['nan', 'Give over.']],
+  prycebeat: [['frankie', 'Pryce has gone quiet. Kettlewick First have cancelled their Thursday meeting.'], ['nan', 'He\u2019ll be back. They always are. But not this term.']],
   reelected: [['asha', '{u}%. Another six weeks, Mayor.'], ['mayor', 'I\u2019ll be back.'], ['nan', 'He won\u2019t.']],
   ousted: [['mayor', 'The people of Kettlewick have come to their senses. {u}% for my opponent. The chain, please.'], ['asha', 'Two weeks and you can stand again. The steps are where they always were.'], ['nan', 'Your grandad lost the lot twice. Off you go.']],
   lost: [['crane', 'Told you. Nothing personal.'], ['nan', 'Chin up. Your grandad lost the lot twice and built it back both times.']],
 };
-const WHO = { nan: 'Nan', crane: 'Giles Crane', mayor: 'Mayor Pryce', mo: 'Mo', lad: () => S.name || 'You', frankie: 'Frankie Doyle, the Gazette', asha: 'Councillor Asha Begum', okafor: 'Mr Okafor', holt: 'Vivienne Holt, Crustco', vale: 'Marcus Vale, Snapbite' };
+const WHO = { nan: 'Nan', crane: 'Giles Crane', mayor: () => S && S.town && B.isMayor(S) ? 'Mr Pryce' : 'Mayor Pryce', mo: 'Mo', lad: () => S.name || 'You', frankie: 'Frankie Doyle, the Gazette', asha: 'Councillor Asha Begum', okafor: 'Mr Okafor', holt: 'Vivienne Holt, Crustco', vale: 'Marcus Vale, Snapbite' };
 // a story is lines of [who, text]. ['choice', [{ t, fx, then }]] asks; ['fx', fn] just happens. {name} and {u} fill in.
 const fill = t => t.replace(/\{brand\}/g, S.brand || 'the bakery').replace(/\{name\}/g, S.name || 'love').replace(/\{u\}/g, S.story.ctx || 'that unit');
 async function storyLines(lines) {

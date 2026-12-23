@@ -633,6 +633,7 @@ B.endDay = (S, r, ev) => {
   S.staff.forEach(w => { if (w.sick > 0) { w.sick--; return; } const s0 = B.stars(w); w.days = (w.days || 0) + 1; if (B.stars(w) === 3 && s0 < 3 && !w.mgr) (out.ready = out.ready || []).push(w.name); });
   if (S.street && B.streetDay) B.streetDay(S, r, out);
   if (S.plant && B.plantDay) B.plantDay(S, r, out);
+  if (S.town && B.lifeDay) B.lifeDay(S, r, out);
   S.today = { take: 0, sold: 0, lost: 0 };
   if (S.day % 7 === 0) out.week = B.endWeek(S, r);
   S.day++; S.forecast = B.weatherRoll(r);
@@ -683,6 +684,7 @@ B.endWeek = (S, r) => {
   w.rival = S.crustSold ? null : S.street && B.streetRival ? B.streetRival(S, r) : B.rivalMove(S, r);
   if (S.crustSold && B.snapWeek) w.rival = B.snapWeek(S, r, w);
   if (S.town && B.townWeek) B.townWeek(S, r, w);
+  if (S.town && B.lifeWeek) B.lifeWeek(S, r, w);
   S.week = { take: 0, spent: 0, sold: 0, lost: 0 };
   return w;
 };

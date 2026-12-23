@@ -112,8 +112,11 @@ B.townWeek = (S, r, w) => {
     T.approval = clamp(T.approval + (50 - T.approval) * 0.12 + (T.hall ? B.hallLet(S) * 0.15 : 0) + (T.budget < 0 ? -3 : 0) + (r() - 0.55) * 4, 0, 100);
     T.weeks++;
     if (T.weeks % B.TERM === 0) {
-      const share = clamp(Math.round(T.approval + (r() - 0.5) * 10 + S.skills.luck * 0.4), 5, 95);
-      w.reelect = { share, won: share > 50 };
+      const drag = B.pryceDrag ? B.pryceDrag(S) : 0;
+      const share = clamp(Math.round(T.approval + (r() - 0.5) * 10 + S.skills.luck * 0.4 - drag), 5, 95);
+      w.reelect = { share, won: share > 50, drag };
+      // Pryce's comeback ends at the vote either way; he tries again later
+      if (T.pryce && T.pryce.on) { T.pryce.on = 0; T.pryce.next = T.weeks + 12; if (share > 50) w.pryceBeat = 1; }
       if (share > 50) T.terms++;
       else { S.street.mayor = false; S.street.retry = S.day + 14; T.out = S.day; }
     }
@@ -157,7 +160,7 @@ B.hPadShown = (S, p) => { const H = S.town.hall; if (p.after && !p.after.every(a
 B.hPadLock = (S, p) => p.town && !B.isMayor(S) ? 'Mayor only' : '';
 B.stepHall = (S, dt, ev) => {
   const H = S.town && S.town.hall; if (!H || !H.nan) return;
-  const h = B.hour(S); const rate = 0.3 * (h >= 11.5 && h < 14 ? 1.5 : 1) * (H.fest === S.day ? 2 : 1) * (1 + 0.015 * B.hallLet(S));
+  const h = B.hour(S); const rate = 0.3 * (h >= 11.5 && h < 14 ? 1.5 : 1) * (H.fest === S.day ? 2 : 1) * (B.isMarketDay && B.isMarketDay(S) ? 2 : 1) * (1 + 0.015 * B.hallLet(S));
   H.t += rate * dt; while (H.t >= 1) { H.t -= 1; const n = r2(3 * (0.9 + Math.random() * 0.4)); H.pile = r2(H.pile + n); S.today.take += n; S.week.take += n; S.today.sold++; S.week.sold++; S.total += n; S.sold++; ev.push({ t: 'nansale', n }); }
 };
 B.hallPlayer = (S, dt, mv, ev) => {
@@ -169,6 +172,7 @@ B.hallPlayer = (S, dt, mv, ev) => {
   if (near(P, ...B.HALL_EXIT, 26)) { if (!wait('exit', 0.8, ...B.HALL_EXIT)) return; S.dwell = null; ev.push({ t: 'drive', to: 'street', from: 'hall' }); return; }
   if (H.nan && H.pile > 0 && near(P, B.NAN_PITCH[0], B.NAN_PITCH[1] + 30, 24)) { const n = Math.min(H.pile, Math.max(1, Math.ceil(H.pile / 5))); H.pile = r2(H.pile - n); const tin = Math.min(B.tinShort(S), r2(n * S.aside)); S.pot = r2(S.pot + tin); S.bank = r2(S.bank + n - tin); ev.push({ t: 'coins', n, tin }); return; }
   if (H.built.roof && B.isMayor(S)) for (let i = 0; i < B.PITCHES.length; i++) if (!H.pitches[i] && near(P, ...B.PITCHES[i], 26)) { if (!wait('pitch' + i, 1, ...B.PITCHES[i])) return; S.dwell = null; H.lock = i; ev.push({ t: 'pitch', i }); return; }
+  if (B.jobHere && (B.jobHere(S, 'hall', P, ev, wait) || B.contestHere(S, P, ev, wait))) return;
   if (H.lock != null && !near(P, ...B.PITCHES[H.lock], 34)) H.lock = null;
   if (H.padLock) { const lp = B.HPADS.find(p => p.id === H.padLock); if (!lp || !near(P, ...lp.at, 30)) H.padLock = null; }
   for (const p of B.HPADS) if (B.hPadShown(S, p) && near(P, ...p.at, 24) && H.padLock !== p.id) {

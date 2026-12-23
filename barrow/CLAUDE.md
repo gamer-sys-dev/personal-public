@@ -9,6 +9,7 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - mayor.js (adds to B, node too: require('./mayor.js') loads all three) is everything after the election: the town (budget, approval, council decisions, re-election), the Market Hall and the region.
 - snap.js (adds to B; require('./snap.js') loads everything) is Snapbite, the rival after Crustco.
 - plant.js (adds to B; require('./plant.js') loads everything) is the old Crustco plant, turned into your bakery.
+- life.js (adds to B; require('./life.js') loads everything) is Kettlewick life for a mayor: town jobs, market day, contests, scandals and Pryce's comeback.
 - game.js draws the canvas world with a camera on the lad, the HUD, Nan's tips, story cards and menus. `window.__bar` is there for tests.
 - sw.js caches the files for offline. Bump VERSION when files change.
 - Save is localStorage key barrow.v2.
@@ -74,6 +75,15 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - Stories: plantnote, plant1 (the name), line1, plantopen (all four running), award (every line at 3 and 12 contracts done: Best Bakery in the North, title Master baker).
 - Pacing (plantsim in the scratchpad): about 10 to 12 weeks and £200,000 of spending to the award. Contracts bring about £7,000 a week once it's full.
 
+## Kettlewick life (life.js)
+
+- Town jobs (B.JOBK, B.JOB_SPOTS): two or three a day on the square, pavements, road and car park (S.town.jobs, at most five). Stand on one to sort it: a little approval, some cost the town budget, Pryce loses a little. Left two days, they go, and each one left costs a sliver of approval. On Friday night three hall jobs appear for market day.
+- Market day: every Saturday once the hall roof is mended. Nan's pitch sells double, the hall fills, and one contest runs (pie-eating and bake-off on alternate weeks, both on a festival day). Contest pads B.CPADS in the hall.
+- Pie-eating (pieEat in game.js): tap the pie for 8 seconds, beat B.pieTarget (34, plus 3 a win, up to 62). Bake-off: the judge of the week (B.JUDGES) gives a hint; the pie they like adds 25, the right trick (B.TECHS) 15. A win: approval +3, good name, a trophy, high street +15% for three days.
+- Scandals (B.SCANDALS): a quarter of weeks that aren't election weeks, each once. Some choices come back a week or two later (bite).
+- Pryce's comeback: from week 9 (then 12 weeks after each vote he's in), power 8, a move a week (rallies, leaflets, the Gazette, petitions). It takes power x 0.5 off your vote. Jobs and contests knock him back; the Gazette debate the week before the vote is a choice. He drops out at the vote either way.
+- High approval drifts back above 70. Sim (life_sim.js in the scratchpad, 30 weeks, 40 runs): never sort anything, 36 of 40 lose a vote; sort one job every other day and do half the contests, 6 of 40; sort two a day and every contest, none.
+
 ## Next
 
-- A second Market Hall or market day, Nan's festival contests, a third rival or a national chain.
+- A second Market Hall, a third rival or a national chain.
