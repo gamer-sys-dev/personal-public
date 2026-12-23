@@ -17,11 +17,11 @@ B.fixLife = S => { const T = S.town; if (!T) return; T.jobs = T.jobs || []; T.la
 // ---------- town jobs: the mayor's walkabout ----------
 B.JOBK = {
   litter: { name: 'Litter', cost: 0, appr: 0.2, t: 1.2, col: '#c9c0a0' },
-  graffiti: { name: 'Graffiti', cost: 120, appr: 0.3, t: 1.6, col: '#d04a8a' },
-  pothole: { name: 'A pothole', cost: 250, appr: 0.4, t: 1.6, col: '#3a3a3a' },
+  graffiti: { name: 'Graffiti', cost: 60, appr: 0.3, t: 1.6, col: '#d04a8a' },
+  pothole: { name: 'A pothole', cost: 120, appr: 0.4, t: 1.6, col: '#3a3a3a' },
   dog: { name: 'A lost dog', cost: 0, appr: 0.4, rep: 1, t: 1.2, col: '#b08a5a' },
-  flytip: { name: 'Fly-tipping', cost: 150, appr: 0.3, t: 1.6, col: '#7a6a5a' },
-  bin: { name: 'An overflowing bin', cost: 60, appr: 0.2, t: 1.2, col: '#3a7a4a' },
+  flytip: { name: 'Fly-tipping', cost: 80, appr: 0.3, t: 1.6, col: '#7a6a5a' },
+  bin: { name: 'An overflowing bin', cost: 30, appr: 0.2, t: 1.2, col: '#3a7a4a' },
   hand: { name: 'Someone needs a hand', cost: 0, appr: 0.3, t: 1.2, col: '#8f4f7f' },
   busker: { name: 'A busker with no licence', cost: 0, appr: 0.2, t: 1.2, col: '#c9a227' },
   // market day, in the hall
@@ -55,6 +55,8 @@ B.lifeDay = (S, r, out) => {
   for (let i = 0; i < n && T.jobs.length < 5; i++) B.spawnJob(S, r, ['square', 'pave', 'pave', 'road', 'park'][Math.floor(r() * 5)]);
   // tomorrow is market day: the hall fills up
   if (S.day % 7 === 5 && T.hall && T.hall.built.roof) for (let i = 0; i < 3; i++) B.spawnJob(S, r, 'hall');
+  // market day: every trader pays a stall fee on top of the rent
+  if (B.isMarketDay(S)) { const fee = 25 * B.hallLet(S); T.budget += fee; T.wkFees = (T.wkFees || 0) + fee; }
   out.life = { left };
 };
 // stand on a job to sort it
@@ -64,7 +66,7 @@ B.jobHere = (S, where, P, ev, wait) => {
     const K = B.JOBK[j.k];
     if (K.cost && T.budget < K.cost) { ev.push({ t: 'broke', town: 1, x: j.at[0], y: j.at[1] }); return true; }
     if (!wait('job:' + j.at.join(','), K.t, ...j.at)) return true;
-    S.dwell = null; T.budget -= K.cost; ap(S, K.appr); pw(S, -0.2); if (K.rep) S.rep = clamp(S.rep + K.rep, 0, 100);
+    S.dwell = null; T.budget -= K.cost; T.wkJobs = (T.wkJobs || 0) + K.cost; ap(S, K.appr); pw(S, -0.2); if (K.rep) S.rep = clamp(S.rep + K.rep, 0, 100);
     T.jobs = T.jobs.filter(x => x !== j); T.sorted = (T.sorted || 0) + 1;
     ev.push({ t: 'tjob', k: j.k, name: K.name, appr: K.appr, cost: K.cost, x: j.at[0], y: j.at[1] }); return true;
   }

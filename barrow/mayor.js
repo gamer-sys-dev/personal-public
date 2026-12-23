@@ -108,7 +108,7 @@ B.townWeek = (S, r, w) => {
     const hallRent = T.hall ? T.hall.pitches.reduce((a, p) => a + (p && !(p.quirk === 'late' && r() < 0.3) ? p.rent : 0), 0) : 0;
     const rates = B.RATE * occupied - (T.flags.rates ? 300 : 0);
     T.budget = r2(T.budget + rates + hallRent - B.UPKEEP);
-    w.town = { rates, hallRent, upkeep: B.UPKEEP, budget: T.budget };
+    w.town = { rates, hallRent, upkeep: B.UPKEEP, budget: T.budget, fees: T.wkFees || 0, jobs: T.wkJobs || 0, cut: T.flags.rates ? 300 : 0 }; T.wkFees = 0; T.wkJobs = 0;
     T.approval = clamp(T.approval + (50 - T.approval) * 0.12 + (T.hall ? B.hallLet(S) * 0.15 : 0) + (T.budget < 0 ? -3 : 0) + (r() - 0.55) * 4, 0, 100);
     T.weeks++;
     if (T.weeks % B.TERM === 0) {

@@ -82,6 +82,7 @@ A walk-about tycoon played like the Emberwake farm. You steer the lad with a thu
 - Pie-eating (pieEat in game.js): tap the pie for 8 seconds, beat B.pieTarget (34, plus 3 a win, up to 62). Bake-off: the judge of the week (B.JUDGES) gives a hint; the pie they like adds 25, the right trick (B.TECHS) 15. A win: approval +3, good name, a trophy, high street +15% for three days.
 - Scandals (B.SCANDALS): a quarter of weeks that aren't election weeks, each once. Some choices come back a week or two later (bite).
 - Pryce's comeback: from week 9 (then 12 weeks after each vote he's in), power 8, a move a week (rallies, leaflets, the Gazette, petitions). It takes power x 0.5 off your vote. Jobs and contests knock him back; the Gazette debate the week before the vote is a choice. He drops out at the vote either way.
+- Town budget help (23 December 2026, a player with a full hall was still in the minus): paid jobs halved, market day stall fees (£25 a let pitch each Saturday), the weekly sheet shows fees and job spending, and under £1,000 the office lets you put your own money in (£1k, £5k, £10k).
 - High approval drifts back above 70. Sim (life_sim.js in the scratchpad, 30 weeks, 40 runs): never sort anything, 36 of 40 lose a vote; sort one job every other day and do half the contests, 6 of 40; sort two a day and every contest, none.
 
 ## Next
