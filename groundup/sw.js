@@ -1,6 +1,6 @@
 // Caches the game so it opens without signal. Bump VERSION when files change.
-const VERSION = 'groundup-v1';
-const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'levels.js', 'puzzles.js', 'app.js', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png'];
+const VERSION = 'groundup-v2';
+const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'levels.js', 'puzzles.js', 'story.js', 'scene.js', 'app.js', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))));
 self.addEventListener('activate', e => e.waitUntil(

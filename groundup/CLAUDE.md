@@ -1,35 +1,43 @@
 # Ground Up (groundup folder)
 
-A puzzle game where each puzzle is a repair. The plan: start with nothing, fix up a van, then a house, then buy, do up, sell or rent, with the story and the people alongside. Right now it's only a test bench of ten puzzles so the player can say which are fun. No story, money or repairs yet.
+A puzzle game where each puzzle is a repair. Start with £3 under the arches, get a dry spot, do up a van, then a house, then buy, do up, sell or rent. The opening (16 jobs, street to finished van) is built. The house is next.
 
 ## Agreed with the player
 
 - Story first, then choices from the first house (what to buy, how far to do it up, sell or rent). The puzzles stay the whole game; money only decides which ones come next.
 - Gentle failing: retry free, no lives, no timers, no ads. A clean finish earns a better repair.
 - Its own look and its own levels. Don't copy a particular existing game.
-- The opening (street to finished van) uses the puzzles that survive testing. New areas bring new types.
+- From testing on 24 December 2026: block gates loved (all ten done), pipes, wires, paint and cars alright. Screws, van packing, untangle, gears and room planner dropped and removed. So block gates carry half the jobs with a new twist each time and the others fill in.
 
 ## Files
 
 - logic.js (window.L, runs in node too): the rules of every puzzle and the solvers. No drawing.
-- levels.js: ten levels of each, made by tools/gen.js. Don't edit by hand.
+- levels.js: ten practice levels of each, plus `story` (one a job, { p: puzzle, lv }), made by tools/gen.js. Don't edit by hand.
+- story.js (window.STORY): the jobs, who says what, pay, chapters, the ending. Job order must match STORY in tools/gen.js.
+- scene.js (window.SCENE): the three places drawn as they stand (each job 0 not done, 1 patched, 2 proper), the van and the faces.
 - puzzles.js (window.PUZ): drawing and touch for each puzzle on a 400 x 600 board. make(lv, api) gives draw, down, move, up, snap, load, info.
-- app.js: menu, undo, win and fail sheets, sound, ratings. Save is localStorage groundup.v1. `window.__gu` is for tests.
+- app.js: home, the story screen, practice menu, undo, win and fail sheets, sound, ratings. Save is localStorage groundup.v1. `window.__gu` is for tests.
 - tools/gen.js [puzzle]: makes levels, several at once (`sort` puts block gates in order of length). tools/solutions.json holds the answers, not loaded by the game.
-- tools/play.js [puzzle] [device]: plays every level with real drags in a browser. Serve the repo on 8811 first. Run it after any change to rules or touch.
+- tools/play.js [puzzle or story] [device] [screenshot folder]: plays every level, and the story through its own screens, with real drags in a browser. Serve the repo on 8811 first. Run it after any change to rules or touch.
 - sw.js caches for offline. Bump VERSION when files change.
 
 ## The puzzles
 
-- Block gates: fewest drags found by search. Moves limited to about 1.6 times that.
-- Screws and planks: covered screws show as a dashed ring, so nothing is a guess. Toolboxes take three, spare holes are limited. Difficulty is how often a hasty player wins (level 1 always, level 10 about 1 in 30).
-- Car park jam: cars wait at the kerb for the driver line. Same hasty player measure (level 1 7 in 10, level 10 about 1 in 15).
-- Load the van: every level packs with no gaps. Pieces turn from level 5.
+- Block gates: fewest drags found by search. Moves limited to about 1.6 times that. Twists: d (rails, slides one way), hold (nailed till n blocks are out), shut (gate shuttered till n are out).
+- Car park jam: cars wait at the kerb for the driver line. Difficulty is how often a hasty player wins (level 1 7 in 10, level 10 about 1 in 15).
 - Pipe turn: hot and cold from level 4. Any leak free layout wins.
 - Wire match: one answer only, every square used.
-- One line paint, Untangle (bolted plugs from level 6), Gear train (one layout works, spare cogs from level 4), Room planner (clues give one answer).
+- One line paint: every square once. lv.col sets the paint colour.
 - Every colour has its own mark, so nothing depends on telling colours apart.
+
+## Story rules
+
+- A clean finish is 'done properly' (2), anything else 'patched' (1): it looks rougher and pays less. Redo a patched job any time for the difference.
+- Never stuck: free retries, take back a move, or Get a hand (counts as patched).
+- The van costs £150 after the first yard job. All patched, the arches and that job leave £158, so it's always affordable. Keep it that way if pay changes.
+- People: you (named by the player, stored on the device only), Tash, Bev, Idris and Crumb the dog. Dry and warm, never pitying.
 
 ## Next
 
-- Read the player's notes (My notes, Copy notes), drop or change puzzles, then build the opening.
+- Read the notes (My notes, Copy notes). Then the house: the first big job, with real choices from there on (what to buy, how far to go, sell or rent).
+- New block gates twists for new areas.
