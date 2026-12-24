@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+<title>Ground Up</title>
+<meta name="theme-color" content="#173539">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ground Up">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<main class="m">
+  <header><h1>Ground Up</h1><p>Ten puzzles, ten levels each. Every level is open, so skip about. Tell me which ones are fun and which to drop.</p>
+  <div class="tools"><button data-a="notes">My notes</button><button data-a="mute">Sound on</button></div></header>
+  <div class="jobs"></div>
+</main>
+<main class="p">
+  <header><button data-a="menu" aria-label="Back to all puzzles">Back</button><div><h2 class="p-name"></h2><span class="p-lv"></span></div><button data-a="rate">Rate it</button></header>
+  <p class="how"></p>
+  <div class="stage"><canvas id="cv" aria-label="Puzzle board"></canvas><div class="say" role="status"></div></div>
+  <footer><button data-a="undo">Undo</button><span class="info"></span><button data-a="again">Restart</button></footer>
+</main>
+<div class="sheet-wrap" hidden><div class="sheet"></div></div>
+<script src="logic.js"></script>
+<script src="levels.js"></script>
+<script src="puzzles.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
