@@ -26,12 +26,19 @@
   <div class="s-stage"><canvas id="sc" aria-label="Where you are"></canvas></div>
   <div class="s-panel"></div>
 </main>
+<main class="r">
+  <h2></h2>
+  <figure class="r-b"><canvas id="rb" aria-hidden="true"></canvas><figcaption>Before</figcaption></figure>
+  <figure class="r-a"><canvas id="ra" aria-label="The finished repair"></canvas><figcaption>After</figcaption></figure>
+  <div class="r-btns"></div>
+</main>
 <main class="m">
   <header><button data-a="home">Back</button><h1>Practice</h1><p>The puzzles on their own, ten levels each. Every level is open.</p></header>
   <div class="jobs"></div>
 </main>
 <main class="p">
   <header><button data-a="leave">Back</button><div><h2 class="p-name"></h2><span class="p-lv"></span></div><button data-a="rate" class="rate">Rate it</button></header>
+  <canvas id="fx" aria-hidden="true"></canvas>
   <p class="how"></p>
   <div class="stage"><canvas id="cv" aria-label="Puzzle board"></canvas><div class="say" role="status"></div></div>
   <footer><button data-a="undo">Undo</button><span class="info"></span><button data-a="again">Restart</button></footer>
@@ -42,6 +49,7 @@
 <script src="puzzles.js"></script>
 <script src="story.js"></script>
 <script src="scene.js"></script>
+<script src="fix.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

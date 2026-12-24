@@ -50,6 +50,7 @@ P.gates = { name: 'Block gates', job: 'Clear the room', how: 'Slide each block o
       g.restore(); };
     return {
       snap: () => ({ pos: pos.map(p => p && p.slice()), moves }), load(s) { pos = s.pos.map(p => p && p.slice()); moves = s.moves; sel = null; out.length = 0; pos.forEach((p, i) => { if (p) vis[i] = p.slice(); }); },
+      tall: [by - 26, by + cs * lv.h + 28], prog: () => pos.filter(p => !p).length / pos.length,
       info: () => `Moves ${moves} of ${lv.lim} \u00b7 clean in ${lv.par + 1}`,
       at: (i, x, y) => { const m = mid(lv.blocks[i].cells); return [bx + (x + m[0]) * cs, by + (y + m[1]) * cs]; },
       down(x, y) { const X = Math.floor((x - bx) / cs), Y = Math.floor((y - by) / cs); if (X < 0 || Y < 0 || X >= lv.w || Y >= lv.h) return; const i = L.gates.grid(lv, pos)[Y * lv.w + X]; if (i < 0 || i === 99) return;
@@ -79,6 +80,7 @@ P.cars = { name: 'Car park jam', job: 'Clear the yard', how: 'Tap a car to drive
     let qv = 0, flash = null;
     return {
       snap: () => ({ S }), load(s) { S = s.S; undone++; qv = S.q; vis.forEach((v, i) => { v.way = []; v.off = 0; v.p = S.gone[i] ? (S.kerb.includes(i) ? slot(S.kerb.indexOf(i)) : [-80, 110, 0]) : home(i); v.k = S.gone[i] ? .75 : 1; }); },
+      tall: [16, by + cs * lv.h + 14], prog: () => S.q / lv.queue.length,
       info: () => `${lv.queue.length - S.q} drivers waiting \u00b7 ${undone ? 'undo used' : 'clean if you don\u2019t undo'}`,
       at: i => home(i),
       down(x, y) {
@@ -110,9 +112,9 @@ P.cars = { name: 'Car park jam', job: 'Clear the yard', how: 'Tap a car to drive
 // ---------- pipe turn ----------
 P.pipes = { name: 'Pipe turn', job: 'Get the water on', how: 'Tap a pipe to turn it. Join every pipe up with no open ends. Hot and cold mustn\u2019t mix.',
   make(lv, api) {
-    let m = lv.m.slice(), moves = 0, F = L.pipes.flow(lv, m), lvl = m.map(() => 0); const clean = Math.ceil(lv.par * 1.25), cs = Math.min(372 / lv.w, 560 / lv.h, 84), bx = (W - cs * lv.w) / 2, by = (H - cs * lv.h) / 2, an = m.map(() => 0), WET = ['#8a969b', '#39a7f2', '#f0593e', '#a066ea'];
+    let m = lv.m.slice(), moves = 0, F = L.pipes.flow(lv, m); const most = F.leaks.length || 1; const clean = Math.ceil(lv.par * 1.25), cs = Math.min(372 / lv.w, 560 / lv.h, 84), bx = (W - cs * lv.w) / 2, by = (H - cs * lv.h) / 2, an = m.map(() => 0), WET = ['#8a969b', '#39a7f2', '#f0593e', '#a066ea'];
     return {
-      snap: () => ({ m: m.slice(), moves }), load(s) { m = s.m.slice(); moves = s.moves; F = L.pipes.flow(lv, m); }, info: () => `Turns ${moves} \u00b7 clean in ${clean}`, at: i => [bx + (i % lv.w + .5) * cs, by + ((i / lv.w | 0) + .5) * cs],
+      snap: () => ({ m: m.slice(), moves }), load(s) { m = s.m.slice(); moves = s.moves; F = L.pipes.flow(lv, m); }, tall: [by - 16, by + cs * lv.h + 18], prog: () => F.won ? 1 : Math.max(0, Math.min(.92, 1 - F.leaks.length / most)), info: () => `Turns ${moves} \u00b7 clean in ${clean}`, at: i => [bx + (i % lv.w + .5) * cs, by + ((i / lv.w | 0) + .5) * cs],
       down(x, y) { const X = Math.floor((x - bx) / cs), Y = Math.floor((y - by) / cs); if (X < 0 || Y < 0 || X >= lv.w || Y >= lv.h) return; const i = Y * lv.w + X; api.push(this.snap()); m[i] = L.pipes.turn(m[i]); an[i] = Math.max(-Math.PI, an[i] - Math.PI / 2); moves++; F = L.pipes.flow(lv, m); api.snd('tick'); if (F.won) { api.snd('water'); api.win(moves <= clean, .6); } }, move() {}, up() {},
       draw(ctx, t, dt) { g = ctx; box(bx - 10, by - 10, cs * lv.w + 20, cs * lv.h + 20, 12, 'rgba(0,0,0,.28)');
         for (let i = 0; i < m.length; i++) { const x = bx + (i % lv.w) * cs, y = by + (i / lv.w | 0) * cs; box(x + 1, y + 1, cs - 2, cs - 2, 5, (i % lv.w + (i / lv.w | 0)) % 2 ? '#2d4a4e' : '#315054'); }
@@ -137,6 +139,7 @@ P.wires = { name: 'Wire match', job: 'Rewire the place', how: 'Drag between matc
     const add = c => { const p = ps[cur], h = p[p.length - 1], at = p.indexOf(c); if (at >= 0) { p.length = at + 1; return true; } if (!L.wires.near(lv.w, h, c) || L.wires.joined(lv, ps, cur)) return false; const e = end(c); if (e >= 0 && e !== cur) return false; ps.forEach((q, k) => { if (k !== cur && q.includes(c)) q.length = q.indexOf(c); }); p.push(c); api.snd('tick'); return true; };
     return {
       snap: () => ({ ps: ps.map(p => p.slice()), moves }), load(s) { ps = s.ps.map(p => p.slice()); moves = s.moves; cur = -1; }, at: ctr,
+      tall: [by - 16, by + cs * lv.h + 18], prog: () => L.wires.won(lv, ps) ? 1 : lv.pairs.filter((_, i) => L.wires.joined(lv, ps, i)).length / lv.pairs.length * .96,
       info: () => `Wired ${ps.reduce((n, p) => n + p.length, 0)} of ${lv.w * lv.h} \u00b7 Drags ${moves} \u00b7 clean in ${clean}`,
       down(x, y) { const c = cellAt(lv, bx, by, cs, x, y); if (c < 0) return; before = this.snap(); const e = end(c); fx = x; fy = y; if (e >= 0) { cur = e; ps[e] = [c]; } else { cur = ps.findIndex(p => p.includes(c)); if (cur >= 0) ps[cur].length = ps[cur].indexOf(c) + 1; } if (cur >= 0) api.snd('pick'); },
       move(x, y) { if (cur < 0) return; fx = x; fy = y; const c = cellAt(lv, bx, by, cs, x, y), p = ps[cur]; if (c < 0 || c === p[p.length - 1]) return; for (const s of steps(lv.w, p[p.length - 1], c)) if (!add(s)) break; },
@@ -153,7 +156,7 @@ P.paint = { name: 'One line paint', job: 'Paint the floor', how: 'Drag the rolle
   make(lv, api) {
     let p = [lv.start], back = 0, on = false, before = null, ang = 0; const cs = Math.min(360 / lv.w, 550 / lv.h, 82), bx = (W - cs * lv.w) / 2, by = (H - cs * lv.h) / 2, need = lv.w * lv.h - lv.no.length, ctr = i => [bx + (i % lv.w + .5) * cs, by + ((i / lv.w | 0) + .5) * cs]; let v = ctr(lv.start);
     return {
-      snap: () => ({ p: p.slice(), back }), load(s) { p = s.p.slice(); back = s.back; on = false; }, at: ctr, info: () => `Painted ${p.length} of ${need} \u00b7 ${back <= 4 ? 'clean if you barely back up' : 'backed up ' + back}`,
+      snap: () => ({ p: p.slice(), back }), load(s) { p = s.p.slice(); back = s.back; on = false; }, at: ctr, tall: [by - 18, by + cs * lv.h + 20], prog: () => p.length < 2 ? 0 : p.length / need, info: () => `Painted ${p.length} of ${need} \u00b7 ${back <= 4 ? 'clean if you barely back up' : 'backed up ' + back}`,
       down(x, y) { const c = cellAt(lv, bx, by, cs, x, y), k = p.indexOf(c); if (k < 0 && !(c >= 0 && L.wires.near(lv.w, c, p[p.length - 1]))) return; before = this.snap(); on = true; if (k >= 0 && k < p.length - 1) { back += p.length - 1 - k; p.length = k + 1; } this.move(x, y); },
       move(x, y) { if (!on) return; const c = cellAt(lv, bx, by, cs, x, y); if (c < 0 || c === p[p.length - 1]) return; for (const s of steps(lv.w, p[p.length - 1], c)) { const k = p.indexOf(s); if (k === p.length - 2 && k >= 0) { p.pop(); back++; } else if (k >= 0 || lv.no.includes(s)) break; else { p.push(s); api.snd('tick'); } } },
       up() { if (!on) return; on = false; if (p.join() === before.p.join()) return; api.push(before); if (L.paint.won(lv, p)) api.win(back <= 4); else if (!L.paint.nbr(lv, p[p.length - 1]).some(i => !lv.no.includes(i) && !p.includes(i))) api.say('Painted into a corner. Slide back a bit'); },

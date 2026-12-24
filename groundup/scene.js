@@ -2,7 +2,7 @@
 // The board is 400 x 430. o: { paint: colour, go: 0 to 1 as the van drives off }.
 (function (root) {
 'use strict';
-const TAU = Math.PI * 2; let g;
+const TAU = Math.PI * 2; let g, close = 0, pos = {};
 const shade = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
 const box = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
 const disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU); g.fill(); };
@@ -21,8 +21,8 @@ function head(L, x, y, r) {
   if (L.beard) { g.fillStyle = L.beard; g.beginPath(); g.arc(x, y + r * .1, r * .98, .1, Math.PI - .1); g.quadraticCurveTo(x, y + r * .1, x + r * .96, y + r * .2); g.fill(); }
   if (L.hat) { g.fillStyle = L.hat; g.beginPath(); g.arc(x, y - r * .25, r * 1.04, Math.PI, 0); g.fill(); box(x - r * 1.12, y - r * .45, r * 2.24, r * .4, r * .18, shade(L.hat, -.2)); } if (L.cap) { g.fillStyle = L.cap; g.beginPath(); g.ellipse(x, y - r * .5, r * 1.12, r * .62, 0, Math.PI, 0); g.fill(); box(x - r * .2, y - r * .58, r * 1.7, r * .24, r * .12, shade(L.cap, -.25)); }
 }
-function person(who, x, y, k, sit) { const L = LOOK[who]; oval(x, y, 15 * k, 4 * k, 'rgba(0,0,0,.3)'); if (sit) { box(x - 13 * k, y - 11 * k, 30 * k, 11 * k, 5 * k, '#2c3542'); box(x - 12 * k, y - 34 * k, 21 * k, 28 * k, 8 * k, L.coat); head(L, x - 1 * k, y - 42 * k, 9 * k); } else { box(x - 8 * k, y - 22 * k, 7 * k, 22 * k, 3, '#2c3542'); box(x + 1 * k, y - 22 * k, 7 * k, 22 * k, 3, '#2c3542'); box(x - 11 * k, y - 50 * k, 22 * k, 33 * k, 8 * k, L.coat); if (L.apron) box(x - 8 * k, y - 42 * k, 16 * k, 27 * k, 3 * k, '#f2ede0'); head(L, x, y - 59 * k, 9.5 * k); } }
-function dog(x, y, t, k) { k = k || 1; oval(x, y, 16 * k, 3.5 * k, 'rgba(0,0,0,.3)'); line('#a3713f', 4 * k, [x - 13 * k, y - 14 * k], [x - 20 * k, y - 21 * k + Math.sin(t * 9) * 3]); for (const a of [-9, -4, 6, 10]) box(x + a * k - 2 * k, y - 9 * k, 4 * k, 9 * k, 1, '#8f6236'); box(x - 14 * k, y - 18 * k, 27 * k, 12 * k, 6 * k, '#b9824c'); disc(x + 14 * k, y - 21 * k, 8 * k, '#b9824c'); box(x + 16 * k, y - 22 * k, 10 * k, 7 * k, 3 * k, '#d8b083'); disc(x + 25 * k, y - 20 * k, 1.8 * k, '#221814'); disc(x + 16 * k, y - 23 * k, 1.5 * k, '#221814'); oval(x + 9 * k, y - 22 * k, 3 * k, 6 * k, '#7d5230'); }
+function person(who, x, y, k, sit) { if (close) return; pos[who] = [x, y - (sit ? 58 : 76) * k]; const L = LOOK[who]; oval(x, y, 15 * k, 4 * k, 'rgba(0,0,0,.3)'); if (sit) { box(x - 13 * k, y - 11 * k, 30 * k, 11 * k, 5 * k, '#2c3542'); box(x - 12 * k, y - 34 * k, 21 * k, 28 * k, 8 * k, L.coat); head(L, x - 1 * k, y - 42 * k, 9 * k); } else { box(x - 8 * k, y - 22 * k, 7 * k, 22 * k, 3, '#2c3542'); box(x + 1 * k, y - 22 * k, 7 * k, 22 * k, 3, '#2c3542'); box(x - 11 * k, y - 50 * k, 22 * k, 33 * k, 8 * k, L.coat); if (L.apron) box(x - 8 * k, y - 42 * k, 16 * k, 27 * k, 3 * k, '#f2ede0'); head(L, x, y - 59 * k, 9.5 * k); } }
+function dog(x, y, t, k) { if (close) return; k = k || 1; pos.dog = [x + 10, y - 34 * k]; oval(x, y, 16 * k, 3.5 * k, 'rgba(0,0,0,.3)'); line('#a3713f', 4 * k, [x - 13 * k, y - 14 * k], [x - 20 * k, y - 21 * k + Math.sin(t * 9) * 3]); for (const a of [-9, -4, 6, 10]) box(x + a * k - 2 * k, y - 9 * k, 4 * k, 9 * k, 1, '#8f6236'); box(x - 14 * k, y - 18 * k, 27 * k, 12 * k, 6 * k, '#b9824c'); disc(x + 14 * k, y - 21 * k, 8 * k, '#b9824c'); box(x + 16 * k, y - 22 * k, 10 * k, 7 * k, 3 * k, '#d8b083'); disc(x + 25 * k, y - 20 * k, 1.8 * k, '#221814'); disc(x + 16 * k, y - 23 * k, 1.5 * k, '#221814'); oval(x + 9 * k, y - 22 * k, 3 * k, 6 * k, '#7d5230'); }
 // a face for the talking panel
 function face(ctx, who, s) {
   g = ctx; const L = LOOK[who], c = s / 2; g.save(); g.beginPath(); g.roundRect(0, 0, s, s, s * .18); g.clip(); g.fillStyle = { you: '#2f5b66', tash: '#c9a7d6', bev: '#f3c98b', idris: '#9db8a5', dog: '#e6c25a' }[who] || '#2f5b66'; g.fillRect(0, 0, s, s);
@@ -98,7 +98,7 @@ function yard(q, o, t) {
   if (!q[11] && q[7]) { oval(300, 360, 30, 6, '#5a7f6d'); for (let i = 0; i < 4; i++) { const f = (t * .5 + i / 4) % 1; g.globalAlpha = .5 * (1 - f); disc(300 + Math.sin(i * 3 + t) * 7, 292 - f * 50, 5 + f * 9, '#fff'); g.globalAlpha = 1; } } else if (q[11] === 1) { oval(302, 360, 9, 2.6, '#5a7f6d'); disc(302, 340 + (t * 34) % 20, 1.8, '#5a7f6d'); }
   // what's piled on the van until it's dug out
   if (!q[7]) { for (const [x, y, r] of [[96, 350, 22], [96, 340, 21], [98, 330, 22], [262, 356, 23], [262, 346, 22], [310, 352, 20]]) tyre(x, y, r); box(128, 302, 62, 52, 3, '#c9ccc8'); disc(159, 330, 17, '#7f8b8f'); disc(159, 330, 12, '#2c363a'); box(196, 318, 44, 36, 2, '#8a6a48'); line('#7d8a8e', 6, [120, 300], [236, 262]); line('#a05c3a', 5, [250, 330], [212, 250]); box(140, 226, 48, 18, 3, '#5b6f86'); for (let i = 0; i < 9; i++) line('#5f8f4c', 2.5, [84 + i * 28, 360], [80 + i * 28 + rnd(i) * 10, 342 - rnd(i + 4) * 12]); } else if (q[7] === 1) for (let i = 0; i < 3; i++) line('#5f8f4c', 2.5, [92 + i * 8, 360], [90 + i * 8, 347]);
-  if (!q[6]) { wreck(84, 376, CARC[0], 1.25); wreck(196, 388, CARC[2], 1.25); wreck(312, 380, CARC[3], 1.25); wreck(140, 414, CARC[1], 1.25); wreck(262, 418, CARC[4], 1.25); }
+  if (!q[6]) { wreck(84, 376, CARC[0], 1.25); wreck(196, 388, CARC[2], 1.25); wreck(312, 380, CARC[3], 1.25); wreck(140, 414, CARC[1], 1.25); wreck(262, 418, CARC[4], 1.25); person('idris', 372, 422, 1.1); person('you', 26, 424, 1.1); }
   else if (!o.go) { if (!q[15]) { person('idris', 356, 404, 1.1); if (q[10]) person('tash', 46, 392, 1.08); if (q[12]) person('bev', 318, 412, 1.05); person('you', 126, 404, 1.1); if (q[7]) dog(170, 410, t); if (q[14]) { box(62, 366, 32, 24, 2, '#9b7650'); box(70, 346, 28, 21, 2, '#a98358'); box(76, 346, 4, 21, 0, '#c9b088'); } } else { person('idris', 356, 404, 1.1); person('bev', 322, 410, 1.05); } } else { person('idris', 50, 404, 1.1); person('bev', 84, 410, 1.05); }
 }
 // the last picture: a house nobody wants
@@ -109,5 +109,7 @@ function house(t, o) {
   line('#d9d2c2', 4, [122, 346], [122, 262]); g.save(); g.translate(122, 262); g.rotate(-.06); box(-36, -4, 72, 40, 3, '#f0e8d6'); text('FOR SALE', 0, 9, 13, '#a8402f'); text('STILL', 0, 25, 11, '#8b8274'); g.restore(); for (let i = 0; i < 22; i++) line('#7f9a5c', 2, [i * 19 + 4, 330 + rnd(i) * 40], [i * 19 + Math.sin(t + i) * 2, 314 + rnd(i) * 36]);
   g.save(); g.translate(96, 408); g.scale(.62, .62); van(o.q, 0, 0, o, t); g.restore();
 }
-root.SCENE = { W: 400, H: 430, face, draw(ctx, ch, q, o, t) { g = ctx; if (ch === 2) house(t, { ...o, q }); else if (ch) yard(q, o || {}, t); else arches(q, t); } };
+// for the close-ups in fix.js
+const tools = { use(ctx) { g = ctx; close = 0; }, van, wreck, bricks, person, dog, head, LOOK, shade, box, disc, oval, line, poly, text, grad, rnd, CARC };
+root.SCENE = { W: 400, H: 430, face, tools, who: pos, draw(ctx, ch, q, o, t) { g = ctx; close = o && o.close; for (const k in pos) delete pos[k]; if (ch === 2) house(t, { ...o, q }); else if (ch) yard(q, o || {}, t); else arches(q, t); } };
 })(this);

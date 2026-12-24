@@ -13,7 +13,8 @@ A puzzle game where each puzzle is a repair. Start with £3 under the arches, ge
 
 - logic.js (window.L, runs in node too): the rules of every puzzle and the solvers. No drawing.
 - levels.js: ten practice levels of each, plus `story` (one a job, { p: puzzle, lv }), made by tools/gen.js. Don't edit by hand.
-- story.js (window.STORY): the jobs, who says what, pay, chapters, the ending. Job order must match STORY in tools/gen.js.
+- story.js (window.STORY): the jobs, pay, one speech bubble each, chapters. Job order must match STORY in tools/gen.js and the drawings in fix.js.
+- fix.js (window.FIX): every repair up close, 400 x 240. draw(g, job, p, q, t, paint) with p from 0 broken to 1 mended, each part changing on its own.
 - scene.js (window.SCENE): the three places drawn as they stand (each job 0 not done, 1 patched, 2 proper), the van and the faces.
 - puzzles.js (window.PUZ): drawing and touch for each puzzle on a 400 x 600 board. make(lv, api) gives draw, down, move, up, snap, load, info.
 - app.js: home, the story screen, practice menu, undo, win and fail sheets, sound, ratings. Save is localStorage groundup.v1. `window.__gu` is for tests.
@@ -35,7 +36,10 @@ A puzzle game where each puzzle is a repair. Start with £3 under the arches, ge
 - A clean finish is 'done properly' (2), anything else 'patched' (1): it looks rougher and pays less. Redo a patched job any time for the difference.
 - Never stuck: free retries, take back a move, or Get a hand (counts as patched).
 - The van costs £150 after the first yard job. All patched, the arches and that job leave £158, so it's always affordable. Keep it that way if pay changes.
-- People: you (named by the player, stored on the device only), Tash, Bev, Idris and Crumb the dog. Dry and warm, never pitying.
+- Show, don't tell. The first version (24 December 2026) had dialogue before and after every job and the player said it was too text driven and didn't show what was being fixed. Now: a picture of the broken thing on the card, the same picture mending above the board as the puzzle goes, then before and after. Words are a title and one short bubble. Don't bring dialogue back.
+- People: you, Tash, Bev, Idris and Crumb the dog. Dry and warm, never pitying.
+- 'How it was' shows the place before any repairs. Start over on the front page resets the story only.
+- Every new job needs its own fix.js drawing with at least five parts that change one at a time, and a patched look.
 
 ## Next
 
