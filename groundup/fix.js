@@ -149,5 +149,7 @@ const F = [
   on(k(6), () => dog(146, 194, t, 1.5), 30); if (q === 1 && p >= 1) at(352, 214, .3, 1, () => crate(-20, -20, 40, 32, '#9b7650'));
 },
 ];
-root.FIX = { W: 400, H: 240, draw(ctx, j, p, q, t, paint) { g = ctx; T.use(ctx); g.save(); g.beginPath(); g.roundRect(0, 0, 400, 240, 14); g.clip(); g.globalAlpha = 1; F[j](cl(p), q || 2, t, paint); g.restore(); g.globalAlpha = 1; } };
+const use = ctx => { g = ctx; T.use(ctx); };
+// o: { paint: the van's colour, style: { room: colour }, q: how every job stands }. House jobs draw their whole room.
+root.FIX = { W: 400, H: 240, use, tools: { cl, st, ease, at, off, on, glow, drop, bag, crate, nail, jar, kettle }, draw(ctx, j, p, q, t, o) { use(ctx); g.save(); g.beginPath(); g.roundRect(0, 0, 400, 240, 14); g.clip(); g.globalAlpha = 1; o = o || {}; if (j < F.length) F[j](cl(p), q || 2, t, o.paint); else root.HOUSE.job(ctx, j, cl(p), q || 2, t, o); g.restore(); g.globalAlpha = 1; } };
 })(this);

@@ -9,7 +9,7 @@ const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 const G = {};
 
 G.gates = (n, spec) => {
-  const [w, h, nb, nc, arrows, target, hold, shut] = spec || [[4, 5, 3, 3, 0, 1], [5, 5, 4, 3, 0, 1], [5, 6, 5, 4, 0, 2], [5, 6, 6, 4, 0, 3], [5, 6, 6, 4, .4, 4], [5, 6, 7, 5, .3, 5], [5, 6, 7, 5, .3, 6], [5, 6, 8, 5, .3, 7], [5, 7, 8, 5, .3, 8], [5, 7, 9, 6, .3, 10]][n];
+  const [w, h, nb, nc, arrows, target, hold, shut, twos] = spec || [[4, 5, 3, 3, 0, 1], [5, 5, 4, 3, 0, 1], [5, 6, 5, 4, 0, 2], [5, 6, 6, 4, 0, 3], [5, 6, 6, 4, .4, 4], [5, 6, 7, 5, .3, 5], [5, 6, 7, 5, .3, 6], [5, 6, 8, 5, .3, 7], [5, 7, 8, 5, .3, 8], [5, 7, 9, 6, .3, 10]][n];
   const BARS = [[[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]]];
   const SH = [[[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[0, 0], [0, 1], [1, 1]], [[1, 0], [0, 1], [1, 1]], [[0, 0]], [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]]];
   let best = null; const t0 = Date.now(), lim = spec ? 75000 : n < 4 ? 8000 : n < 7 ? 45000 : 80000;
@@ -37,7 +37,8 @@ G.gates = (n, spec) => {
       }
     }
     if (!ok) continue;
-    const plain = hold || shut ? L.gates.solve(lv, 1500) : null; if ((hold || shut) && !plain) continue;
+    const plain = hold || shut || twos ? L.gates.solve(lv, 1500) : null; if ((hold || shut || twos) && !plain) continue;
+    for (const b of mix(lv.blocks.filter(b => !b.d)).slice(0, twos || 0)) b.c2 = pick(lv.gates.filter(q => q.c !== b.c).map(q => q.c)); if (twos && lv.blocks.filter(b => b.c2 != null).length < twos) continue;
     for (const b of mix(lv.blocks).slice(0, hold || 0)) b.hold = ri(1, nb - 3);
     for (const q of mix(lv.gates).slice(0, shut || 0)) q.shut = ri(1, nb - 3);
     const s = L.gates.solve(lv, n < 4 ? 1500 : 2500); if (!s || (plain && s.reloc <= plain.reloc)) continue;
@@ -148,10 +149,18 @@ if (a2 != null && a1 !== 'one') { const n = +a2; seed = 1000 * ids.indexOf(a1) +
 // the story's levels, in the order of the jobs in story.js: a puzzle, then its size (or a block gates recipe:
 // w, h, blocks, colours, share with arrows, blocks to shift out of the way, nailed blocks, shuttered gates)
 const STORY = [['gates', [4, 5, 4, 3, 0, 1]], ['pipes', 1], ['gates', [5, 5, 5, 4, 0, 2]], ['wires', 2], ['gates', [5, 6, 6, 4, .3, 3]], ['paint', 3],
-  ['cars', 2], ['gates', [5, 6, 6, 4, 0, 4]], ['gates', [5, 6, 6, 6, 1, 3]], ['wires', 5], ['gates', [5, 6, 7, 5, 0, 4, 2]], ['pipes', 4], ['gates', [5, 6, 7, 5, 0, 5, 0, 2]], ['paint', 5], ['cars', 5], ['gates', [5, 7, 8, 5, .3, 7, 1, 1]]];
+  ['cars', 2], ['gates', [5, 6, 6, 4, 0, 4]], ['gates', [5, 6, 6, 6, 1, 3]], ['wires', 5], ['gates', [5, 6, 7, 5, 0, 4, 2]], ['pipes', 4], ['gates', [5, 6, 7, 5, 0, 5, 0, 2]], ['paint', 5], ['cars', 5], ['gates', [5, 7, 8, 5, .3, 7, 1, 1]],
+  // the house: kitchen, living room, bathroom, bedroom, front. The last number is blocks with two colours
+  ['gates', [5, 5, 5, 4, 0, 2, 0, 0, 1]], ['pipes', 3], ['gates', [5, 6, 6, 5, .3, 4, 0, 0, 2]], ['paint', 4], ['wires', 4],
+  ['gates', [5, 6, 7, 5, 0, 5, 2]], ['gates', [5, 6, 6, 6, 1, 4]], ['paint', 5], ['gates', [5, 7, 7, 5, 0, 5, 0, 1, 2]],
+  ['gates', [5, 6, 7, 5, .3, 5, 0, 2]], ['pipes', 5], ['gates', [5, 6, 6, 4, 0, 5, 0, 0, 3]], ['gates', [5, 7, 8, 5, .3, 6, 2, 0, 1]],
+  ['gates', [6, 6, 8, 5, .3, 5, 1, 1]], ['wires', 6], ['paint', 6], ['gates', [5, 7, 8, 6, 0, 6, 0, 0, 2]],
+  ['cars', 6], ['gates', [5, 7, 8, 5, .3, 7, 0, 2, 1]], ['gates', [6, 7, 9, 6, .3, 7, 1, 0, 1]], ['paint', 7]], OLD = 16;
 if (a1 === 'one') { const [k, z] = STORY[+a2]; seed = 90001 + 131 * a2; const o = typeof z === 'number' ? G[k](z) : G[k](5, z); process.stdout.write(JSON.stringify([{ p: k, lv: o[0] }, o[1], k + ' ' + o[2]])); process.exit(); }
-const { execFile } = require('child_process'), want = a1 ? a1.split(',') : [...ids, 'story'], jobs = want.flatMap(id => Array.from({ length: id === 'story' ? STORY.length : 10 }, (_, n) => [id, n])), got = {};
+// `house` makes only the jobs after the first OLD and keeps the rest
+const { execFile } = require('child_process'), want = a1 === 'house' ? ['story'] : a1 ? a1.split(',') : [...ids, 'story'], jobs = want.flatMap(id => Array.from({ length: id === 'story' ? STORY.length : 10 }, (_, n) => [id, n])), got = {};
 const lvs = fs.existsSync(OUT) ? require(OUT) : {}, sols = fs.existsSync(SOL) ? JSON.parse(fs.readFileSync(SOL)) : {};
+if (a1 === 'house') { got.story = {}; for (let i = 0; i < OLD; i++) got.story[i] = [lvs.story[i], sols.story[i]]; got.story = Object.assign([], got.story); jobs.splice(0, OLD); }
 const save = id => {
   // another run may have saved since
   if (fs.existsSync(OUT)) { delete require.cache[require.resolve(OUT)]; Object.assign(lvs, require(OUT)); Object.assign(sols, JSON.parse(fs.readFileSync(SOL))); }

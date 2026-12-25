@@ -7,7 +7,8 @@ const L = {};
 // ---------- block gates ----------
 // level { w, h, walls: [[x,y]], blocks: [{ c, cells: [[dx,dy]], x, y, d }], gates: [{ c, side, at, len }] }
 // pos: [[x,y] or null once out]. d 'h' or 'v' means it only slides that way. hold: n on a block means it's nailed down
-// until n others are out. shut: n on a gate means the shutter's down until n are out.
+// until n others are out. shut: n on a gate means the shutter's down until n are out. c2 on a block means two colours:
+// its c gate only takes the outer colour off (pos becomes [x,y,1]) and then it needs its c2 gate.
 L.gates = {
   start: lv => lv.blocks.map(b => [b.x, b.y]),
   grid(lv, pos, skip) {
@@ -20,6 +21,8 @@ L.gates = {
     for (const [dx, dy] of b.cells) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= lv.w || Y >= lv.h || G[Y * lv.w + X] !== -1) return false; }
     return true;
   },
+  // what's left of block i once it reaches a gate: gone, or down to its second colour
+  after: (lv, pos, i, r) => lv.blocks[i].c2 != null && !pos[i][2] ? [r.x, r.y, 1] : null,
   out: pos => pos.reduce((n, p) => n + (p ? 0 : 1), 0),
   // the gate this block would go out of from x,y, or null. n is how many are out already
   exit(lv, G, b, x, y, n) {
@@ -40,7 +43,7 @@ L.gates = {
   },
   // everywhere block i can be slid to: Map key -> { x, y, from, exit }
   reach(lv, pos, i) {
-    const b = lv.blocks[i], G = L.gates.grid(lv, pos, i), out = new Map(), n = L.gates.out(pos), q = [[pos[i][0], pos[i][1], null]];
+    const b0 = lv.blocks[i], b = pos[i][2] ? { ...b0, c: b0.c2 } : b0, G = L.gates.grid(lv, pos, i), out = new Map(), n = L.gates.out(pos), q = [[pos[i][0], pos[i][1], null]];
     if ((b.hold || 0) > n) return out.set(q[0][0] + ',' + q[0][1], { x: q[0][0], y: q[0][1], from: null, exit: null, held: b.hold - n });
     const dirs = b.d === 'h' ? [[1, 0], [-1, 0]] : b.d === 'v' ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];
     out.set(q[0][0] + ',' + q[0][1], { x: q[0][0], y: q[0][1], from: null, exit: L.gates.exit(lv, G, b, q[0][0], q[0][1], n) });
@@ -58,7 +61,7 @@ L.gates = {
   solve(lv, cap) {
     const settle = (pos, mv) => {
       for (let again = true; again;) { again = false;
-        for (let i = 0; i < pos.length; i++) if (pos[i]) for (const r of L.gates.reach(lv, pos, i).values()) if (r.exit) { mv = [...mv, [i, r.x, r.y, 1]]; pos = pos.slice(); pos[i] = null; again = true; break; } }
+        for (let i = 0; i < pos.length; i++) if (pos[i]) for (const r of L.gates.reach(lv, pos, i).values()) if (r.exit) { mv = [...mv, [i, r.x, r.y, 1]]; pos = pos.slice(); pos[i] = L.gates.after(lv, pos, i, r); again = true; break; } }
       return [pos, mv];
     };
     const first = settle(L.gates.start(lv), []), seen = new Set();
@@ -70,7 +73,7 @@ L.gates = {
         if (pos.every(p => !p)) return { moves: mv, reloc: mv.filter(m => !m[3]).length, seen: seen.size };
         for (let i = 0; i < pos.length; i++) if (pos[i]) for (const r of L.gates.reach(lv, pos, i).values()) {
           if (r.x === pos[i][0] && r.y === pos[i][1]) continue;
-          const p2 = pos.slice(); p2[i] = [r.x, r.y]; const k0 = JSON.stringify(p2); if (seen.has(k0)) continue; seen.add(k0);
+          const p2 = pos.slice(); p2[i] = [r.x, r.y, ...pos[i].slice(2)]; const k0 = JSON.stringify(p2); if (seen.has(k0)) continue; seen.add(k0);
           const s = settle(p2, [...mv, [i, r.x, r.y, 0]]), k = JSON.stringify(s[0]);
           if (k !== k0) { if (seen.has(k)) continue; seen.add(k); }
           next.push(s); if (seen.size > cap) return null;
