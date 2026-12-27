@@ -19,6 +19,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 - art.js (ART): every character and place drawn in code. A new character needs a D entry, a FACE entry and maybe TALL.
 - fight.js (PLAY, SND): plays back the engine's log and takes orders. Anything the engine changes must be in the log or the screen drifts from the truth.
 - coach.js (COACH): the pointing finger. It must never wait on something that can't be pressed.
+- Crew page: one drop-down (teams()) picks who is shown, by saved squad, squad bonus, role, damage type or team-up. The choice is saved, and a character opened from it can step to the next in the same list.
 - app.js: pages, upgrades, lessons and the save (localStorage outlaw.v2, version 1 saves are ignored).
 - sw.js: bump VERSION on every release and list new files.
 

@@ -100,7 +100,7 @@ const C = L.C = {
 };
 L.HEROES = Object.keys(C).filter(k => !C[k].foe);
 for (const k in C) { const [a, b, c] = TAG[k].split(' '); Object.assign(C[k], { kind: a, side: b, ty: c }); }
-const at = (id, x) => { const c = C[id]; return c.fac === x || c.kind === x || c.side === x || c.role === x; }; L.is = at;
+const at = (id, x) => { const c = C[id]; return c.fac === x || c.kind === x || c.side === x || c.role === x || c.ty === x; }; L.is = at;
 // ---------- squad bonuses. n: how many it takes, is: who counts, f: what each unit gets ----------
 const cnt = (T, x) => T.filter(id => at(id, x)).length;
 L.SYN = [
