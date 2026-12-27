@@ -1,31 +1,40 @@
 # Outlaw Sky (outlaw folder)
 
-A squad collecting RPG in space: build a five, turn-based fights, upgrade, unlock. In the spirit of the big hero collectors but with its own world. Never use characters, names or looks from an existing film, comic or game. For one player on a phone, upright or sideways.
+A squad collecting RPG in space: build a five, turn-based fights, upgrade each person, unlock more. In the spirit of the big hero collectors but with its own world. Never use characters, names or looks from an existing film, comic or game. For one player on a phone, upright or sideways.
 
 ## Agreed
 
-- No energy, timers, paid packs or random pulls. Someone new joins after most fights. Losing costs nothing and still pays a little.
-- No server, so no live guilds or PvP. Swapping squad codes with a friend is an idea for later.
-- Fights first: this version is 15 characters, three factions and one chapter, to find out whether the fights are fun.
+- Energy, but no paid packs and nothing to buy. Campaign fights cost it. It refills one every 5 minutes up to 60, and arena wins pay it (up to 150 saved). Losing or leaving a campaign fight gives it back.
+- Upgrades belong to one person at a time. Never add a button that upgrades the whole squad. Levels cost gems and coins. Six pieces of gear cost coins and parts, and a full six moves them up a gear tier. Shards make them rarer.
+- No squad should be the best at everything. Weaknesses per fight, campaigns with entry rules, crew bonuses and bonuses for mixed squads all push against using the same five.
+- The opening is five lessons: Tally alone for three, then Moss, then Doc. By hand only, no energy. Each is followed by one upgrade lesson.
+- Every effect shows its turns left, and Pause explains everything in play.
+- Arena is made-up squads. No server, so no live guilds or PvP. Swapping squad codes with a friend is an idea for later.
 - Show, don't tell. Story is a fight name and a character joining.
 
 ## Files
 
-- logic.js (L): characters (L.C), statuses (L.ST), growing, the fight engine (L.Fight), the chapter (L.MAP), rewards. No drawing. A move is a list of small effects (hit, put, heal, shield, tm for turn meter, help for allies joining in). p is what a character always does, lead is the leader skill. Both get told about every event.
-- art.js (ART): every character and place drawn in code. man() is the shared body, big or odd ones have their own drawing. A new character needs a D entry, a FACE entry and maybe TALL.
+- logic.js (L): characters (L.C), tags (TAG: kind, side, damage type), statuses (L.ST), squad bonuses (L.SYN), team-ups (L.DUO), combos, costs, the fight engine (L.Fight), campaigns (L.CAMP), energy, arena. No drawing. A move is a list of small effects. p is what a character always does (gear 3), lead is the leader skill.
+- tune.js: how tough each campaign fight is. Written by tools/sim.js, not by hand.
+- art.js (ART): every character and place drawn in code. A new character needs a D entry, a FACE entry and maybe TALL.
 - fight.js (PLAY, SND): plays back the engine's log and takes orders. Anything the engine changes must be in the log or the screen drifts from the truth.
-- app.js: pages and the save (localStorage outlaw.v1).
+- coach.js (COACH): the pointing finger. It must never wait on something that can't be pressed.
+- app.js: pages, upgrades, lessons and the save (localStorage outlaw.v2, version 1 saves are ignored).
 - sw.js: bump VERSION on every release and list new files.
+
+## Arena
+
+5,000 ranks, five leagues of 1,000, brackets of 100. On a new day you drop to the bottom of your bracket and never lower, however long you've been away. A chest every ten fights.
 
 ## Balance
 
-- Scrap beat Drifters, Drifters beat Kindled, Kindled beat Scrap. L.TUNE and L.TUNE2 set how tough each fight is.
-- node tools/sim.js plays the chapter on auto, faction against faction and random squads. Aim for characters between 0.43 and 0.65, and chapter wins from about 1.0 falling to 0.65 at the last boss. node tools/sim.js tune suggests new numbers.
+- node tools/sim.js teams (characters, aim for 0.42 to 0.60), best (which squads come top, should be a mixture), days (plays the whole game a day at a time, a maxed five should take about a month).
+- After changing characters or bonuses, run tune 0, 1, 2 and 3 side by side, then tune join.
 
 ## Checking
 
-Serve the repo root on 8811, then node tools/play.js chapter, chapter2, hands or edge with a device name and an optional folder for pictures. hands checks the screen against the engine at every turn.
+Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
 
 ## Next
 
-- Hear whether the fights are fun before adding people. Then: chapter two, a raid boss, characters who need a certain squad to unlock, squad codes.
+- Hear how the opening and the pace feel. Then: a raid boss, more characters, squad codes.
