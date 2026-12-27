@@ -8,6 +8,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 - Upgrades belong to one person at a time. Never add a button that upgrades the whole squad. Levels cost gems and coins. Six pieces of gear cost coins and parts, and a full six moves them up a gear tier. Shards make them rarer.
 - No squad should be the best at everything. Weaknesses per fight, campaigns with entry rules, crew bonuses and bonuses for mixed squads all push against using the same five.
 - The opening is five lessons: Tally alone for three, then Moss, then Doc. By hand only, no energy. Each is followed by one upgrade lesson.
+- Signatures (L.SIG) are the late game: a full five all at gear 5 opens a crew signature, and ten characters have their own once Rare (3 stars), working at three of a kind and much bigger at five. They must change what happens in a fight, not just add a percentage. New ones need a kind, not just one squad.
 - Every effect shows its turns left, and Pause explains everything in play.
 - Arena is made-up squads. No server, so no live guilds or PvP. Swapping squad codes with a friend is an idea for later.
 - Show, don't tell. Story is a fight name and a character joining.
@@ -30,11 +31,13 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 ## Balance
 
 - node tools/sim.js teams (characters, aim for 0.42 to 0.60), best (which squads come top, should be a mixture), days (plays the whole game a day at a time, a maxed five should take about a month).
+- node tools/sigs.js checks the signatures do what they say.
+- teams late and best late do the same with signatures on. The Long Run is tuned without signatures so any squad can finish it. The four entry campaigns are tuned with them.
 - After changing characters or bonuses, run tune 0, 1, 2 and 3 side by side, then tune join.
 
 ## Checking
 
-Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
+Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
 
 ## Next
 
