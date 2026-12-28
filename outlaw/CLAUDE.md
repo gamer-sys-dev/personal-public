@@ -15,6 +15,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 - After The Long Run: the Needle (six floors a day, each character can fight on one floor only) and No Safe Port (one five, ten stops, health and cooldowns carry over, camps after 3, 6 and 9). Any squad, no energy, eight difficulties each. A loss uses people up. Each step pays once a day.
 - Legends (leg on a character): Rook and The Foundry from the Needle, Ashmaw and Nobody from No Safe Port. 80 shards, only from there, and they join at level 30, gear 5, Rare. L.CORE is everyone else, and arena squads, chests and balance use that. Nobody counts as every crew, kind and side (any: 1).
 - The Ghostlight (fac ghost, L.GHOST): a crew of five only from those two modes, any of them chosen as the shards you're after, 40 each. Captain Lull is free for finishing either mode once. Not in L.CORE either. Dead Reckoning lives in Fight.ghost() and down(): a ghost is a status, and running out of it is the real death. dr and dt on a hit are healing from damage. Echo copies from Fight.last.
+- Off the Map (CAMP.off): 18 fights after The Long Run against the Brood, three bosses, each paying legend shards once (ex). Tuned with squads near the top (L.offO). Brood health scales harder than other enemies (xh).
 - Every effect shows its turns left, and Pause explains everything in play.
 - Arena is made-up squads. No server, so no live guilds or PvP. Swapping squad codes with a friend is an idea for later.
 - Show, don't tell. Story is a fight name and a character joining.
@@ -40,13 +41,13 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 - node tools/sigs.js checks the signatures do what they say.
 - teams max and best max do it with everything maxed. Kindled are the weakest full crew against other full crews, Hired the strongest.
 - teams late and best late do the same with signatures on. The Long Run is tuned without signatures so any squad can finish it. The four entry campaigns are tuned with them.
-- After changing characters or bonuses, run tune 0, 1, 2 and 3 side by side, then tune join, and the same with deep.
+- After changing characters or bonuses, run tune 0, 1, 2 and 3 side by side, then tune join, and the same with off and deep.
 - legends compares the legends with everyone else. They should be a bit better, not a must.
 
 ## Checking
 
-Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs, skills, needle, run, ghost or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
+Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs, skills, needle, run, ghost, off or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
 
 ## Next
 
-- Hear how the opening and the pace feel. Then: a second campaign after The Long Run, squad codes.
+- Hear how the opening and the pace feel. Then: a raid boss, squad codes.
