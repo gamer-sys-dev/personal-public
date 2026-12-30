@@ -16,6 +16,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 - Legends (leg on a character): Rook and The Foundry from the Needle, Ashmaw and Nobody from No Safe Port. 80 shards, only from there, and they join at level 30, gear 5, Rare. L.CORE is everyone else, and arena squads, chests and balance use that. Nobody counts as every crew, kind and side (any: 1).
 - The Ghostlight (fac ghost, L.GHOST): a crew of five only from those two modes, any of them chosen as the shards you're after, 40 each. Captain Lull is free for finishing either mode once. Not in L.CORE either. Dead Reckoning lives in Fight.ghost() and down(): a ghost is a status, and running out of it is the real death. dr and dt on a hit are healing from damage. Echo copies from Fight.last.
 - Off the Map (CAMP.off): 18 fights after The Long Run against the Brood, three bosses, each paying legend shards once (ex). Tuned with squads near the top (L.offO). Brood health scales harder than other enemies (xh).
+- Arena pay follows what a level costs at your rank (worth, L.LX), chests fill in what the arena squad's short of (short), and ranks in L.MILE pay a one-off prize with a character of your choice. Stars are worth 20% each. After a loss, behind() names whoever's furthest off the gear or level the fight's built for.
 - Every effect shows its turns left, and Pause explains everything in play.
 - Arena is made-up squads. No server, so no live guilds or PvP. Swapping squad codes with a friend is an idea for later.
 - Show, don't tell. Story is a fight name and a character joining.
@@ -46,7 +47,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 
 ## Checking
 
-Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs, skills, needle, run, ghost, off or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
+Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs, skills, needle, run, ghost, off, prize or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
 
 ## Next
 
