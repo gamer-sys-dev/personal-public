@@ -9,7 +9,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 - No squad should be the best at everything. Weaknesses per fight, campaigns with entry rules, crew bonuses and bonuses for mixed squads all push against using the same five.
 - The opening is five lessons: Tally alone for three, then Moss, then Doc. By hand only, no energy. Each is followed by one upgrade lesson.
 - Signatures (L.SIG) are the late game: a full five all at gear 5 opens a crew signature, and ten characters have their own once Rare (3 stars), working at three of a kind and much bigger at five. They must change what happens in a fight, not just add a percentage. New ones need a kind, not just one squad.
-- Skills: each of the three moves has five levels (L.SK, L.SKX). 2 and 4 make it stronger, 3 adds something, 5 is the big one. They cost skill chips and coins, and gear sets the limit (L.SKG). Chips come from the four crew campaigns and the arena and can always be earned again, so anyone can be maxed. Choosing who comes first is the strategy, so the skill page says where that character can fight. No refunds.
+- Skills: each of the three moves has five levels (L.SK, L.SKX). 2 and 4 make it stronger, 3 adds something, 5 is the big one. They cost skill chips and coins, and gear sets the limit (L.SKG). Chips come from the four crew campaigns and the arena and can always be earned again, so anyone can be maxed. Choosing who comes first is the strategy.No refunds.
 - Second stages (x on each L.SIG): a crew signature steps up once all five have a level 5 skill, a character's own once all three of theirs are level 5.
 - Strange Company is the signature for squads with all three crews and no five of a kind. Some level 5 skills need all three crews too (mix: 1), so mixed squads stay worth building.
 - After The Long Run: the Needle (six floors a day, each character can fight on one floor only) and No Safe Port (one five, ten stops, health and cooldowns carry over, camps after 3, 6 and 9). Any squad, no energy, eight difficulties each. A loss uses people up. Each step pays once a day.
@@ -17,6 +17,9 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 - The Ghostlight (fac ghost, L.GHOST): a crew of five only from those two modes, any of them chosen as the shards you're after, 40 each. Captain Lull is free for finishing either mode once. Not in L.CORE either. Dead Reckoning lives in Fight.ghost() and down(): a ghost is a status, and running out of it is the real death. dr and dt on a hit are healing from damage. Echo copies from Fight.last.
 - Off the Map (CAMP.off): 18 fights after The Long Run against the Brood, three bosses, each paying legend shards once (ex). Tuned with squads near the top (L.offO). Brood health scales harder than other enemies (xh).
 - Arena pay follows what a level costs at your rank (worth, L.LX), chests fill in what the arena squad's short of (short), and ranks in L.MILE pay a one-off prize with a character of your choice. Stars are worth 20% each. After a loss, behind() names whoever's furthest off the gear or level the fight's built for.
+- Rules and how-it-works text go behind an i button (INFO in app.js), never on the page. The page shows names, numbers and buttons.
+- Levels 2 and 4 of a move say what they do in numbers (L.gain, written from the move itself). Never "stronger".
+- Back: a page is in the trail once at most, and browser history is kept as deep as the trail (sync), so the phone's back does what the button does, closes a sheet or pauses a fight.
 - Every effect shows its turns left, and Pause explains everything in play.
 - Arena is made-up squads. No server, so no live guilds or PvP. Swapping squad codes with a friend is an idea for later.
 - Show, don't tell. Story is a fight name and a character joining.
@@ -47,7 +50,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 
 ## Checking
 
-Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs, skills, needle, run, ghost, off, prize or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
+Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs, skills, needle, run, ghost, off, prize, back or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
 
 ## Next
 
