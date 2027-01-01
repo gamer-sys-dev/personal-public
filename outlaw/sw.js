@@ -1,5 +1,5 @@
 // Caches the game so it opens without signal. Bump VERSION when files change.
-const VERSION = 'outlaw-v10';
+const VERSION = 'outlaw-v11';
 const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'tune.js', 'coach.js', 'art.js', 'fight.js', 'app.js', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))));

@@ -19,6 +19,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 - Arena pay follows what a level costs at your rank (worth, L.LX), chests fill in what the arena squad's short of (short), and ranks in L.MILE pay a one-off prize with a character of your choice. Stars are worth 20% each. After a loss, behind() names whoever's furthest off the gear or level the fight's built for.
 - Rules and how-it-works text go behind an i button (INFO in app.js), never on the page. The page shows names, numbers and buttons.
 - Levels 2 and 4 of a move say what they do in numbers (L.gain, written from the move itself). Never "stronger".
+- Find shards (findSheet, goTo) on every character lists all the places theirs come from. Locked places can be tapped and land on the map with the spot marked and what it takes to get there. Gear materials use goTo too.
 - Back: a page is in the trail once at most, and browser history is kept as deep as the trail (sync), so the phone's back does what the button does, closes a sheet or pauses a fight.
 - Every effect shows its turns left, and Pause explains everything in play.
 - Arena is made-up squads. No server, so no live guilds or PvP. Swapping squad codes with a friend is an idea for later.
@@ -50,7 +51,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 
 ## Checking
 
-Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs, skills, needle, run, ghost, off, prize, back or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
+Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs, skills, needle, run, ghost, off, prize, back, finds or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
 
 ## Next
 
