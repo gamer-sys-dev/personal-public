@@ -17,6 +17,8 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 - The Ghostlight (fac ghost, L.GHOST): a crew of five only from those two modes, any of them chosen as the shards you're after, 40 each. Captain Lull is free for finishing either mode once. Not in L.CORE either. Dead Reckoning lives in Fight.ghost() and down(): a ghost is a status, and running out of it is the real death. dr and dt on a hit are healing from damage. Echo copies from Fight.last.
 - The roster keeps growing: new crews of five get added regularly and never wait for the player to collect everyone. Each has its own campaign next to the others, open to any squad (crews.js). They don't have to come early: after on the campaign says how many Long Run fights open it.
 - Short Fuse (fac fuse), the first of them: bombs are a status with an owner and a size (u.bomb). Fight.blow sets one off, down() passes it on, fire sets it off (Cook Off). Tonics are the same idea for healing (Fight.drink).
+- Past Legendary (peaks.js, L.PEAK): Mythic (level 40, gear 6), Immortal (45, gear 7) and Outlaw (50, gear 8), a perk each. Shards, coins and novas (S.nv), which come from Off the Map bosses and the last step of the Needle and No Safe Port. The stat bump is small, the perk is the point: it changes what happens in a fight. A leader's Immortal perk is always a far better leader skill. The first six people are meant to have the best ones, so the starters are worth going back to. Sixpence's stops anybody being brought back (gone) and shuts their signatures (g.off). Full revives are once a fight.
+- Done so far: the first six and every leader. Add a few more people each time a new crew is built, until everyone has them. Until then squads with more perks win at the very top, which is known.
 - Off the Map (CAMP.off): 18 fights after The Long Run against the Brood, three bosses, each paying legend shards once (ex). Tuned with squads near the top (L.offO). Brood health scales harder than other enemies (xh).
 - Arena pay follows what a level costs at your rank (worth, L.LX), chests fill in what the arena squad's short of (short), and ranks in L.MILE pay a one-off prize with a character of your choice. Stars are worth 20% each. After a loss, behind() names whoever's furthest off the gear or level the fight's built for.
 - Rules and how-it-works text go behind an i button (INFO in app.js), never on the page. The page shows names, numbers and buttons.
@@ -32,6 +34,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 
 - logic.js (L): characters (L.C), tags (TAG: kind, side, damage type), statuses (L.ST), squad bonuses (L.SYN), team-ups (L.DUO), combos, costs, the fight engine (L.Fight), campaigns (L.CAMP), energy, arena. No drawing. A move is a list of small effects. p is what a character always does (gear 3), lead is the leader skill.
 - crews.js: every crew added since, a block each. Loaded straight after logic.js.
+- peaks.js: perks past Legendary, a block per person. Loaded after crews.js.
 - tune.js: how tough each campaign fight is. Written by tools/sim.js, not by hand.
 - art.js (ART): every character and place drawn in code. A new character needs a D entry, a FACE entry and maybe TALL.
 - fight.js (PLAY, SND): plays back the engine's log and takes orders. Anything the engine changes must be in the log or the screen drifts from the truth.
@@ -47,6 +50,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 3. Draw them in art.js (D, TALL, FACE, FC). Check nobody looks like a character from anywhere else.
 4. node tools/sim.js tune 0 to 3 with the campaign's name after it, side by side, then tune join. Nothing else needs tuning again: L.CORE is the fixed twenty that balance uses, L.POOL is that plus newer crews, and arena squads, chests and rank prizes use L.POOL.
 5. Balance with teams, teams late, teams max and legends (add the crew to S in sim.js), then sigs.js. Add what's new about them to sigs.js. Make the fuse mode in play.js cover it too.
+6. Give all five their three perks in peaks.js, and do the same for five people already in the game who haven't got any. Check each one in sigs.js and run node tools/peaks.js. Nobody's perk should pass 0.2 on its own unless they're one of the first six.
 
 ## Arena
 
@@ -63,7 +67,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 
 ## Checking
 
-Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs, skills, needle, run, ghost, off, prize, back, finds, teams, fuse or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
+Serve the repo root on 8811, then node tools/play.js with opening, opening2, middle, arena, crew, edge, practice, sigs, skills, needle, run, ghost, off, prize, back, finds, teams, fuse, past or pages, a device name (or side) and an optional folder for pictures. Run them side by side, four at most.
 
 ## Next
 
