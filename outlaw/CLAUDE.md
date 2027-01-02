@@ -21,6 +21,7 @@ A squad collecting RPG in space: build a five, turn-based fights, upgrade each p
 - Done so far: the first six and every leader. Add a few more people each time a new crew is built, until everyone has them. Until then squads with more perks win at the very top, which is known.
 - Off the Map (CAMP.off): 18 fights after The Long Run against the Brood, three bosses, each paying legend shards once (ex). Tuned with squads near the top (L.offO). Brood health scales harder than other enemies (xh).
 - Arena pay follows what a level costs at your rank (worth, L.LX), chests fill in what the arena squad's short of (short), and ranks in L.MILE pay a one-off prize with a character of your choice. Stars are worth 20% each. After a loss, behind() names whoever's furthest off the gear or level the fight's built for.
+- Still standing: arena wins against Even or Hard pay 5% more coins and gems per person left up (L.STAND, L.standing, ghosts don't count). All five up also adds 5% to the next chest's shards and chips (S.ar.cl). Always an extra, never a cut, so squads built on going down aren't punished.
 - Rules and how-it-works text go behind an i button (INFO in app.js), never on the page. The page shows names, numbers and buttons.
 - Levels 2 and 4 of a move say what they do in numbers (L.gain, written from the move itself). Never "stronger".
 - Find shards (findSheet, goTo) on every character lists all the places theirs come from. Locked places can be tapped and land on the map with the spot marked and what it takes to get there. Gear materials use goTo too.
